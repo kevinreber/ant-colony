@@ -14,6 +14,7 @@ export const UNITS = {
   major:   { name: 'Major',   hp: 260, dmg: 20, cd: 1,   range: 9,   speed: 46, r: 15, sight: 190, aggro: 150, cost: 110, hatch: 15, needsAge: 2 },
   spider:  { name: 'Spider',  hp: 520, dmg: 20, cd: 0.7, range: 10,  speed: 84, r: 26, sight: 0,   aggro: 150, cost: 0,  hatch: 0 },
   beetle:  { name: 'Beetle',  hp: 260, dmg: 13, cd: 1.1, range: 8,   speed: 48, r: 20, sight: 0,   aggro: 95,  cost: 0,  hatch: 0, armor: 0.4 },
+  wasp:    { name: 'Wasp',    hp: 55,  dmg: 8,  cd: 1,   range: 6,   speed: 105, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
 
 // The colony's ages. Growing into one uses the diggers, so nothing else can be dug meanwhile.
@@ -42,11 +43,15 @@ export const GUARD = {
   beetle: { near: 130, chase: 190, drop: 'meat' },
 };
 
+// Wasps hit both colonies at once, in equal numbers, so a raid never decides who is ahead by luck.
+export const RAID = { first: 230, every: 130, warn: 8, size: 2, max: 6, stay: 26 };
+
 export const FOODS = {
   seeds:   { name: 'Seeds', amount: 200, r: 26 },
   berry:   { name: 'Berry', amount: 360, r: 30 },
   biscuit: { name: 'Biscuit crumb', amount: 800, r: 42 },
   meat:    { name: 'Beetle meat', amount: 160, r: 24 },
+  wasp:    { name: 'Dead wasp', amount: 40, r: 16 },
   carcass: { name: 'Spider carcass', amount: 300, r: 28 },
 };
 

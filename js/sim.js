@@ -1,5 +1,5 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
-import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, FOODS } from './config.js';
+import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS } from './config.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
 export const FW = ceil(WORLD.w / FOG_CELL);
@@ -19,7 +19,7 @@ export class Game {
   constructor({ seed = 1, gather = [1, 1] } = {}) {
     this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.ants = []; this.foods = []; this.rocks = []; this.shots = []; this.events = [];
-    this.byId = new Map(); this.visT = 0; this.dropT = 50;
+    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null;
     this.colonies = [this.makeColony(PLAYER, 360, 1240, gather[0]), this.makeColony(RIVAL, WORLD.w - 360, WORLD.h - 1240, gather[1])];
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6; i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
@@ -139,6 +139,7 @@ export class Game {
     this.time += dt;
     for (const a of this.ants) { a.ox = a.x; a.oy = a.y; a.moving = false; }
     for (const c of this.colonies) this.runNest(c, dt);
+    this.runRaid(dt);
     this.load = new Map();
     for (const a of this.ants) if (a.type === 'worker' && a.order.foodId) this.load.set(a.order.foodId, (this.load.get(a.order.foodId) || 0) + 1);
     for (const a of this.ants) if (a.hp > 0) this.think(a, dt);
@@ -147,6 +148,36 @@ export class Game {
     this.bury();
     if ((this.visT -= dt) <= 0) { this.visT = 0.25; this.see(); }
     if ((this.dropT -= dt) <= 0) { this.dropT = 40; this.dropFood(); }
+  }
+
+  // Wasps come from the edge nearest each nest, mirrored, with a warning first.
+  runRaid(dt) {
+    this.raidT -= dt;
+    if (!this.raidFrom && this.raidT <= RAID.warn) {
+      const x = this.rand() < 0.5 ? 10 : 200 + this.rand() * 500, y = x === 10 ? 700 + this.rand() * 700 : WORLD.h - 10;
+      this.raidFrom = [{ x, y }, { x: WORLD.w - x, y: WORLD.h - y }];
+      for (const c of this.colonies) this.emit('wasps', this.raidFrom[c.id], { team: c.id });
+    }
+    if (this.raidT > 0) return;
+    const n = min(RAID.max, RAID.size + this.raids++);
+    for (const c of this.colonies) for (let i = 0; i < n; i++) {
+      const p = this.raidFrom[c.id], a = this.spawn('wasp', WILD, clamp(p.x + (i % 3 - 1) * 26, 8, WORLD.w - 8), clamp(p.y + (i % 2 * 2 - 1) * 20, 8, WORLD.h - 8));
+      a.prey = c.id; a.exit = p; a.stay = RAID.stay;
+    }
+    this.raidFrom = null; this.raidT = RAID.every;
+  }
+  runWasp(a, dt) {
+    a.stay -= dt;
+    if (a.stay <= 0) { if (this.go(a, a.exit.x, a.exit.y, dt) < 20) a.gone = true; return; }
+    if (a.target && a.target.hp <= 0) a.target = null;
+    if (a.seekT <= 0) {
+      // Workers are the easy meal. Anyone else will do if none are about.
+      a.seekT = 0.5; let best = null, bd = 1e9;
+      for (const b of this.ants) if (b.team === a.prey && b.hp > 0) { const d = dist(a, b) + (b.type === 'worker' ? 0 : 220); if (d < bd) { bd = d; best = b; } }
+      a.target = best;
+    }
+    if (a.target) return this.engage(a, a.target, dt);
+    const c = this.colonies[a.prey]; this.go(a, c.x + cos(this.time + a.id) * 130, c.y + sin(this.time + a.id) * 130, dt);
   }
 
   runNest(c, dt) {
@@ -189,6 +220,7 @@ export class Game {
   think(a, dt) {
     a.cd -= dt; a.seekT -= dt;
     if (a.lair) return this.runWild(a, dt);
+    if (a.type === 'wasp') return this.runWasp(a, dt);
     const o = a.order, home = this.colonies[a.team];
     if (o.kind === 'retreat') { if (this.go(a, o.x, o.y, dt, 1.08) < 8) a.order = { kind: 'guard', x: a.x, y: a.y }; return; }
     if (o.kind === 'attack') {
@@ -298,7 +330,7 @@ export class Game {
     let dx = tx - a.x, dy = ty - a.y; const d = hypot(dx, dy);
     if (d < 3 || d < stop + a.r) return d;
     dx /= d; dy /= d;
-    for (const k of this.rocks) {
+    if (!UNITS[a.type].flies) for (const k of this.rocks) {
       const cx = k.x - a.x, cy = k.y - a.y, R = k.r + a.r + 5, along = cx * dx + cy * dy;
       if (along <= 0 || along > min(d, R + 50)) continue;
       const side = dx * cy - dy * cx;
@@ -319,7 +351,7 @@ export class Game {
   separate() {
     const L = this.ants;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const a = L[i], b = L[j], dx = b.x - a.x; if (dx > 40 || dx < -40) continue;
+      const a = L[i], b = L[j], dx = b.x - a.x; if (!UNITS[a.type].flies !== !UNITS[b.type].flies) continue; if (dx > 40 || dx < -40) continue;
       const dy = b.y - a.y; if (dy > 40 || dy < -40) continue;
       // Workers squeeze past each other, or busy trails would jam.
       const busy = a.type === 'worker' && b.type === 'worker' && a.team === b.team;
@@ -327,7 +359,7 @@ export class Game {
       const push = (R - d) * (busy ? 0.12 : 0.3), wa = b.r / (a.r + b.r), nx = dx / d, ny = dy / d;
       a.x -= nx * push * wa; a.y -= ny * push * wa; b.x += nx * push * (1 - wa); b.y += ny * push * (1 - wa);
     }
-    for (const a of L) for (const k of this.rocks) {
+    for (const a of L) if (!UNITS[a.type].flies) for (const k of this.rocks) {
       const dx = a.x - k.x, dy = a.y - k.y, R = k.r + a.r; if (dx > R || dx < -R || dy > R || dy < -R) continue;
       const d = hypot(dx, dy) || 1; if (d < R) { a.x = k.x + dx / d * R; a.y = k.y + dy / d * R; }
     }
@@ -361,17 +393,19 @@ export class Game {
       if (team < 2) this.colonies[team].stats.lost++;
       const k = by && (by.isNest ? by.id : by.team); if (k < 2) this.colonies[k].stats.kills++;
       this.emit('die', t, { team: t.team, type: t.type, a: t.a });
+      if (t.type === 'wasp') { const p = this.free(t.x, t.y, 16); this.addFood('wasp', p.x, p.y); }
       if (t.lair) { this.addFood(GUARD[t.type].drop, t.x, t.y); this.emit('wildDead', t, { by: k, type: t.type }); }
     }
   }
   bury() {
+    for (const a of this.ants) if (a.gone) a.hp = 0;
     if (this.ants.some(a => a.hp <= 0)) { for (const a of this.ants) if (a.hp <= 0) this.byId.delete(a.id); this.ants = this.ants.filter(a => a.hp > 0); }
     if (this.foods.some(f => f.amount <= 0)) { for (const f of this.foods) if (f.amount <= 0) this.byId.delete(f.id); this.foods = this.foods.filter(f => f.amount > 0); }
   }
 
   // Fresh food falls in mirrored pairs, so late games stay supplied and fair.
   dropFood() {
-    if (this.foods.length > 15) return;
+    if (this.foods.filter(f => f.kind !== 'wasp').length > 15) return;
     for (let i = 0; i < 40; i++) {
       const x = 80 + this.rand() * (WORLD.w - 160), y = 80 + this.rand() * (WORLD.h - 160), p = { x, y };
       if (this.colonies.some(c => dist(c, p) < 260) || dist(p, LAIR) < 260 || this.guarded(p)) continue;

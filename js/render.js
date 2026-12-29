@@ -72,6 +72,16 @@ function paintBeetle(g, a, t) {
   g.strokeStyle = '#0c2f2d'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, 0); g.lineTo(-32, 0); g.stroke();
   for (const s of [-1, 1]) oval(g, 24, s * 6, 2, 2, '#ffe27a');
 }
+function paintWasp(g, a, t, dead) {
+  g.lineCap = 'round'; g.strokeStyle = '#2a1a10'; g.lineWidth = 1.6;
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(3 - i * 3, s * 3); g.lineTo(-3 - i * 5, s * 9); g.stroke(); }
+  g.fillStyle = '#ffc21a'; g.beginPath(); g.moveTo(-4, 0); g.quadraticCurveTo(-9, 9, -18, 5); g.quadraticCurveTo(-26, 2, -31, 0); g.quadraticCurveTo(-26, -2, -18, -5); g.quadraticCurveTo(-9, -9, -4, 0); g.fill();
+  g.strokeStyle = '#2a1a10'; g.lineWidth = 2.8; for (const [x, h] of [[-9, 5], [-14.5, 5], [-20, 3.4]]) { g.beginPath(); g.ellipse(x, 0, 1.2, h, 0, -1.5, 1.5); g.stroke(); }
+  g.lineWidth = 1.6; g.beginPath(); g.moveTo(-30, 0); g.lineTo(-36, 0); g.stroke();
+  oval(g, 2, 0, 7, 5.4, '#2a1a10'); oval(g, 2, -2, 4, 1.8, '#ffc21a'); oval(g, 11, 0, 4.6, 5.4, '#ffc21a'); for (const s of [-1, 1]) { oval(g, 12.6, s * 3.2, 2.2, 1.9, '#7a1d12'); g.lineWidth = 1.2; g.beginPath(); g.moveTo(14, s * 1.6); g.quadraticCurveTo(18, s * 5, 22, s * 5); g.stroke(); }
+  const flap = dead ? 0.5 : 0.5 + sin(t * 70 + (a.id || 0)) * 0.5;
+  for (const s of [-1, 1]) for (const k of [0, 1]) { g.save(); g.rotate(s * (1.95 + flap * 0.35 + k * 0.42)); g.globalAlpha = dead ? 0.5 : 0.62; oval(g, 15 - k * 3, 0, 14 - k * 3, 4.6 - k, '#fdf6e4'); g.strokeStyle = '#c39a5a'; g.lineWidth = 0.7; g.stroke(); g.restore(); }
+}
 const paintWild = (g, a, t) => (a.type === 'beetle' ? paintBeetle : paintSpider)(g, a, t);
 
 // ---------- still scenery ----------
@@ -144,6 +154,7 @@ function paintFood(g, f) {
     const R = 18 + 28 * Math.sqrt(left), P = m => { g.beginPath(); const q = rng(5); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, d = R * m * (0.86 + q() * 0.2); g.lineTo(cos(a) * d, sin(a) * d * 0.9); } g.closePath(); };
     g.save(); g.translate(6, 11); P(1); g.fillStyle = 'rgba(80,40,14,.45)'; g.fill(); g.restore(); P(1); g.fillStyle = '#a8621f'; g.fill(); g.translate(-3, -5); P(0.92); g.fillStyle = '#f4bd62'; g.fill();
     for (let i = 0; i < 9; i++) { const a = r() * TAU, d = r() * R * 0.68; oval(g, cos(a) * d, sin(a) * d * 0.9, 4.5, 3.8, '#54270f'); oval(g, cos(a) * d - 1, sin(a) * d * 0.9 - 1, 1.6, 1, '#94532d'); }
+  } else if (f.kind === 'wasp') { g.scale(0.65 + 0.35 * left, 0.65 + 0.35 * left); g.rotate(f.seed * 6); paintWasp(g, {}, 0, true);
   } else if (f.kind === 'meat') { g.scale(0.6 + 0.4 * left, 0.6 + 0.4 * left); g.rotate(2.2); g.globalAlpha = 0.9; paintBeetle(g, { moving: false }, 0); g.globalAlpha = 1; oval(g, -8, 2, 11, 8, '#e79a86'); oval(g, -10, 0, 7, 4, '#f6c3b2');
   } else { g.scale(0.6 + 0.4 * left, 0.6 + 0.4 * left); g.globalAlpha = 0.95; g.rotate(2.6); paintSpider(g, { moving: false, step: 0 }, 0); }
   g.restore();
@@ -175,7 +186,7 @@ export class Renderer {
     if (!this.shown(e.x, e.y) && e.kind !== 'fall') return;
     if (e.kind === 'bite') this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25);
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
-    if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? 40 : 9, e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 9, vx: 0, vy: 0 }); }
+    if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? (e.type === 'wasp' ? 14 : 40) : 9, e.type === 'wasp' ? ['#ffc21a', '#2a1a10', '#fdf6e4'] : e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 9, vx: 0, vy: 0 }); }
     if (e.kind === 'dug') {
       this.puff(e.x, e.y, 30, ['#8a5a30', '#c58a45', '#5d3517'], 90, 0.9); this.ring(e.x, e.y, 130);
       const who = { den: ['soldier', 'major'], acid: ['spitter'] }[e.key]; if (who && this.game.colonies[e.team].chambers[e.key] > 1) this.sparkle(a => a.team === e.team && who.includes(a.type));
@@ -220,15 +231,20 @@ export class Renderer {
     const sel = ui.selected || new Set();
     for (const a of G.ants) if (sel.has(a.id) && on(a)) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; g.beginPath(); g.ellipse(x, y, a.r * 1.75, a.r * 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8 / Math.sqrt(cam.z); g.stroke(); }
     for (const a of G.ants) {
-      if (!on(a) || (a.team && !this.shown(a.x, a.y))) continue;
+      if (a.type === 'wasp' || !on(a) || (a.team && !this.shown(a.x, a.y))) continue;
       let x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; const bite = t - a.biteT; if (bite < 0.16) { const l = sin(bite / 0.16 * Math.PI) * 5; x += cos(a.a) * l; y += sin(a.a) * l; }
       if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
-      else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86' }[a.carryKind] || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
+      else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
+    }
+    // Wasps fly above everything, with their shadow well below them
+    for (const a of G.ants) if (a.type === 'wasp' && on(a) && this.shown(a.x, a.y)) {
+      const dip = t - a.biteT < 0.25 ? sin((t - a.biteT) / 0.25 * Math.PI) * 14 : 0, x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 20 + sin(t * 5 + a.id) * 3 - dip;
+      g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); g.scale(1.15, 1.15); paintWasp(g, a, t); g.restore();
     }
     for (const s of G.shots) { const x = s.ox + (s.x - s.ox) * k, y = s.oy + (s.y - s.oy) * k; if (!this.shown(x, y)) continue; oval(g, x, y + 5, 3, 2, 'rgba(60,30,10,.35)'); oval(g, x, y, 4, 4, '#a5e01f'); oval(g, x - 1, y - 1, 1.8, 1.6, '#f3ffc0'); }
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
-    for (const a of G.ants) if (on(a) && a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - 5, a.lair ? 60 : a.type === 'major' ? 34 : 22, a.hp / a.maxHp, a.team);
+    for (const a of G.ants) if (on(a) && a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (a.type === 'wasp' ? 26 : 5), a.lair ? 60 : a.type === 'major' ? 34 : 22, a.hp / a.maxHp, a.team);
     for (const c of G.colonies) if (on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) this.air(dt);
     if (this.fogOn) this.fog(dt);
@@ -282,9 +298,9 @@ export class Renderer {
   }
   minimap(cv, alarm) {
     const g = cv.getContext('2d'), G = this.game, s = cv.width / WORLD.w; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ground, 0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, 0, 0);
-    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { seeds: '#4c8a1c', berry: '#8a2f98', biscuit: '#fff0c4', carcass: '#5a4060', meat: '#e79a86' }[f.kind]);
+    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { seeds: '#4c8a1c', berry: '#8a2f98', biscuit: '#fff0c4', carcass: '#5a4060', meat: '#e79a86', wasp: '#ffc21a' }[f.kind]);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
-    for (const a of G.ants) if (!a.team || this.shown(a.x, a.y)) oval(g, a.x, a.y, a.lair ? 42 : 19, a.lair ? 42 : 19, a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
+    for (const a of G.ants) if (!a.team || this.shown(a.x, a.y)) oval(g, a.x, a.y, a.lair ? 42 : 19, a.lair ? 42 : 19, a.type === 'wasp' ? '#ffc21a' : a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
     for (const c of G.colonies) if (!c.id || G.knows(PLAYER, c.x, c.y)) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }
     if (alarm && alarm.t > 0) { g.strokeStyle = '#ff2b14'; g.lineWidth = 24; g.beginPath(); g.arc(alarm.x, alarm.y, 60 + (alarm.t % 0.7) * 260, 0, TAU); g.stroke(); }
     const w = this.w / this.cam.z, hh = this.h / this.cam.z; g.strokeStyle = '#fff'; g.lineWidth = 14; g.strokeRect(this.cam.x - w / 2, this.cam.y - hh / 2, w, hh);

@@ -36,7 +36,7 @@ const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard
 const levels = () => `<div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
 const menuCard = () => `<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down the red colony before it does the same to you.</p>${levels()}<h2>How to play</h2>${HOW(isTouch())}`;
 function card(html) { $('card').innerHTML = html; $('veil').hidden = false; $('veil').scrollTop = 0; }
-function showHelp() { if (mode !== 'play') return; paused = true; card(`<h1>How to play</h1>${HOW(isTouch())}<p>A spider guards the biggest meal, in the middle of the map. Beetles guard large berries: bites barely dent their shells, but acid does.</p><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Sharper ground, drifting shade</button><button data-rich="0"><b>Fast</b>For slower computers</button></div><button class="go" data-do="resume">Resume</button><button class="go alt" data-do="menu">Quit to menu</button>`); $('pause').textContent = 'Resume'; showGfx(); }
+function showHelp() { if (mode !== 'play') return; paused = true; card(`<h1>How to play</h1>${HOW(isTouch())}<p>A spider guards the biggest meal, in the middle of the map. Beetles guard large berries: bites barely dent their shells, but acid does. Wasps raid both colonies from time to time and go for workers.</p><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Sharper ground, drifting shade</button><button data-rich="0"><b>Fast</b>For slower computers</button></div><button class="go" data-do="resume">Resume</button><button class="go alt" data-do="menu">Quit to menu</button>`); $('pause').textContent = 'Resume'; showGfx(); }
 const showGfx = () => { for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
 function finish() {
   mode = 'over'; const won = game.winner === PLAYER, s = game.colonies[PLAYER].stats, m = Math.floor(game.time / 60), sec = String(Math.floor(game.time % 60)).padStart(2, '0');
@@ -235,6 +235,7 @@ function hear() {
   for (const e of game.events) {
     view.event(e); if (mode !== 'play') continue;
     if (e.kind === 'alarm' && e.team === PLAYER) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : 'Your ants are under attack', true); play('alarm'); }
+    else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true); play('buzz'); }
     else if (e.kind === 'hatch' && !e.team) play('hatch');
     else if (e.kind === 'dug' && !e.team) { 
       play('dug'); const lv = game.colonies[PLAYER].chambers[e.key], what = CHAMBERS[e.key].does[lv - 1]; toast(`${CHAMBERS[e.key].name} level ${lv}. ${what}`); view.say(e.x, e.y, what);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
 import { RivalAI } from '../js/ai.js';
-import { STEP, NEST } from '../js/config.js';
+import { STEP, NEST, UNITS } from '../js/config.js';
 
 const run = (g, secs, ...ais) => {
   for (let i = 0; i < secs / STEP && g.winner === null; i++) { for (const a of ais) a.step(STEP); g.step(STEP); g.events.length = 0; }
@@ -41,7 +41,7 @@ test('no ant ever gets stuck inside a rock or off the map', () => {
     run(g, 10, ...ais);
     for (const a of g.ants) {
       assert.ok(a.x >= 0 && a.x <= 2400 && a.y >= 0 && a.y <= 1600);
-      for (const r of g.rocks) assert.ok(Math.hypot(a.x - r.x, a.y - r.y) > r.r - 4);
+      if (!UNITS[a.type].flies) for (const r of g.rocks) assert.ok(Math.hypot(a.x - r.x, a.y - r.y) > r.r - 4);
     }
   }
 });
@@ -89,4 +89,11 @@ test('beetle shells blunt bites but not acid', () => {
 test('workers leave guarded food alone', () => {
   const g = new Game(), a = g.ants[0]; g.colonies[0].explored.fill(1);
   assert.ok(!g.guarded(g.pickFood(a, g.colonies[0])));
+});
+
+test('wasps warn, raid both colonies equally, then leave', () => {
+  const g = new Game({ seed: 2 }), wasps = t => g.ants.filter(a => a.type === 'wasp' && a.prey === t).length; let warned = 0;
+  while (!wasps(0) && g.time < 400) { g.step(STEP); warned += g.events.filter(e => e.kind === 'wasps').length; g.events.length = 0; }
+  assert.equal(warned, 2); assert.equal(wasps(0), 2); assert.equal(wasps(1), 2);
+  run(g, 60); assert.equal(wasps(0) + wasps(1), 0);
 });
