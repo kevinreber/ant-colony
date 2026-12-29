@@ -1,6 +1,6 @@
 # Ant Colony
 
-**[Play the game](https://claude.ai/artifact/NbTSJ8JKpKCbXMvEz4q22z)**
+**[Play the game](https://ant-colony.vercel.app)**
 
 A real-time strategy game for the browser. Feed your nest, dig chambers, raise an army and destroy the rival red colony.
 
