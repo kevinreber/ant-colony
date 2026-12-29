@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ant Colony</title>
+<meta name="claude:search" content="A real-time strategy game about running an ant colony, in the spirit of Age of Empires and SimAnt. Hatch workers, soldiers and acid spitters, dig underground chambers, follow scent trails to food and destroy the rival red nest. Seen from above on a sunlit forest floor, with the nest shown in cross-section below.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Figtree:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" class="menu">
+  <main id="stage">
+    <canvas id="world" tabindex="0" aria-label="Battlefield"></canvas>
+    <header id="top">
+      <div class="stats"><span class="stat" title="Food in store"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="9" cy="14" rx="7" ry="5" fill="#a4cf4f"/><ellipse cx="16" cy="9" rx="6" ry="4.4" fill="#ffd23c"/></svg><b id="food">0</b><small id="rate"></small></span><span class="stat" title="Ants, and how many the nest can hold"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff"><circle cx="6" cy="12" r="4.6"/><circle cx="12.6" cy="12" r="2.8"/><circle cx="18.4" cy="12" r="3.4"/></g></svg><b id="pop">0</b></span></div>
+      <p id="goal"></p>
+      <div class="tools"><button id="pause" title="Pause (P)">Pause</button><button id="speed" title="Game speed">1x</button><button id="mute" title="Sound (M)">Sound on</button><button id="help" title="How to play (H)">Help</button></div>
+    </header>
+    <canvas id="mini" width="300" height="200" aria-label="Map. Click to look there"></canvas>
+    <p id="toast" role="status"></p>
+    <div id="squad"><button data-sel="fighters"><span>All fighters</span><kbd>F</kbd></button><button data-sel="workers"><span>All workers</span><kbd>G</kbd></button><button data-sel="retreat" disabled><span>Retreat</span><kbd>R</kbd></button><button data-sel="clear" disabled><span>Deselect</span><kbd>Esc</kbd></button><span id="picked"></span></div>
+  </main>
+  <section id="nest" aria-label="Your nest">
+    <svg id="lip" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div id="queen"><div id="hatchery"></div><div id="eggs"><span id="egglabel"></span><div id="egglist"></div></div></div>
+    <div id="chambers"></div>
+  </section>
+  <div id="veil"><div id="card"></div></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

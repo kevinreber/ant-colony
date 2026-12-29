@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, LAIR } from '../js/sim.js';
+import { RivalAI } from '../js/ai.js';
+import { STEP, NEST } from '../js/config.js';
+
+const run = (g, secs, ...ais) => {
+  for (let i = 0; i < secs / STEP && g.winner === null; i++) { for (const a of ais) a.step(STEP); g.step(STEP); g.events.length = 0; }
+};
+
+test('workers feed the nest without being told', () => {
+  const g = new Game(); run(g, 60);
+  assert.ok(g.colonies[0].stats.gathered > 50);
+});
+
+test('hatching costs food, takes time and respects the nest limit', () => {
+  const g = new Game(), c = g.colonies[0]; c.food = 500;
+  assert.equal(g.hatch(0, 'worker'), ''); assert.equal(c.food, 490);
+  g.cancelHatch(0); assert.equal(c.food, 500);
+  for (let i = 0; i < 40; i++) g.hatch(0, 'worker');
+  assert.equal(g.pop(0), NEST.cap); assert.match(g.hatch(0, 'worker'), /full/);
+  run(g, 5); assert.equal(g.count(0), 7);
+});
+
+test('soldiers need a den, and a finished den unlocks them', () => {
+  const g = new Game(); g.colonies[0].food = 500;
+  assert.match(g.hatch(0, 'soldier'), /den/);
+  assert.equal(g.dig(0, 'den'), ''); assert.equal(g.dig(0, 'larder'), 'Already digging');
+  run(g, 13); assert.equal(g.hatch(0, 'soldier'), '');
+});
+
+test('ants walk around rocks to reach their goal', () => {
+  const g = new Game(), r = g.rocks[2], a = g.spawn('soldier', 0, r.x - 200, r.y + 1);
+  g.command(0, [a.id], { x: r.x + 200, y: r.y }); run(g, 14);
+  assert.ok(Math.hypot(a.x - r.x - 200, a.y - r.y) < 25, `${a.x},${a.y}`);
+});
+
+test('no ant ever gets stuck inside a rock or off the map', () => {
+  const g = new Game({ seed: 4 }), ais = [new RivalAI(g, 0), new RivalAI(g, 1)];
+  for (let i = 0; i < 40 && g.winner === null; i++) {
+    run(g, 10, ...ais);
+    for (const a of g.ants) {
+      assert.ok(a.x >= 0 && a.x <= 2400 && a.y >= 0 && a.y <= 1600);
+      for (const r of g.rocks) assert.ok(Math.hypot(a.x - r.x, a.y - r.y) > r.r - 4);
+    }
+  }
+});
+
+test('retreating soldiers go home instead of fighting', () => {
+  const g = new Game(), a = g.spawn('soldier', 0, 800, 900); g.spawn('soldier', 1, 840, 900);
+  g.command(0, [a.id], { retreat: true }); run(g, 3);
+  assert.equal(a.target, null); assert.equal(a.order.kind, 'retreat');
+});
+
+test('a big enough army kills the spider, which leaves food', () => {
+  const g = new Game(), ids = Array.from({ length: 14 }, (_, i) => g.spawn('soldier', 0, LAIR.x - 200 - i * 8, LAIR.y).id);
+  g.command(0, ids, { targetId: g.spider.id }); run(g, 25);
+  assert.ok(g.spider.hp <= 0); assert.ok(g.foods.some(f => f.kind === 'carcass'));
+});
+
+test('a colony that does nothing loses', () => {
+  const g = new Game(); run(g, 1500, new RivalAI(g, 1)); assert.equal(g.winner, 1);
+});
+
+test('a colony that attacks can win', () => {
+  const g = new Game(), ids = Array.from({ length: 30 }, () => g.spawn('soldier', 0, 1900, 420).id);
+  g.command(0, ids, { nest: 1 }); run(g, 120); assert.equal(g.winner, 0);
+});
+
+test('the same seed always plays out the same way', () => {
+  const play = () => { const g = new Game({ seed: 9 }); run(g, 200, new RivalAI(g, 0), new RivalAI(g, 1)); return [g.colonies[0].food, g.colonies[1].food, g.ants.length]; };
+  assert.deepEqual(play(), play());
+});
