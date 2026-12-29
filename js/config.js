@@ -71,8 +71,12 @@ export const FOODS = {
   carcass: { name: 'Spider carcass', amount: 300, r: 28 },
 };
 
+// menu: shown when picking a single battle. The rest are steps used by the campaign.
 export const LEVELS = {
-  easy:   { name: 'Easy',   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'] },
-  normal: { name: 'Normal', gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22, powers: ['alarm', 'frenzy'] },
-  hard:   { name: 'Hard',   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'] },
+  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [] },
+  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'] },
+  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'] },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22, powers: ['alarm', 'frenzy'] },
+  tough:  { name: 'Tough',  gather: 1.05, firstWave: 210, wave: 7, grow: 7, think: 0.9, workers: 24, powers: ['alarm', 'frenzy'] },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'] },
 };

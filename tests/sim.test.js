@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
-import { RivalAI } from '../js/ai.js';
+import { RivalAI, FLANK } from '../js/ai.js';
+import { MAPS } from '../js/maps.js';
+import { offer, starsFor } from '../js/campaign.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
 
 const run = (g, secs, ...ais) => {
@@ -118,4 +120,26 @@ test('a saved match loads back the same and plays on', () => {
 test('termites are tougher, slower and dearer', () => {
   const g = new Game({ kinds: ['black', 'termite'] }), a = g.spawn('soldier', 0, 500, 500), b = g.spawn('soldier', 1, 1900, 1100);
   assert.ok(b.maxHp > a.maxHp); assert.ok(g.cost(1, 'soldier') > g.cost(0, 'soldier')); assert.ok(g.colonies[1].maxHp > g.colonies[0].maxHp);
+});
+
+test('every map is fair to walk: open flanks and nests, and no gap an army could jam in', () => {
+  for (const map of Object.keys(MAPS)) {
+    const g = new Game({ map }), spots = [...g.colonies, FLANK, { x: 2400 - FLANK.x, y: 1600 - FLANK.y }, { x: 480, y: 1160 }];
+    g.rocks.forEach((a, i) => {
+      for (const p of spots) assert.ok(Math.hypot(a.x - p.x, a.y - p.y) > a.r + 60, `${map}: a block sits on a key spot ${a.x},${a.y}`);
+      for (const f of g.foods) assert.ok(Math.hypot(a.x - f.x, a.y - f.y) > a.r + f.r, `${map}: food under a block ${f.x},${f.y}`);
+      for (const b of g.rocks.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r + 45, `${map}: blocks too close ${a.x},${a.y} and ${b.x},${b.y}`);
+    });
+    const s = g.spawn('soldier', 0, 480, 1160); s.hp = s.maxHp = 1e6; g.command(0, [s.id], { nest: 1 });
+    for (let i = 0; i < 90 / STEP && g.colonies[1].low === 1; i++) g.step(STEP);
+    assert.ok(g.colonies[1].low < 1, `${map}: a soldier never reached the far nest`);
+  }
+});
+
+test('traits stack and the campaign offers three different ones', () => {
+  const a = new Game(), b = new Game({ traits: { shell: 2, jaws: 1, stores: 1, brood: 1, dig: 1, royal: 1 } });
+  assert.ok(b.ants[0].maxHp > a.ants[0].maxHp); assert.equal(b.colonies[0].food, 140); assert.equal(b.count(0), 9); assert.equal(b.colonies[1].food, 60);
+  const s = b.spawn('soldier', 0, 500, 500); assert.ok(b.bite(s) > UNITS.soldier.dmg);
+  for (let i = 0; i < 6; i++) assert.equal(new Set(offer(i)).size, 3);
+  assert.deepEqual(starsFor({ par: 10 }, 9, 0.4), [true, true, false]);
 });

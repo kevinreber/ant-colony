@@ -2,6 +2,8 @@
 // only LEVELS.gather in config.js bends them, and the menu says so.
 import { WORLD, UNITS, CHAMBERS, LEVELS } from './config.js';
 
+export const FLANK = { x: 660, y: 420 };
+
 export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: LEVELS[level].wave, sent: 0, lane: team });
@@ -73,7 +75,7 @@ export class RivalAI {
     if (!t && g.time > this.level.firstWave && home.length >= this.waveSize) {
       // Go around the spider, by one side and then the other.
       this.lane = 1 - this.lane;
-      const via = this.lane ? { x: 660, y: 420 } : { x: WORLD.w - 660, y: WORLD.h - 420 };
+      const via = this.lane ? FLANK : { x: WORLD.w - FLANK.x, y: WORLD.h - FLANK.y };
       this.wave = home.slice(0, this.waveSize).map(a => a.id); this.sent = this.wave.length; this.waveSize = Math.min(34, this.waveSize + this.level.grow);
       g.command(me, this.wave, { x: foe.x + (me ? 90 : -90), y: foe.y + (me ? -90 : 90), path: [via] });
       g.emit('march', c, { team: me });

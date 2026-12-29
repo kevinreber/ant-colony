@@ -4,7 +4,7 @@
 
 A real-time strategy game for the browser. Feed your nest, dig chambers, raise an army and destroy the rival red colony.
 
-This is the first prototype: one map, one computer-controlled rival. It exists to answer one question: is a single battle fun?
+Play a campaign across six gardens, or a single battle against a rival of your choice. The first garden teaches the controls as you go.
 
 ## Run it
 
@@ -14,6 +14,7 @@ No dependencies to install. You need Node 20 or newer.
 npm start          # play at http://localhost:5173
 npm test           # simulation tests
 npm run balance    # computer-against-computer matches, to check tuning
+npm run balance 6 garden 5   # one campaign garden, counted from 0
 npm run build      # pack everything into dist/ant-colony.html
 ```
 
@@ -24,7 +25,8 @@ npm run build      # pack everything into dist/ant-colony.html
 - A colony grows through three ages: burrow, mound and great hill. Each toughens every ant and unlocks more.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, or slower and tougher termites.
-- Matches save as you play, in your browser.
+- Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
+- Matches and campaign progress save as you play, in your browser.
 - Beetles guard large berries. Bites barely hurt them, but acid does.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - You only see what your ants see.
@@ -36,6 +38,9 @@ npm run build      # pack everything into dist/ant-colony.html
 | File | What it does |
 |---|---|
 | `js/config.js` | Every balance number |
+| `js/maps.js` | The battlefields. Each lists half a map, and the other half is mirrored |
+| `js/campaign.js` | The gardens, traits and stars |
+| `js/coach.js` | The lessons in the first garden |
 | `js/sim.js` | The whole game world. No drawing or browser code, so it runs in tests |
 | `js/ai.js` | The rival, using the same orders as the player |
 | `js/render.js` | Drawing: ants, scenery, fog, minimap |

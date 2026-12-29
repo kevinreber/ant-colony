@@ -3,6 +3,17 @@
 import { Game } from '../js/sim.js'; import { RivalAI } from '../js/ai.js'; import { LEVELS, STEP } from '../js/config.js';
 LEVELS.novice = { gather: 1, firstWave: 360, wave: 14, grow: 4, think: 6, workers: 14, powers: ['frenzy'] };
 const n = +process.argv[2] || 6;
+if (process.argv[3] === 'garden') {
+  // One campaign garden, played by the novice with the traits it would have by then: npm run balance 8 garden 3
+  const { GARDENS, offer } = await import('../js/campaign.js'), i = +process.argv[4], G = GARDENS[i], traits = {}; let won = 0; const mins = [], low = [];
+  for (let k = 0; k < i; k++) { const t = offer(k)[0]; traits[t] = (traits[t] || 0) + 1; }
+  for (let s = 1; s <= n; s++) {
+    const g = new Game({ seed: s, gather: [1, LEVELS[G.level].gather], kinds: ['black', G.foe], map: G.map, traits }), A = [new RivalAI(g, 0, 'novice'), new RivalAI(g, 1, G.level)];
+    while (g.winner === null && g.time < 1800) { for (const a of A) a.step(STEP); g.step(STEP); g.events.length = 0; }
+    won += g.winner === 0; mins.push((g.time / 60).toFixed(1) + (g.winner === null ? '?' : '')); low.push(Math.round(g.colonies[0].low * 100));
+  }
+  console.log(`${i + 1}. ${G.name}: won ${won}/${n}, minutes ${mins.join(' ')}, lowest nest health ${low.join(' ')}`); process.exit();
+}
 const only = process.argv.slice(3, 5), kind = process.argv[5] || 'red'; // optionally one pairing, such as: npm run balance 8 novice normal
 for (const [p, r] of only.length === 2 ? [only] : [['normal', 'normal'], ['novice', 'easy'], ['novice', 'normal'], ['normal', 'easy'], ['normal', 'hard']]) {
   let won = 0; const mins = [];

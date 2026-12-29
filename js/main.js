@@ -1,67 +1,130 @@
 // Ties the simulation, the drawing and the player's hands together.
 import { Game } from './sim.js';
 import { RivalAI } from './ai.js';
-import { Renderer, antSprite, antPortrait } from './render.js';
+import { Renderer, antSprite, antPortrait, mapPicture } from './render.js';
+import { GARDENS, TRAITS, fresh, offer, starsFor } from './campaign.js';
+import { Coach } from './coach.js';
 import { UNITS, CHAMBERS, AGES, LEVELS, POWERS, KINDS, STEP, PLAYER, RIVAL, WORLD } from './config.js';
 import { play, unlock, setMuted } from './audio.js';
 
 const $ = id => document.getElementById(id), app = $('app'), cv = $('world'), mini = $('mini');
 const view = new Renderer(cv), ui = { selected: new Set(), box: null, hover: null, rally: null };
-let game, ais, mode = 'menu', level = 'normal', paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0;
+let game, ais, mode = 'menu', match = { level: 'normal', foe: 'red' }, paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0;
+const coach = new Coach($('coach'));
 const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'major' }, CAST = { t: 'frenzy', y: 'alarm', u: 'brood', i: 'rain' };
 let foe = 'red';
-const rival = () => KINDS[game.colonies[RIVAL].kind], SAVE = 'ants-match-1';
+const rival = () => KINDS[game.colonies[RIVAL].kind], SAVE = 'ants-match-2';
 let autoRich = true;
 try { const g = localStorage.getItem('ants-graphics'); if (g) { autoRich = false; view.rich = g === 'high'; } } catch { /* storage may be blocked */ }
 
 // ---------- matches ----------
-function begin(kind, lv = 'normal', saved = null) {
-  level = lv; mode = kind; paused = false; endT = 0; groups = {}; alarm = { t: 0 }; ui.selected.clear(); $('banner').hidden = true; ui.rally = null; ui.box = null; ui.hover = null;
-  const demo = kind === 'menu';
-  ui.aim = false;
-  game = saved ? Game.load(saved.game) : new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : LEVELS[lv].gather], kinds: ['black', demo ? 'red' : foe] });
-  ais = demo ? [new RivalAI(game, PLAYER, 'hard'), new RivalAI(game, RIVAL, 'hard')] : [new RivalAI(game, RIVAL, lv)];
+// what: { level, foe } for a single battle, or { garden } for a step of the campaign.
+function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
+  mode = kind; match = what; paused = false; endT = 0; groups = {}; alarm = { t: 0 }; ui.selected.clear(); $('banner').hidden = true; ui.rally = null; ui.box = null; ui.hover = null; ui.aim = false;
+  coach.stop(); hideTip(); toast('');
+  const demo = kind === 'menu', G = GARDENS[what.garden]; if (G) { match.level = G.level; match.foe = G.foe; }
+  const lv = LEVELS[match.level];
+  game = saved ? Game.load(saved.game) : new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : lv.gather], kinds: ['black', match.foe], map: G ? G.map : 'meadow', traits: G ? campaign.traits : {} });
+  ais = demo ? [new RivalAI(game, PLAYER, 'hard'), new RivalAI(game, RIVAL, 'hard')] : [new RivalAI(game, RIVAL, match.level)];
   if (saved) { Object.assign(ais[0], saved.ai); ui.rally = game.colonies[PLAYER].rally; }
   if (demo) for (let i = 0; i < 3900; i++) { tick(); game.events.length = 0; }
   app.classList.toggle('menu', demo); view.fogOn = !demo; view.start(game); view.resize();
   const c = game.colonies[PLAYER]; Object.assign(view.cam, { x: c.x + (demo ? 160 : 60), y: c.y - (demo ? 60 : 40), z: innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam();
-  rate = { t: game.time, was: game.colonies[PLAYER].stats.gathered, v: 0 }; if (!demo) keep(); $('pause').textContent = 'Pause'; buildNest(); panel();
-  if (demo) card(menuCard()); else { $('veil').hidden = true; cv.focus(); }
+  rate = { t: game.time, was: c.stats.gathered, v: 0 }; if (!demo) keep(); showPause(); buildNest(); panel();
+  if (demo) home(); else { $('veil').hidden = true; cv.focus(); if (!saved) { if (G) banner(G.name, G.about); if (what.garden === 0) coach.start(); } }
 }
-// The match is saved as you play, so a reload or an update never loses it.
-function keep() { if (mode !== 'play' || game.winner !== null) return; try { localStorage.setItem(SAVE, JSON.stringify({ level, game: game.save(), ai: ais[0].save() })); } catch { /* storage may be blocked or full */ } }
-function kept() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && LEVELS[s.level] && s.game.ants.length ? s : null; } catch { return null; } }
-const forget = () => { try { localStorage.removeItem(SAVE); } catch { /* fine */ } };
-const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const tick = () => { for (const a of ais) a.step(STEP); game.step(STEP); };
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-const HOW = touch => `<dl class="how">${(touch ? [
-  ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Drag and pinch', 'move and zoom the view'],
-] : [
-  ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Click', 'with ants selected, sends them there to march, attack or gather'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use WASD and the wheel'], ['Space, Esc', 'return to your nest, or deselect'], ['T, Y, U, I', 'use the queen\'s powers, above the map'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'],
-]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><p style="margin-top:12px">Workers forage on their own. With nothing selected, ${touch ? 'long-press' : 'right-click (two fingers on a trackpad)'} the ground to choose where new fighters gather.</p>`;
+// ---------- what the browser remembers ----------
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage may be blocked or full */ } }, drop(k) { try { localStorage.removeItem(k); } catch { /* fine */ } } };
+let campaign = { ...fresh(), ...store.get('ants-campaign') };
+// The match is saved as you play, so a reload or an update never loses it.
+function keep() { if (mode === 'play' && game.winner === null) store.set(SAVE, { match, game: game.save(), ai: ais[0].save(), coach: coach.step }); }
+function kept() { const s = store.get(SAVE); return s && s.match && LEVELS[s.match.level] && s.game.ants.length ? s : null; }
+
+// ---------- menus ----------
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
+const STAR = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.2 6.9 7.3.9-5.4 5.1 1.4 7.4L12 18.1l-6.5 3.7 1.4-7.4L1.5 9.3l7.3-.9Z" fill="${on ? '#ffd23c' : '#7a5a3c'}"/></svg>`;
+const HOW = touch => `<dl class="how">${(touch ? [
+  ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Drag and pinch', 'move and zoom the view'], ['Long-press', 'the ground, with nothing selected, to choose where new fighters gather'],
+] : [
+  ['F, then click', 'sends your whole army somewhere, or at an enemy'], ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use W, A, S, D and the wheel'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['T, Y, U, I', 'use the queen\'s powers'], ['R, Space, Esc', 'retreat, go back to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'], ['Right-click', 'the ground, with nothing selected, to choose where new fighters gather'],
+]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Wasps hit both colonies at once and go for workers.</p>`;
 const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard: 'Gathers 25% more and attacks early' };
-const levels = () => `<div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
+const levels = () => `<div class="levels">${Object.entries(LEVELS).filter(([, l]) => l.menu).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
 const foes = () => `<div class="foes">${['red', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${k === 'red' ? 'Red ants' : 'Termites'}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
-const resumeButton = () => { const s = kept(); return s ? `<button class="go keep" data-do="continue">Continue your match: ${LEVELS[s.level].name}, ${clock(s.game.time)}</button>` : ''; };
-const menuCard = () => `<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p>${resumeButton()}${foes()}${levels()}<h2>How to play</h2>${HOW(isTouch())}`;
-function card(html) { $('card').innerHTML = html; for (const b of document.querySelectorAll('[data-foe]')) antPortrait(b.firstChild, b.dataset.foe); $('veil').hidden = false; $('veil').scrollTop = 0; }
-function showHelp() { if (mode !== 'play') return; paused = true; card(`<h1>How to play</h1>${HOW(isTouch())}<p>A spider guards the biggest meal, in the middle of the map. Beetles guard large berries: bites barely dent their shells, but acid does. Wasps raid both colonies from time to time and go for workers.</p><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Sharper ground, drifting shade</button><button data-rich="0"><b>Fast</b>For slower computers</button></div><button class="go" data-do="resume">Resume</button><button class="go alt" data-do="menu">Quit to menu</button>`); $('pause').textContent = 'Resume'; showGfx(); }
+const nextGarden = () => Math.min(campaign.stars.length, GARDENS.length - 1);
+const button = (go, title, note, main) => `<button data-go="${go}"${main ? ' class="main"' : ''}><b>${title}</b>${note}</button>`;
+function card(html, wide) {
+  $('card').innerHTML = html; $('card').classList.toggle('wide', !!wide); $('veil').hidden = false; $('veil').scrollTop = 0;
+  for (const b of $('card').querySelectorAll('[data-foe]')) antPortrait(b.firstChild, b.dataset.foe);
+}
+function home() {
+  const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()];
+  card(`<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p><div class="choices">${s ? button('continue', 'Continue your match', `${GARDENS[s.match.garden]?.name || `Single battle, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)}`, true) : ''}${button('campaign', 'Campaign', won === GARDENS.length ? 'The whole garden is yours. Go back for more stars' : won ? `Next: ${g.name}, garden ${won + 1} of ${GARDENS.length}` : 'Start here. Learn the game and take over the garden, one colony at a time', !s)}${button('battle', 'Single battle', 'Choose a rival and how hard it plays')}${button('how', 'How to play', 'Controls and tips')}</div>`);
+}
+const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><h2>Your rival</h2>${foes()}<h2>Start a match</h2>${levels()}`);
+const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
+let spotOn = 0;
+function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
+  if (campaign.pick) { choose(); return; }
+  spotOn = i; const g = GARDENS[i], won = campaign.stars.length, mins = `Win within ${g.par} minutes`, got = campaign.stars[i] || [];
+  card(`<button class="back" data-go="home">Back</button><h1>Campaign</h1><div class="garden"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#7a9c3e"/><path d="M0 84Q25 62 48 84T100 78V100H0Z" fill="#6a8b33"/><path d="M0 14Q30 34 60 12T100 20V0H0Z" fill="#8aae48"/><path d="M${GARDENS.map(q => q.at.join(' ')).join('L')}" fill="none" stroke="#e8c98a" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:16px"/></svg>${GARDENS.map((q, n) => `<button data-garden="${n}" style="--x:${q.at[0]}%;--y:${q.at[1]}%" aria-label="${q.name}" aria-pressed="${n === i}"${n > won ? ' disabled' : ''}${n === won && n !== i ? ' class="next"' : ''}><canvas width="184" height="184"></canvas>${campaign.stars[n] ? `<span class="stars">${campaign.stars[n].map(STAR).join('')}</span>` : ''}</button>`).join('')}</div>
+  <div class="brief"><h2>${i + 1}. ${g.name}</h2><p>${g.about}</p><div class="stars">${['Win the match', mins, 'Keep your nest above half health'].map((t, n) => `<span style="white-space:nowrap;margin-right:14px">${STAR(got[n])} ${t}</span>`).join('')}</div><button class="go" data-start="${i}">${got.length ? 'Play again' : 'Play'}</button></div>
+  ${Object.keys(campaign.traits).length ? `<div class="kept">Your colony keeps: ${Object.entries(campaign.traits).map(([k, n]) => `<span>${TRAITS[k].name}${n > 1 ? ` x${n}` : ''}</span>`).join('')}</div>` : ''}`, true);
+  $('card').querySelectorAll('[data-garden] canvas').forEach((c, n) => mapPicture(c, GARDENS[n].map));
+}
+const picks = () => `<div class="picks">${offer(campaign.stars.length - 1).map(k => `<button data-trait="${k}"><b>${TRAITS[k].name}</b>${TRAITS[k].does}</button>`).join('')}</div>`;
+const choose = () => card(`<h1>Your colony adapts</h1><p>Choose one trait to keep for the rest of the campaign.</p>${picks()}`);
+const graphics = () => `<h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Sharper ground, drifting shade</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
+function menu() {
+  if (mode !== 'play' || game.winner !== null) return; paused = true; showPause(); hideTip();
+  card(`<h1>Paused</h1><div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${graphics()}`); showGfx();
+}
 const showGfx = () => { for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
 function finish() {
-  mode = 'over'; forget(); const won = game.winner === PLAYER, s = game.colonies[PLAYER].stats, m = Math.floor(game.time / 60), sec = String(Math.floor(game.time % 60)).padStart(2, '0');
-  play(won ? 'win' : 'lose'); view.fogOn = false;
-  card(`<h1>${won ? 'The hill is yours' : 'Your nest has fallen'}</h1><p>${won ? `You destroyed the ${rival().adj} colony on ${LEVELS[level].name}.` : 'They broke through. Try more soldiers before their first attack, or a stone gate.'}</p><div class="tally">${[[m + ':' + sec, 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div><h2>Play again</h2>${foes()}${levels()}`);
+  mode = 'over'; store.drop(SAVE); toast(''); coach.stop(); hideTip(); view.fogOn = false;
+  const won = game.winner === PLAYER, c = game.colonies[PLAYER], s = c.stats, i = match.garden, G = GARDENS[i]; play(won ? 'win' : 'lose');
+  const tally = `<div class="tally">${[[clock(game.time), 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>`;
+  const hint = c.chambers.den ? c.age ? 'Keep some fighters home when an attack is due, and answer it with rally scent.' : 'Try growing into a mound sooner. Every ant gets tougher.' : 'Dig a soldier den early, before their first attack.';
+  if (!G) { card(`<h1>${won ? 'The hill is yours' : 'Your nest has fallen'}</h1><p>${won ? `You destroyed the ${rival().adj} colony on ${LEVELS[match.level].name}.` : hint}</p>${tally}<h2>Play again</h2>${foes()}${levels()}<button class="go alt" data-go="menu-home">Start screen</button>`); return; }
+  if (!won) { card(`<h1>Your nest has fallen</h1><p>${hint}</p>${tally}<button class="go" data-start="${i}">Try again</button><button class="go alt" data-go="campaign">Campaign map</button>`); return; }
+  const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], last = i === GARDENS.length - 1;
+  campaign.stars[i] = got.map((g, n) => g || !!campaign.stars[i]?.[n]); if (first && !last) campaign.pick = true; store.set('ants-campaign', campaign);
+  card(`<h1>${last ? 'The whole garden is yours' : `${G.name} is yours`}</h1><div class="stars big">${got.map(STAR).join('')}</div><ul class="goals">${['You won the match', `Within ${G.par} minutes`, 'Nest kept above half health'].map((t, n) => `<li>${STAR(got[n])}${t}</li>`).join('')}</ul>${tally}${campaign.pick ? `<h2>Choose a trait to keep</h2>${picks()}` : '<button class="go" data-go="campaign">Campaign map</button>'}`);
 }
+const GO = {
+  home, battle, how: () => how(), campaign: () => garden(), resume: () => setPause(false), quit: () => { keep(); begin('menu'); }, 'menu-home': () => begin('menu'), restart: () => begin('play', match),
+  menu: () => menu(), mute: () => { flipSound(); menu(); }, continue: () => { const s = kept(); if (s) { begin('play', s.match, s); if (s.coach >= 0) coach.start(s.coach); } },
+};
 $('card').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; unlock();
-  if (b.dataset.rich) { autoRich = false; view.setRich(b.dataset.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
-  if (b.dataset.foe) { foe = b.dataset.foe; for (const o of document.querySelectorAll('[data-foe]')) o.setAttribute('aria-pressed', String(o === b)); }
-  if (b.dataset.do === 'continue') { const s = kept(); if (s) begin('play', s.level, s); }
-  if (b.dataset.play) begin('play', b.dataset.play); if (b.dataset.do === 'resume') setPause(false); if (b.dataset.do === 'menu') { keep(); begin('menu'); }
+  const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); const d = b.dataset;
+  if (d.go) GO[d.go]();
+  else if (d.rich) { autoRich = false; view.setRich(d.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
+  else if (d.foe) { foe = d.foe; for (const o of document.querySelectorAll('[data-foe]')) o.setAttribute('aria-pressed', String(o === b)); }
+  else if (d.play) begin('play', { level: d.play, foe });
+  else if (d.garden) garden(+d.garden);
+  else if (d.start) begin('play', { garden: +d.start });
+  else if (d.trait && campaign.pick) { campaign.traits[d.trait] = (campaign.traits[d.trait] || 0) + 1; campaign.pick = false; store.set('ants-campaign', campaign); play('hatch'); garden(); }
 });
-function setPause(p) { if (mode !== 'play') return; paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; if (!p) $('veil').hidden = true; }
+function setPause(p) { if (mode !== 'play') return; if (p) { menu(); return; } paused = false; showPause(); $('veil').hidden = true; cv.focus(); }
+function showPause() { $('pause').setAttribute('aria-label', paused ? 'Resume' : 'Pause'); $('pause').querySelector('path').setAttribute('d', paused ? 'M5 2l12 8-12 8z' : 'M4 3h4v14H4zM12 3h4v14h-4z'); }
+function flipSound() { muted = !muted; setMuted(muted); if (mode === 'play') toast(muted ? 'Sound off' : 'Sound on'); }
+
+// ---------- tips ----------
+// A card that explains the button under the pointer: what it does, its key, and what it still needs.
+const tips = new WeakMap(); let tipOn = null;
+const tip = (el, name, key, text, need = '', ok = false) => { tips.set(el, [name, key, text, need, ok]); el.setAttribute('aria-description', `${text}. ${need}`); if (el === tipOn) drawTip(); };
+function drawTip() {
+  const [name, key, text, need, ok] = tips.get(tipOn), t = $('tip'), [b, k, p, em] = t.children;
+  put(b, name); put(k, key); put(p, text); put(em, need); em.classList.toggle('ok', ok); t.hidden = false;
+  const r = tipOn.getBoundingClientRect(), x = Math.max(8, Math.min(innerWidth - 258, r.left + r.width / 2 - 125)); t.style.left = `${x}px`; t.style.top = `${r.top > t.offsetHeight + 20 ? r.top - t.offsetHeight - 10 : r.bottom + 10}px`;
+}
+function hideTip() { tipOn = null; $('tip').hidden = true; }
+const tipFor = e => { let el = e.target; while (el && el !== app) { if (tips.has(el)) return el; el = el.parentElement; } return null; };
+app.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const el = mode === 'play' && !paused ? tipFor(e) : null; if (el === coach.lit && el) { hideTip(); return; } if (el !== tipOn) { if (el) { tipOn = el; drawTip(); } else hideTip(); } });
+app.addEventListener('focusin', e => { const el = e.target.matches(':focus-visible') && mode === 'play' ? tipFor(e) : null; if (el) { tipOn = el; drawTip(); } else hideTip(); });
 
 // ---------- the nest panel ----------
 const ICON = {
@@ -88,8 +151,8 @@ $('powers').addEventListener('click', e => { const b = e.target.closest('button'
 function buildNest() {
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><small></small></button>`).join('');
   for (const b of $('hatchery').children) { const g = b.firstChild.getContext('2d'); g.translate(93, 63); }
-  lookKey = '';
-  $('powers').innerHTML = Object.entries(CAST).map(([k, p]) => `<button data-power="${p}" aria-label="${POWERS[p].name}"><svg viewBox="0 0 30 30" aria-hidden="true">${POWER_ICON[p]}</svg><i></i><span></span></button>`).join('');
+  lookKey = ''; eggsKey = '';
+  $('powers').innerHTML = Object.entries(CAST).map(([k, p]) => `<button data-power="${p}" aria-label="${POWERS[p].name}"><svg viewBox="0 0 30 30" aria-hidden="true">${POWER_ICON[p]}</svg><b>${{ frenzy: 'Rally', alarm: 'Alarm', brood: 'Hatch', rain: 'Rain' }[p]}</b><i></i><span></span></button>`).join('');
   $('chambers').innerHTML = Object.entries(CHAMBERS).map(([k, c]) => `<button data-dig="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${ICON[k]}</svg><b>${c.name}</b><span class="pips">${c.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join('');
 }
 const put = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -106,46 +169,63 @@ function panel() {
   if (game.time - rate.t >= 6) { rate.v = (c.stats.gathered - rate.was) / (game.time - rate.t) * 60; rate.t = game.time; rate.was = c.stats.gathered; put($('rate'), `+${Math.round(rate.v)}/min`); }
   for (const b of $('hatchery').children) {
     const u = UNITS[b.dataset.hatch], old = u.needsAge > c.age, locked = old || u.needs && !c.chambers[u.needs]; b.classList.toggle('off', !!locked || c.food < u.cost);
-    put(b.lastChild, old ? `Needs ${AGES[u.needsAge].name.toLowerCase()}` : locked ? `Needs ${CHAMBERS[u.needs].name.toLowerCase()}` : `${game.cost(PLAYER, b.dataset.hatch)} food`); b.title = `${u.name} (${Object.keys(HOT).find(k => HOT[k] === b.dataset.hatch).toUpperCase()}): ${{ worker: 'gathers food and scouts', soldier: 'tough close fighter', spitter: 'fragile, fights from range', major: 'huge, slow and very hard to kill' }[b.dataset.hatch]}`;
+    put(b.lastChild, old ? `Needs ${AGES[u.needsAge].name.toLowerCase()}` : locked ? `Needs ${CHAMBERS[u.needs].name.toLowerCase()}` : `${game.cost(PLAYER, b.dataset.hatch)} food`); 
+    const cost = game.cost(PLAYER, b.dataset.hatch), full = game.pop(PLAYER) >= game.cap(PLAYER);
+    tip(b, u.name, Object.keys(HOT).find(k => HOT[k] === b.dataset.hatch).toUpperCase(), { worker: 'Finds food and carries it home by itself', soldier: 'A tough close fighter. The core of any army', spitter: 'Shoots acid from range. Fragile, but best against beetles and wasps', major: 'Huge, slow and very hard to kill' }[b.dataset.hatch],
+      old ? `Grow into a ${AGES[u.needsAge].name.toLowerCase()} first` : locked ? `Dig ${u.needs === 'den' ? 'a soldier den' : 'an acid pit'} first` : full ? 'The nest is full. Dig a larder' : c.food < cost ? `Needs ${Math.ceil(cost - c.food)} more food` : 'Ready. Hold Shift for five', !locked && !full && c.food >= cost);
   }
   const q = c.queue, key = q.map(e => e.type).join(); put($('egglabel'), q.length ? 'Hatching' : 'No eggs. Hatch an ant above');
   if (key !== eggsKey) { eggsKey = key; $('egglist').innerHTML = q.map(e => `<button class="${e.type}" title="Cancel the last egg" aria-label="${UNITS[e.type].name} egg. Click to cancel the last egg"></button>`).join(''); }
   if (q[0] && $('egglist').firstChild) $('egglist').firstChild.style.setProperty('--p', Math.round(q[0].t * 100) + '%');
   for (const b of $('powers').children) {
     const k = b.dataset.power, p = POWERS[k], left = Math.max(0, c.ready[k] - game.time), old = p.age > c.age, hot = Object.keys(CAST).find(h => CAST[h] === k).toUpperCase();
-    b.classList.toggle('can', !old && !left); b.classList.toggle('aim', k === 'rain' && !!ui.aim); b.children[1].style.setProperty('--p', left / p.cool * 100 + '%');
-    put(b.lastChild, left ? String(Math.ceil(left)) : hot); b.lastChild.className = left ? 's' : ''; b.title = `${p.name} (${hot}): ${p.does}${old ? `. Needs a ${AGES[p.age].name.toLowerCase()}` : ''}`;
+    b.classList.toggle('can', !old && !left); b.classList.toggle('aim', k === 'rain' && !!ui.aim); b.children[2].style.setProperty('--p', left / p.cool * 100 + '%');
+    put(b.lastChild, left ? String(Math.ceil(left)) : ''); tip(b, p.name, hot, p.does, old ? `Grow into a ${AGES[p.age].name.toLowerCase()} first` : left ? `Ready in ${Math.ceil(left)} seconds` : 'Ready', !old && !left);
   }
   portraits(c);
   const next = AGES[c.age + 1], growing = c.dig?.key === 'age', gb = $('grow');
-  put(gb, growing ? `Growing into a ${next.name.toLowerCase()}` : next ? `Grow into a ${next.name.toLowerCase()}: ${next.cost} food` : 'Great hill'); gb.title = next ? next.gains : 'Your colony is fully grown';
+  put(gb, growing ? `Growing into a ${next.name.toLowerCase()}` : next ? `Grow into a ${next.name.toLowerCase()}: ${next.cost} food` : 'Great hill'); tip(gb, next ? `Grow into a ${next.name.toLowerCase()}` : 'Great hill', '', next ? next.gains : 'Your colony is fully grown', !next ? '' : growing ? 'On its way' : !c.chambers.den ? 'Dig a soldier den first' : c.dig ? 'Your diggers are busy' : c.food < next.cost ? `Needs ${Math.ceil(next.cost - c.food)} more food` : 'Ready', !!next && !c.dig && !!c.chambers.den && c.food >= next.cost);
   gb.disabled = !next; gb.classList.toggle('now', growing); gb.classList.toggle('can', !!next && !c.dig && !!c.chambers.den && c.food >= next.cost); if (growing) gb.style.setProperty('--p', c.dig.t / c.dig.total * 100 + '%');
   for (const b of $('chambers').children) {
     const k = b.dataset.dig, d = CHAMBERS[k], lv = c.chambers[k], now = c.dig?.key === k, full = lv >= d.cost.length, old = d.age[lv] > c.age;
     b.classList.toggle('dug', lv > 0); b.classList.toggle('now', now); b.classList.toggle('can', !c.dig && !full && !old && c.food >= d.cost[lv]);
     if (now) b.style.setProperty('--p', c.dig.t / c.dig.total * 100 + '%');
-    [...b.querySelectorAll('i')].forEach((p, i) => p.classList.toggle('on', i < lv)); put(b.lastChild, now ? 'Digging' : full ? 'Complete' : old ? `Needs ${AGES[d.age[lv]].name.toLowerCase()}` : `${d.cost[lv]} food`); b.title = full ? `${d.name}: fully dug` : `${d.name}: ${d.does[lv]}`;
+    [...b.querySelectorAll('i')].forEach((p, i) => p.classList.toggle('on', i < lv)); put(b.lastChild, now ? 'Digging' : full ? 'Complete' : old ? `Needs ${AGES[d.age[lv]].name.toLowerCase()}` : `${d.cost[lv]} food`); tip(b, full ? d.name : `${d.name}, level ${lv + 1}`, '', full ? 'Fully dug' : d.does[lv], full ? '' : now ? 'Digging now' : old ? `Grow into a ${AGES[d.age[lv]].name.toLowerCase()} first` : c.dig ? 'Your diggers are busy' : c.food < d.cost[lv] ? `Needs ${Math.ceil(d.cost[lv] - c.food)} more food` : 'Ready to dig', !full && !old && !c.dig && c.food >= d.cost[lv]);
   }
   // selection
   for (const id of ui.selected) if (!game.byId.has(id)) ui.selected.delete(id);
   const n = {}; for (const id of ui.selected) { const t = game.byId.get(id).type; n[t] = (n[t] || 0) + 1; }
   put($('picked'), Object.entries(n).map(([t, k]) => `${k} ${UNITS[t].name.toLowerCase()}${k > 1 ? 's' : ''}`).join(', '));
-  for (const s of ['retreat', 'clear']) $('squad').querySelector(`[data-sel=${s}]`).disabled = !ui.selected.size;
-  put($('goal'), goal(c));
+  const sq = k => $('squad').querySelector(`[data-sel=${k}]`), army = game.ants.filter(a => a.team === PLAYER && a.type !== 'worker').length, hands = game.count(PLAYER, 'worker');
+  for (const s of ['retreat', 'clear']) { sq(s).disabled = false; sq(s).hidden = !ui.selected.size; }
+  put(sq('fighters').children[1], String(army)); put(sq('workers').children[1], String(hands));
+  sq('fighters').setAttribute('aria-pressed', String(army > 0 && ui.selected.size === army && !n.worker)); sq('workers').setAttribute('aria-pressed', String(hands > 0 && ui.selected.size === hands && n.worker === hands));
+  tip(sq('fighters'), 'All fighters', 'F', `Selects your whole army. Then ${isTouch() ? 'tap' : 'click'} where they should go`); tip(sq('workers'), 'All workers', 'G', 'Selects every worker. You rarely need to: they find food by themselves'); tip(sq('retreat'), 'Retreat', 'R', 'They run home without stopping to fight');
+  tip($('foodstat'), 'Food', '', 'Pays for eggs and digging. The green number is what your workers bring in each minute'); tip($('popstat'), 'Ants', '', 'How many ants you have, eggs included, and how many the nest can hold. Dig larders for more room');
+  const hp = c.hp / c.maxHp; put($('health'), `${Math.ceil(hp * 100)}%`); $('home').classList.toggle('low', hp < 0.5); $('home').classList.toggle('full', hp > 0.995); tip($('home'), 'Nest health', '', 'If this reaches zero, you lose. It heals slowly when nobody is attacking');
+  const f = game.colonies[RIVAL], seen = mode === 'play' && game.knows(PLAYER, f.x, f.y); $('foebar').hidden = !seen; $('foebar').firstChild.style.setProperty('--p', `${f.hp / f.maxHp * 100}%`);
+  const [say, at] = goal(c); put($('goal').firstChild, say); $('goal').hidden = !say || coach.on;
+  coach.update(game, isTouch()); if (!coach.on) coach.light(at && match.level !== 'hard' && c.age < 1 ? document.querySelector(at) : null);
+  if (tipOn && !tipOn.isConnected) hideTip();
 }
+// What to do next, and the button that does it.
 function goal(c) {
-  if (mode !== 'play') return '';
-  const f = game.count(PLAYER, 'soldier') + game.count(PLAYER, 'spitter'), w = game.count(PLAYER, 'worker');
-  if (w < 10 && game.time < 150 && !c.chambers.den) return `Hatch workers to bring in food (${w} of 10)`;
-  if (!c.chambers.den) return c.dig?.key === 'den' ? 'Your soldier den is being dug' : 'Dig a soldier den in the nest below';
-  if (c.dig?.key === 'age') return `Growing into a ${AGES[c.age + 1].name.toLowerCase()}`;
-  if (f < 6 && game.time < 420) return `Raise fighters before the ${rival().name} attack (${f} of 6)`;
-  if (c.age < 1) return 'Grow your burrow into a mound to unlock stronger ants';
-  if (!game.knows(PLAYER, game.colonies[RIVAL].x, game.colonies[RIVAL].y)) return `Find the ${rival().adj} nest, far across the map`;
-  return `Destroy the ${rival().adj} nest`;
+  if (mode !== 'play') return [''];
+  const f = game.ants.filter(a => a.team === PLAYER && a.type !== 'worker').length, w = game.count(PLAYER, 'worker'), foe = game.colonies[RIVAL], full = game.pop(PLAYER) >= game.cap(PLAYER);
+  if (w < 10 && game.time < 150 && !c.chambers.den) return [`Hatch workers to bring in food (${w} of 10)`, c.food >= 10 ? '[data-hatch=worker]' : null];
+  if (!c.chambers.den) return c.dig?.key === 'den' ? ['Your soldier den is being dug'] : ['Dig a soldier den', c.food >= 60 ? '[data-dig=den]' : null];
+  if (c.dig?.key === 'age') return [`Growing into a ${AGES[c.age + 1].name.toLowerCase()}`];
+  if (full && c.chambers.larder < 4 && c.dig?.key !== 'larder') return ['Your nest is full. Dig a larder for more room', '[data-dig=larder]'];
+  if (f < 6 && game.time < 420) return [`Raise fighters before the ${rival().name} attack (${f} of 6)`, c.food >= 30 ? '[data-hatch=soldier]' : null];
+  if (c.age < 1) return ['Grow into a mound to unlock stronger ants', c.food >= AGES[1].cost && !c.dig ? '#grow' : null];
+  if (!game.knows(PLAYER, foe.x, foe.y)) return [`Find the ${rival().adj} nest, in the far corner`];
+  return [`Destroy the ${rival().adj} nest`];
 }
 let toastT = 0;
-function toast(msg, bad) { put($('toast'), msg); $('toast').classList.toggle('bad', !!bad); toastT = 3.2; }
+let toastAt = null;
+// at: a place on the map the player can jump to from the message.
+function toast(msg, bad, at = null) { const t = $('toast'); put(t.firstChild, msg); t.hidden = !msg; t.classList.toggle('bad', !!bad); t.lastChild.hidden = !at; toastAt = at; toastT = at ? 5.5 : 3.2; }
+$('toast').lastChild.addEventListener('click', () => { if (toastAt) { view.cam.x = toastAt.x; view.cam.y = toastAt.y; view.clampCam(); } });
 function hatch(type, n = 1) { if (mode !== 'play') return; let no = ''; for (let i = 0; i < n; i++) { no = game.hatch(PLAYER, type); if (no) { if (!i) { toast(no); play('no'); } break; } } if (!no) play('order'); panel(); }
 $('hatchery').addEventListener('click', e => { const b = e.target.closest('button'); if (b) hatch(b.dataset.hatch, e.shiftKey ? 5 : 1); });
 $('grow').addEventListener('click', () => { if (mode !== 'play') return; const no = game.advance(PLAYER); if (no) { play('no'); toast(no); } else { play('order'); toast(AGES[game.colonies[PLAYER].age + 1].gains); } panel(); });
@@ -159,7 +239,7 @@ const mine = f => game.ants.filter(a => a.team === PLAYER && f(a));
 const select = (list, add) => { if (!add) ui.selected.clear(); for (const a of list) ui.selected.add(a.id); panel(); };
 function squad(what) {
   if (mode !== 'play') return;
-  if (what === 'fighters') { const l = mine(a => a.type !== 'worker'); select(l); toast(l.length ? `${isTouch() ? 'Tap' : 'Click'} where they should go` : 'No fighters yet'); }
+  if (what === 'fighters') { const l = mine(a => a.type !== 'worker'); select(l); if (l.length) coach.seen && (coach.seen.army = true); toast(l.length ? `${isTouch() ? 'Tap' : 'Click'} where they should go` : 'No fighters yet'); }
   if (what === 'workers') select(mine(a => a.type === 'worker'));
   if (what === 'clear') select([]);
   if (what === 'retreat' && ui.selected.size) { game.command(PLAYER, [...ui.selected], { retreat: true }); play('order'); }
@@ -176,7 +256,7 @@ function at(p, pad = 6) {
 function order(p) {
   if (mode !== 'play') return; const ids = [...ui.selected], t = at(p);
   if (!ids.length) { ui.rally = game.free(p.x, p.y, 10); game.colonies[PLAYER].rally = ui.rally; view.ping(p.x, p.y); toast('New fighters will gather here'); return; }
-  play('order');
+  play('order'); if (coach.on) coach.seen.orders++;
   if (t && t.isNest && t.id === RIVAL) { game.command(PLAYER, ids, { nest: RIVAL }); view.ping(t.x, t.y, true); }
   else if (t && !t.isNest && !t.isFood && t.team !== PLAYER) { game.command(PLAYER, ids, { targetId: t.id }); view.ping(t.x, t.y, true); }
   else { game.command(PLAYER, ids, { x: p.x, y: p.y, foodId: t?.isFood ? t.id : null }); view.ping(p.x, p.y); }
@@ -253,14 +333,13 @@ addEventListener('keydown', e => {
   else if (HOT[k]) hatch(HOT[k], e.shiftKey ? 5 : 1);
   else if (k === '=' || k === '+') zoom(view.w / 2, view.h / 2, view.cam.z * 1.2); else if (k === '-') zoom(view.w / 2, view.h / 2, view.cam.z / 1.2);
   else if (k === 'f') squad('fighters'); else if (k === 'g') squad('workers'); else if (k === 'r') squad('retreat');
-  else if (k === 'escape') { if (!$('veil').hidden) setPause(false); else if (ui.aim) ui.aim = false; else squad('clear'); } else if (k === 'p') setPause(!paused); else if (k === 'm') $('mute').click(); else if (k === 'h') showHelp();
+  else if (k === 'escape') { if (!$('veil').hidden) setPause(false); else if (ui.aim) ui.aim = false; else squad('clear'); } else if (k === 'p') setPause(!paused); else if (k === 'm') flipSound(); else if (k === 'h') menu();
   else if (k === ' ') { e.preventDefault(); const c = game.colonies[PLAYER]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); }
   else if (/^Digit[1-9]$/.test(e.code)) { const n = e.code[5]; if (e.shiftKey) { groups[n] = [...ui.selected]; toast(`Saved group ${n}`); } else if (groups[n]) select(groups[n].map(i => game.byId.get(i)).filter(Boolean)); }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
-$('pause').addEventListener('click', () => setPause(!paused)); $('help').addEventListener('click', showHelp);
+$('pause').addEventListener('click', () => setPause(!paused)); $('help').addEventListener('click', menu);
 $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : 1; $('speed').textContent = speed + 'x'; });
-$('mute').addEventListener('click', () => { muted = !muted; setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') { keep(); if (game.winner === null) setPause(true); } });
 addEventListener('pagehide', keep); setInterval(() => { if (!paused) keep(); }, 4000);
 new ResizeObserver(() => view.resize()).observe($('stage'));
@@ -269,14 +348,14 @@ new ResizeObserver(() => view.resize()).observe($('stage'));
 function hear() {
   for (const e of game.events) {
     view.event(e); if (mode !== 'play') continue;
-    if (e.kind === 'alarm' && e.team === PLAYER) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : 'Your ants are under attack', true); play('alarm'); }
+    if (e.kind === 'alarm' && e.team === PLAYER && (e.nest || Math.hypot(e.x - game.colonies[RIVAL].x, e.y - game.colonies[RIVAL].y) > 420)) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : 'Your ants are under attack', true, e); play('alarm'); }
     else if (e.kind === 'power') { if (!e.team || view.shown(e.x, e.y)) { play('power'); view.ring(e.x, e.y, 150); view.say(e.x, e.y, POWERS[e.key].name); } }
-    else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true); play('buzz'); }
+    else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true, e); play('buzz'); }
     else if (e.kind === 'hatch' && !e.team) play('hatch');
     else if (e.kind === 'dug' && !e.team) { 
       play('dug'); const lv = game.colonies[PLAYER].chambers[e.key], what = CHAMBERS[e.key].does[lv - 1]; toast(`${CHAMBERS[e.key].name} level ${lv}. ${what}`); view.say(e.x, e.y, what);
       const b = $('chambers').querySelector(`[data-dig=${e.key}]`); b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit');
-    } else if (e.kind === 'age' && !e.team) { play('win'); $('toast').textContent = ''; banner(`Your colony is now a ${AGES[e.age].name.toLowerCase()}`, AGES[e.age].gains); }
+    } else if (e.kind === 'age' && !e.team) { play('win'); toast(''); banner(`Your colony is now a ${AGES[e.age].name.toLowerCase()}`, AGES[e.age].gains); }
     else if (e.kind === 'age') { play('alarm'); toast(`The ${rival().adj} colony has grown into a ${AGES[e.age].name.toLowerCase()}`, true); }
     else if (e.kind === 'wildDead' && e.by === PLAYER) toast(e.type === 'spider' ? 'The spider is dead. Its biscuit is yours' : 'The beetle is dead. Its berry and meat are yours');
     else if ((e.kind === 'bite' || e.kind === 'splash') && view.shown(e.x, e.y)) play(e.kind);
@@ -285,11 +364,11 @@ function hear() {
 }
 
 // ---------- the loop ----------
-let then = performance.now(), bank = 0, slow = 0, lag = 0;
+let then = performance.now(), bank = 0, slow = 0, lag = 0; const was = { x: 0, y: 0 };
 // Falls back to Fast by itself on a machine that can't keep up, unless the player chose.
 function watchSpeed(dt) {
   if (!autoRich || !view.rich || mode !== 'play' || paused) return;
-  lag = Math.max(0, lag + (dt > 0.034 ? dt : -dt * 2)); if (lag > 4) { autoRich = false; view.setRich(false); toast('Switched to Fast graphics to keep the game smooth. You can change it in Help'); }
+  lag = Math.max(0, lag + (dt > 0.034 ? dt : -dt * 2)); if (lag > 4) { autoRich = false; view.setRich(false); toast('Switched to Fast graphics to keep the game smooth. You can change it in the menu'); }
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - then) / 1000); then = now;
@@ -305,8 +384,9 @@ function frame(now) {
   }
   if (mode === 'play' && game.winner !== null) { if (!endT) { const c = game.colonies[1 - game.winner]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); } if ((endT += dt) > 2.4) finish(); }
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
+  if (coach.on && !paused) { coach.seen.moved += Math.hypot(view.cam.x - was.x, view.cam.y - was.y); } was.x = view.cam.x; was.y = view.cam.y;
   watchSpeed(dt);
-  alarm.t -= dt; if (toastT > 0 && (toastT -= dt) <= 0) put($('toast'), '');
+  alarm.t -= dt; if (toastT > 0 && (toastT -= dt) <= 0) toast('');
   view.draw(paused ? 1 : Math.min(1, bank / STEP), dt, ui);
   if (mode !== 'menu' && (slow -= dt) <= 0) { slow = 0.1; panel(); view.minimap(mini, alarm); }
   requestAnimationFrame(frame);

@@ -13,14 +13,14 @@
   <main id="stage">
     <canvas id="world" tabindex="0" aria-label="Battlefield"></canvas>
     <header id="top">
-      <div class="stats"><span class="stat" title="Food in store"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="9" cy="14" rx="7" ry="5" fill="#a4cf4f"/><ellipse cx="16" cy="9" rx="6" ry="4.4" fill="#ffd23c"/></svg><b id="food">0</b><small id="rate"></small></span><span class="stat" title="Ants, and how many the nest can hold"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff"><circle cx="6" cy="12" r="4.6"/><circle cx="12.6" cy="12" r="2.8"/><circle cx="18.4" cy="12" r="3.4"/></g></svg><b id="pop">0</b></span></div>
-      <p id="goal"></p>
-      <div class="tools"><button id="pause" title="Pause (P)">Pause</button><button id="speed" title="Game speed">1x</button><button id="mute" title="Sound (M)">Sound on</button><button id="help" title="How to play (H)">Help</button></div>
+      <div class="stats"><span class="stat" id="foodstat"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="9" cy="14" rx="7" ry="5" fill="#a4cf4f"/><ellipse cx="16" cy="9" rx="6" ry="4.4" fill="#ffd23c"/></svg><b id="food">0</b><small id="rate"></small></span><span class="stat" id="popstat"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff"><circle cx="6" cy="12" r="4.6"/><circle cx="12.6" cy="12" r="2.8"/><circle cx="18.4" cy="12" r="3.4"/></g></svg><b id="pop">0</b></span><span class="stat home" id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20Q5 6 12 6T22 20Z" fill="#c98544"/><ellipse cx="12" cy="16" rx="4" ry="3.4" fill="#2b170c"/></svg><b id="health">100%</b></span></div>
+      <div id="goal"><span></span><i id="foebar" hidden><i></i></i></div>
+      <div class="tools"><button id="pause" aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z" fill="currentColor"/></svg></button><button id="speed">1x</button><button id="help">Menu</button></div>
     </header>
     <canvas id="mini" width="300" height="200" aria-label="Map. Click to look there"></canvas>
     <div id="powers"></div>
-    <p id="toast" role="status"></p>
-    <div id="squad"><button data-sel="fighters"><span>All fighters</span><kbd>F</kbd></button><button data-sel="workers"><span>All workers</span><kbd>G</kbd></button><button data-sel="retreat" disabled><span>Retreat</span><kbd>R</kbd></button><button data-sel="clear" disabled><span>Deselect</span><kbd>Esc</kbd></button><span id="picked"></span></div>
+    <div id="toast" role="status"><span></span><button hidden>Show me</button></div>
+    <div id="squad"><button data-sel="fighters"><span><i class="all" style="font-style:normal">All </i>fighters</span><em></em><kbd>F</kbd></button><button data-sel="workers"><span><i class="all" style="font-style:normal">All </i>workers</span><em></em><kbd>G</kbd></button><button data-sel="retreat" disabled><span>Retreat</span><kbd>R</kbd></button><button data-sel="clear" disabled><span>Deselect</span><kbd>Esc</kbd></button><span id="picked"></span></div>
   </main>
   <section id="nest" aria-label="Your nest">
     <svg id="lip" viewBox="0 0 1200 26" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -28,6 +28,8 @@
     <div id="chambers"></div>
   </section>
   <div id="banner" role="status" hidden><b></b><span></span></div>
+  <div id="coach" hidden><p></p><button>Skip the lessons</button></div>
+  <div id="tip" hidden><b></b><kbd></kbd><p></p><em></em></div>
   <div id="veil"><div id="card"></div></div>
 </div>
 <script type="module" src="js/main.js"></script>
