@@ -71,3 +71,22 @@ test('the same seed always plays out the same way', () => {
   const play = () => { const g = new Game({ seed: 9 }); run(g, 200, new RivalAI(g, 0), new RivalAI(g, 1)); return [g.colonies[0].food, g.colonies[1].food, g.ants.length]; };
   assert.deepEqual(play(), play());
 });
+
+test('ages must come in order, need a den, and toughen living ants', () => {
+  const g = new Game(), c = g.colonies[0], a = g.ants[0], hp = a.maxHp; c.food = 5000;
+  assert.match(g.advance(0), /den/); assert.match(g.dig(0, 'acid'), /mound/);
+  c.chambers.den = 1; assert.equal(g.advance(0), ''); assert.match(g.dig(0, 'larder'), /Already/);
+  run(g, 21); assert.equal(c.age, 1); assert.ok(a.maxHp > hp); assert.equal(g.dig(0, 'acid'), '');
+  assert.match(g.hatch(0, 'major'), /great hill/); run(g, 17); assert.equal(g.advance(0), ''); run(g, 31);
+  assert.equal(c.age, 2); assert.equal(g.hatch(0, 'major'), ''); assert.match(g.advance(0), /Already/);
+});
+
+test('beetle shells blunt bites but not acid', () => {
+  const g = new Game(), b = g.ants.find(a => a.type === 'beetle'), soldier = g.spawn('soldier', 0, 100, 100), spitter = g.spawn('spitter', 0, 100, 100), hp = b.hp;
+  g.hurt(b, 10, soldier); assert.equal(b.hp, hp - 4); g.hurt(b, 10, spitter); assert.equal(b.hp, hp - 14);
+});
+
+test('workers leave guarded food alone', () => {
+  const g = new Game(), a = g.ants[0]; g.colonies[0].explored.fill(1);
+  assert.ok(!g.guarded(g.pickFood(a, g.colonies[0])));
+});

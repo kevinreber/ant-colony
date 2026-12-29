@@ -1,5 +1,7 @@
 # Ant Colony
 
+**[Play the game](https://claude.ai/artifact/NbTSJ8JKpKCbXMvEz4q22z)**
+
 A real-time strategy game for the browser. Feed your nest, dig chambers, raise an army and destroy the rival red colony.
 
 This is the first prototype: one map, one computer-controlled rival. It exists to answer one question: is a single battle fun?
@@ -19,6 +21,8 @@ npm run build      # pack everything into dist/ant-colony.html
 
 - Workers forage on their own. Loaded workers leave a scent trail that speeds up ants of their colony.
 - Food pays for eggs and for digging. A soldier den unlocks soldiers, and an acid pit unlocks spitters.
+- A colony grows through three ages: burrow, mound and great hill. Each toughens every ant and unlocks more.
+- Beetles guard large berries. Bites barely hurt them, but acid does.
 - You only see what your ants see.
 - A spider guards the biggest meal, in the middle of the map.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.

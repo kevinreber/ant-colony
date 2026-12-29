@@ -10,28 +10,30 @@ export class RivalAI {
 
   // The next chamber worth digging, or null.
   plan(workers, fighters) {
-    const g = this.game, c = g.colonies[this.team], ch = c.chambers;
+    const g = this.game, c = g.colonies[this.team], ch = c.chambers, open = k => ch[k] < CHAMBERS[k].cost.length && CHAMBERS[k].age[ch[k]] <= c.age;
     if (!ch.den) return workers >= 8 ? 'den' : null;
-    if (g.pop(this.team) >= g.cap(this.team) - 4 && ch.larder < 4) return 'larder';
+    if (g.pop(this.team) >= g.cap(this.team) - 4 && open('larder')) return 'larder';
     if (ch.nursery < 1 && workers >= 11) return 'nursery';
-    if (!ch.acid && fighters >= 5) return 'acid';
-    if (g.time > 240 && ch.den < 2) return 'den';
-    if (g.time > 280 && ch.nursery < 2) return 'nursery';
-    if (g.time > 340 && ch.gate < 1) return 'gate';
-    if (g.time > 400) for (const k of ['den', 'nursery', 'acid', 'larder', 'gate']) if (ch[k] < CHAMBERS[k].cost.length) return k;
+    if (c.age < 1 && workers >= 13 && fighters >= 4) return 'age';
+    if (!ch.acid && open('acid') && fighters >= 5) return 'acid';
+    if (g.time > 240 && ch.den < 2 && open('den')) return 'den';
+    if (g.time > 280 && ch.nursery < 2 && open('nursery')) return 'nursery';
+    if (g.time > 330 && c.age === 1 && workers >= 16 && fighters >= 8) return 'age';
+    if (g.time > 340 && ch.gate < 1 && open('gate')) return 'gate';
+    if (g.time > 400) for (const k of ['den', 'nursery', 'acid', 'larder', 'gate']) if (open(k)) return k;
     return null;
   }
   grow() {
-    const g = this.game, me = this.team, c = g.colonies[me], workers = g.count(me, 'worker'), soldiers = g.count(me, 'soldier'), spitters = g.count(me, 'spitter');
-    const next = c.dig ? null : this.plan(workers, soldiers + spitters);
+    const g = this.game, me = this.team, c = g.colonies[me], workers = g.count(me, 'worker'), soldiers = g.count(me, 'soldier'), spitters = g.count(me, 'spitter'), majors = g.count(me, 'major');
+    const next = c.dig ? null : this.plan(workers, soldiers + spitters + majors);
     if (next) {
-      if (!g.dig(me, next)) return;
+      if (!(next === 'age' ? g.advance(me) : g.dig(me, next))) return;
       if (!this.threat() && workers >= 6) return; // save up for it
     }
     const want = Math.min(this.level.workers, 10 + g.time / 14);
     for (let i = 0; i < 3 && c.queue.length < 3; i++) {
       const queued = c.queue.filter(q => q.type === 'worker').length;
-      const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.chambers.acid && spitters * 2 < soldiers ? 'spitter' : 'soldier';
+      const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.age === 2 && majors * 5 < soldiers ? 'major' : c.chambers.acid && spitters * 2 < soldiers ? 'spitter' : 'soldier';
       if (g.hatch(me, type)) break;
     }
   }

@@ -1,5 +1,5 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
-import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, NEST, FOODS } from './config.js';
+import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, FOODS } from './config.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
 export const FW = ceil(WORLD.w / FOG_CELL);
@@ -23,13 +23,14 @@ export class Game {
     this.colonies = [this.makeColony(PLAYER, 360, 1240, gather[0]), this.makeColony(RIVAL, WORLD.w - 360, WORLD.h - 1240, gather[1])];
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6; i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
-    this.spider = this.spawn('spider', WILD, LAIR.x, LAIR.y - 70);
+    this.spider = this.wild('spider', LAIR.x, LAIR.y, 0, -70);
+    this.wild('beetle', 960, 1380, -52, -30); this.wild('beetle', WORLD.w - 960, WORLD.h - 1380, 52, 30);
     this.see();
   }
 
   makeColony(id, x, y, gather) {
     return { id, x, y, gather, isNest: true, r: NEST.r, hp: NEST.hp, maxHp: NEST.hp, food: 60, cd: 0, hurtT: -99, alertT: -99,
-      chambers: { larder: 0, nursery: 0, den: 0, acid: 0, gate: 0 }, dig: null, queue: [], rally: null,
+      chambers: { larder: 0, nursery: 0, den: 0, acid: 0, gate: 0 }, age: 0, dig: null, queue: [], rally: null,
       explored: new Uint8Array(FW * FH), visible: new Uint8Array(FW * FH), trail: new Float32Array(TW * TH),
       stats: { hatched: 0, lost: 0, kills: 0, gathered: 0 } };
   }
@@ -42,7 +43,7 @@ export class Game {
     pair(rock, 780, 1090, 62); pair(rock, 640, 700, 74); pair(rock, 1010, 590, 50); pair(rock, 1150, 1240, 70);
     pair(rock, 290, 850, 44); pair(rock, 980, 220, 58); pair(rock, 130, 470, 60); pair(rock, 780, 1460, 40);
     pair(food, 560, 1060, 'seeds'); pair(food, 590, 1400, 'berry'); pair(food, 170, 1010, 'seeds');
-    pair(food, 920, 900, 'seeds'); pair(food, 400, 540, 'berry'); pair(food, 960, 1380, 'berry');
+    pair(food, 920, 900, 'seeds'); pair(food, 400, 540, 'berry'); pair((x, y) => this.addFood('berry', x, y, 520), 960, 1380);
     pair(food, 720, 300, 'seeds'); pair(food, 1420, 1450, 'seeds');
     food(LAIR.x, LAIR.y, 'biscuit');
   }
@@ -53,11 +54,14 @@ export class Game {
   }
 
   spawn(type, team, x, y) {
-    const u = UNITS[type];
-    const a = { id: this.nextId++, type, team, x, y, ox: x, oy: y, r: u.r, a: this.rand() * PI * 2, hp: u.hp, maxHp: u.hp, cd: 0,
+    const u = UNITS[type], hp = u.hp * (team < 2 ? 1 + AGE_HP * this.colonies[team].age : 1);
+    const a = { id: this.nextId++, type, team, x, y, ox: x, oy: y, r: u.r, a: this.rand() * PI * 2, hp, maxHp: hp, cd: 0,
       carry: 0, work: 0, target: null, seekT: this.rand() * 0.3, flee: 0, order: { kind: type === 'worker' ? 'gather' : 'guard', x, y }, moving: false, step: this.rand() * 4, biteT: -9, hurtT: -9 };
     this.ants.push(a); this.byId.set(a.id, a); return a;
   }
+
+  // A wild insect that guards the spot x, y and rests beside it.
+  wild(type, x, y, dx, dy) { const a = this.spawn(type, WILD, x + dx, y + dy); a.lair = { x, y }; a.rest = { x: x + dx, y: y + dy }; return a; }
 
   // ---------- questions ----------
   count(team, type) { let n = 0; for (const a of this.ants) if (a.team === team && (!type || a.type === type)) n++; return n; }
@@ -66,12 +70,13 @@ export class Game {
   hatchTime(team, type) { return UNITS[type].hatch / (1 + 0.5 * this.colonies[team].chambers.nursery); }
   canSee(team, x, y) { return !!this.colonies[team].visible[floor(clamp(y, 0, WORLD.h - 1) / FOG_CELL) * FW + floor(clamp(x, 0, WORLD.w - 1) / FOG_CELL)]; }
   knows(team, x, y) { return !!this.colonies[team].explored[floor(clamp(y, 0, WORLD.h - 1) / FOG_CELL) * FW + floor(clamp(x, 0, WORLD.w - 1) / FOG_CELL)]; }
-  spiderNear(p) { return this.spider && this.spider.hp > 0 && hypot(p.x - LAIR.x, p.y - LAIR.y) < 210; }
+  guarded(p) { return this.ants.some(a => a.lair && a.hp > 0 && dist(p, a.lair) < GUARD[a.type].near); }
 
   // ---------- orders ----------
   // Each returns '' on success or a short reason the player can read.
   hatch(team, type) {
     const c = this.colonies[team], u = UNITS[type];
+    if (u.needsAge > c.age) return `Grow into a ${AGES[u.needsAge].name.toLowerCase()} first`;
     if (u.needs && !c.chambers[u.needs]) return `Dig ${u.needs === 'den' ? 'a soldier den' : 'an acid pit'} first`;
     if (this.pop(team) >= this.cap(team)) return 'Nest is full. Dig a larder for more room';
     if (c.food < u.cost) return `Need ${u.cost} food`;
@@ -85,8 +90,23 @@ export class Game {
     const c = this.colonies[team], d = CHAMBERS[key], lv = c.chambers[key];
     if (c.dig) return 'Already digging';
     if (lv >= d.cost.length) return 'Fully dug';
+    if (d.age[lv] > c.age) return `Grow into a ${AGES[d.age[lv]].name.toLowerCase()} first`;
     if (c.food < d.cost[lv]) return `Need ${d.cost[lv]} food`;
     c.food -= d.cost[lv]; c.dig = { key, t: 0, total: d.time[lv] }; return '';
+  }
+  advance(team) {
+    const c = this.colonies[team], next = AGES[c.age + 1];
+    if (!next) return 'Already a great hill';
+    if (c.dig) return 'Your diggers are busy';
+    if (!c.chambers.den) return 'Dig a soldier den first';
+    if (c.food < next.cost) return `Need ${next.cost} food`;
+    c.food -= next.cost; c.dig = { key: 'age', t: 0, total: next.time }; return '';
+  }
+  grown(c) {
+    c.age++; c.maxHp += AGE_NEST_HP; c.hp += AGE_NEST_HP;
+    // Ants already alive toughen up too, and heal by the amount they gain.
+    for (const a of this.ants) if (a.team === c.id) { const gain = UNITS[a.type].hp * AGE_HP; a.maxHp += gain; a.hp += gain; }
+    this.emit('age', c, { team: c.id, age: c.age });
   }
   // goal: { x, y } for a march, plus targetId (enemy ant), nest (enemy nest) or foodId. path adds stops on the way.
   command(team, ids, goal) {
@@ -131,9 +151,13 @@ export class Game {
 
   runNest(c, dt) {
     if (c.dig && (c.dig.t += dt) >= c.dig.total) {
-      const k = c.dig.key; c.chambers[k]++; c.dig = null;
-      if (k === 'gate') { c.maxHp += NEST.gateHp; c.hp += NEST.gateHp; }
-      this.emit('dug', c, { team: c.id, key: k });
+      const k = c.dig.key; c.dig = null;
+      if (k === 'age') this.grown(c);
+      else {
+        c.chambers[k]++;
+        if (k === 'gate') { c.maxHp += NEST.gateHp; c.hp += NEST.gateHp; }
+        this.emit('dug', c, { team: c.id, key: k });
+      }
     }
     const q = c.queue[0];
     if (q && (q.t += dt / this.hatchTime(c.id, q.type)) >= 1) {
@@ -164,7 +188,7 @@ export class Game {
 
   think(a, dt) {
     a.cd -= dt; a.seekT -= dt;
-    if (a.type === 'spider') return this.runSpider(a, dt);
+    if (a.lair) return this.runWild(a, dt);
     const o = a.order, home = this.colonies[a.team];
     if (o.kind === 'retreat') { if (this.go(a, o.x, o.y, dt, 1.08) < 8) a.order = { kind: 'guard', x: a.x, y: a.y }; return; }
     if (o.kind === 'attack') {
@@ -202,7 +226,7 @@ export class Game {
   }
   power(a) {
     const u = UNITS[a.type];
-    return a.type === 'soldier' ? u.dmg * (1 + 0.25 * max(0, this.colonies[a.team].chambers.den - 1)) : u.dmg;
+    return a.type === 'soldier' || a.type === 'major' ? u.dmg * (1 + 0.25 * max(0, this.colonies[a.team].chambers.den - 1)) : u.dmg;
   }
   engage(a, t, dt) {
     const d = dist(a, t) - a.r - t.r;
@@ -211,7 +235,7 @@ export class Game {
     if (a.cd > 0) return;
     a.cd = UNITS[a.type].cd * (0.92 + this.rand() * 0.16); a.biteT = this.time;
     if (a.type === 'spitter') this.shots.push({ x: a.x, y: a.y, ox: a.x, oy: a.y, t, dmg: this.power(a), by: a, team: a.team });
-    else { this.hurt(t, this.power(a), a); this.emit('bite', { x: (a.x + t.x) / 2, y: (a.y + t.y) / 2 }, { big: a.type === 'spider' }); }
+    else { this.hurt(t, this.power(a), a); this.emit('bite', { x: (a.x + t.x) / 2, y: (a.y + t.y) / 2 }, { big: !!a.lair }); }
   }
 
   gather(a, dt, home) {
@@ -223,7 +247,7 @@ export class Game {
       return;
     }
     const o = a.order; let f = o.foodId && this.byId.get(o.foodId);
-    if (!f || f.amount <= 0 || (!o.told && (this.time - f.danger[a.team] < 18 || this.spiderNear(f)))) {
+    if (!f || f.amount <= 0 || (!o.told && (this.time - f.danger[a.team] < 18 || this.guarded(f)))) {
       f = null; o.told = false; o.foodId = null;
       if (a.seekT <= 0) { a.seekT = 0.5; f = this.pickFood(a, home); if (f) { o.foodId = f.id; o.scout = null; } }
     }
@@ -240,7 +264,7 @@ export class Game {
       let best = null, bs = 1e9;
       for (let i = 0; i < 14; i++) {
         const p = { x: 40 + this.rand() * (WORLD.w - 80), y: 40 + this.rand() * (WORLD.h - 80) };
-        const s = dist(a, p) + (this.knows(a.team, p.x, p.y) ? 900 : 0) + (this.spiderNear(p) ? 3000 : 0) + (dist(p, this.colonies[1 - a.team]) < 420 ? 2000 : 0);
+        const s = dist(a, p) + (this.knows(a.team, p.x, p.y) ? 900 : 0) + (this.guarded(p) ? 3000 : 0) + (dist(p, this.colonies[1 - a.team]) < 420 ? 2000 : 0);
         if (s < bs) { bs = s; best = p; }
       }
       o.scout = this.free(best.x, best.y, a.r);
@@ -253,7 +277,7 @@ export class Game {
   pickFood(a, home) {
     let best = null, bs = 1e9;
     for (const f of this.foods) {
-      if (f.amount <= 0 || !this.knows(a.team, f.x, f.y) || this.spiderNear(f) || this.time - f.danger[a.team] < 18) continue;
+      if (f.amount <= 0 || !this.knows(a.team, f.x, f.y) || this.guarded(f) || this.time - f.danger[a.team] < 18) continue;
       if (dist(f, this.colonies[1 - a.team]) < 330) continue;
       const s = dist(home, f) + dist(a, f) * 0.4 + (this.load?.get(f.id) || 0) * 14; if (s < bs) { bs = s; best = f; }
     }
@@ -261,12 +285,12 @@ export class Game {
     return best;
   }
 
-  runSpider(a, dt) {
-    const home = { x: LAIR.x, y: LAIR.y - 70 };
-    if (a.target && (a.target.hp <= 0 || dist(a.target, LAIR) > 270)) a.target = null;
-    if (a.seekT <= 0) { a.seekT = 0.3; const t = this.nearest(a, WILD, UNITS.spider.aggro); if (t && dist(t, LAIR) < 240) a.target = t; }
+  runWild(a, dt) {
+    const { chase } = GUARD[a.type];
+    if (a.target && (a.target.hp <= 0 || dist(a.target, a.lair) > chase)) a.target = null;
+    if (a.seekT <= 0) { a.seekT = 0.3; const t = this.nearest(a, WILD, UNITS[a.type].aggro); if (t && dist(t, a.lair) < chase - 30) a.target = t; }
     if (a.target) return this.engage(a, a.target, dt);
-    if (this.go(a, home.x, home.y, dt, 0.5) < 10 && this.time - a.hurtT > 8) a.hp = min(a.maxHp, a.hp + 12 * dt);
+    if (this.go(a, a.rest.x, a.rest.y, dt, 0.5) < 10 && this.time - a.hurtT > 8) a.hp = min(a.maxHp, a.hp + 12 * dt);
   }
 
   // Walk toward a point, sliding around rocks. Returns the distance left.
@@ -322,6 +346,7 @@ export class Game {
 
   hurt(t, dmg, by) {
     if (t.hp <= 0) return;
+    const armor = UNITS[t.type]?.armor; if (armor && by?.type !== 'spitter') dmg *= armor;
     t.hp -= dmg; t.hurtT = this.time;
     const team = t.isNest ? t.id : t.team;
     if (team < 2) {
@@ -336,7 +361,7 @@ export class Game {
       if (team < 2) this.colonies[team].stats.lost++;
       const k = by && (by.isNest ? by.id : by.team); if (k < 2) this.colonies[k].stats.kills++;
       this.emit('die', t, { team: t.team, type: t.type, a: t.a });
-      if (t.type === 'spider') { this.addFood('carcass', t.x, t.y); this.emit('spiderDead', t, { by: k }); }
+      if (t.lair) { this.addFood(GUARD[t.type].drop, t.x, t.y); this.emit('wildDead', t, { by: k, type: t.type }); }
     }
   }
   bury() {
@@ -349,7 +374,7 @@ export class Game {
     if (this.foods.length > 15) return;
     for (let i = 0; i < 40; i++) {
       const x = 80 + this.rand() * (WORLD.w - 160), y = 80 + this.rand() * (WORLD.h - 160), p = { x, y };
-      if (this.colonies.some(c => dist(c, p) < 260) || dist(p, LAIR) < 260) continue;
+      if (this.colonies.some(c => dist(c, p) < 260) || dist(p, LAIR) < 260 || this.guarded(p)) continue;
       if (this.rocks.some(k => dist(k, p) < k.r + 50) || this.foods.some(f => dist(f, p) < 130)) continue;
       const k = this.rand() < 0.55 ? 'seeds' : 'berry';
       this.addFood(k, x, y); this.addFood(k, WORLD.w - x, WORLD.h - y); return;
