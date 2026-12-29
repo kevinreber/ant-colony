@@ -6,7 +6,8 @@ export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: LEVELS[level].wave, sent: 0, lane: team });
   }
-  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.fight(); } }
+  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.fight(); this.queen(); } }
+  save() { const { t, wave, waveSize, sent, lane } = this; return { t, wave, waveSize, sent, lane }; }
 
   // The next chamber worth digging, or null.
   plan(workers, fighters) {
@@ -35,6 +36,17 @@ export class RivalAI {
       const queued = c.queue.filter(q => q.type === 'worker').length;
       const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.age === 2 && majors * 5 < soldiers ? 'major' : c.chambers.acid && spitters * 2 < soldiers ? 'spitter' : 'soldier';
       if (g.hatch(me, type)) break;
+    }
+  }
+  // Powers, used when they would matter.
+  queen() {
+    const g = this.game, me = this.team, c = g.colonies[me], t = this.threat(), can = this.level.powers;
+    const busy = g.ants.filter(a => a.team === me && UNITS[a.type].aggro && a.target).length;
+    if (busy >= 5 && can.includes('frenzy')) g.power(me, 'frenzy');
+    if (g.time - c.alertT < 2 && (t || g.ants.some(a => a.prey === me))) g.power(me, 'alarm');
+    if (can.includes('brood') && c.queue.length >= 3 && (t || g.time > 300)) g.power(me, 'brood');
+    if (can.includes('rain') && c.age === 2 && c.ready.rain <= g.time) {
+      for (const a of g.ants) if (a.team === 1 - me && a.type !== 'worker' && g.canSee(me, a.x, a.y) && g.ants.filter(b => b.team === a.team && Math.hypot(a.x - b.x, a.y - b.y) < 90).length >= 5) { g.power(me, 'rain', { x: a.x, y: a.y }); break; }
     }
   }
   threat() {

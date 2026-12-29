@@ -37,6 +37,22 @@ export const CHAMBERS = {
 
 export const NEST = { hp: 3200, gateHp: 1000, dmg: 13, gateDmg: 9, cd: 0.7, reach: 120, r: 46, sight: 330, regen: 4, cap: 20, larderCap: 15 };
 
+// Powers the queen can use, each on its own timer.
+export const POWERS = {
+  frenzy: { name: 'Rally scent', age: 0, cool: 60, lasts: 10, does: 'Fighters move 35% faster and bite 25% harder for 10 seconds' },
+  alarm:  { name: 'Alarm call',  age: 0, cool: 50, lasts: 9,  does: 'Workers run home, where nothing can hurt them, and the nest bites twice as fast for 9 seconds' },
+  brood:  { name: 'Quick hatch', age: 1, cool: 90, lasts: 0,  does: 'Every egg in line hatches at once' },
+  rain:   { name: 'Acid rain',   age: 2, cool: 80, lasts: 6,  does: 'Burns every enemy in the spot you pick for 6 seconds', r: 115, dps: 18 },
+};
+export const FRENZY = { speed: 1.35, dmg: 1.25 };
+
+// What sets each kind of colony apart. Numbers multiply the ones in UNITS and NEST.
+export const KINDS = {
+  black:   { name: 'black ants', adj: 'black', hp: 1, speed: 1, cost: 1, nest: 1 },
+  red:     { name: 'red ants', adj: 'red', hp: 1, speed: 1, cost: 1, nest: 1, note: 'Quick, just like you' },
+  termite: { name: 'termites', adj: 'termite', hp: 1.3, speed: 0.85, cost: 1.12, nest: 1.25, note: 'Slow but tough, in a clay fortress' },
+};
+
 // Wild insects guard a spot. armor is the share of a bite that gets through; acid ignores it.
 export const GUARD = {
   spider: { near: 210, chase: 270, drop: 'carcass' },
@@ -56,7 +72,7 @@ export const FOODS = {
 };
 
 export const LEVELS = {
-  easy:   { name: 'Easy',   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16 },
-  normal: { name: 'Normal', gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22 },
-  hard:   { name: 'Hard',   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28 },
+  easy:   { name: 'Easy',   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'] },
+  normal: { name: 'Normal', gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22, powers: ['alarm', 'frenzy'] },
+  hard:   { name: 'Hard',   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'] },
 };

@@ -1,52 +1,65 @@
 // Ties the simulation, the drawing and the player's hands together.
 import { Game } from './sim.js';
 import { RivalAI } from './ai.js';
-import { Renderer, antSprite } from './render.js';
-import { UNITS, CHAMBERS, AGES, LEVELS, STEP, PLAYER, RIVAL, WORLD } from './config.js';
+import { Renderer, antSprite, antPortrait } from './render.js';
+import { UNITS, CHAMBERS, AGES, LEVELS, POWERS, KINDS, STEP, PLAYER, RIVAL, WORLD } from './config.js';
 import { play, unlock, setMuted } from './audio.js';
 
 const $ = id => document.getElementById(id), app = $('app'), cv = $('world'), mini = $('mini');
 const view = new Renderer(cv), ui = { selected: new Set(), box: null, hover: null, rally: null };
 let game, ais, mode = 'menu', level = 'normal', paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0;
-const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'major' };
+const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'major' }, CAST = { t: 'frenzy', y: 'alarm', u: 'brood', i: 'rain' };
+let foe = 'red';
+const rival = () => KINDS[game.colonies[RIVAL].kind], SAVE = 'ants-match-1';
 let autoRich = true;
 try { const g = localStorage.getItem('ants-graphics'); if (g) { autoRich = false; view.rich = g === 'high'; } } catch { /* storage may be blocked */ }
 
 // ---------- matches ----------
-function begin(kind, lv = 'normal') {
+function begin(kind, lv = 'normal', saved = null) {
   level = lv; mode = kind; paused = false; endT = 0; groups = {}; alarm = { t: 0 }; ui.selected.clear(); $('banner').hidden = true; ui.rally = null; ui.box = null; ui.hover = null;
   const demo = kind === 'menu';
-  game = new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : LEVELS[lv].gather] });
+  ui.aim = false;
+  game = saved ? Game.load(saved.game) : new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : LEVELS[lv].gather], kinds: ['black', demo ? 'red' : foe] });
   ais = demo ? [new RivalAI(game, PLAYER, 'hard'), new RivalAI(game, RIVAL, 'hard')] : [new RivalAI(game, RIVAL, lv)];
+  if (saved) { Object.assign(ais[0], saved.ai); ui.rally = game.colonies[PLAYER].rally; }
   if (demo) for (let i = 0; i < 3900; i++) { tick(); game.events.length = 0; }
   app.classList.toggle('menu', demo); view.fogOn = !demo; view.start(game); view.resize();
   const c = game.colonies[PLAYER]; Object.assign(view.cam, { x: c.x + (demo ? 160 : 60), y: c.y - (demo ? 60 : 40), z: innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam();
-  rate = { t: 0, was: 0, v: 0 }; $('pause').textContent = 'Pause'; buildNest(); panel();
+  rate = { t: game.time, was: game.colonies[PLAYER].stats.gathered, v: 0 }; if (!demo) keep(); $('pause').textContent = 'Pause'; buildNest(); panel();
   if (demo) card(menuCard()); else { $('veil').hidden = true; cv.focus(); }
 }
+// The match is saved as you play, so a reload or an update never loses it.
+function keep() { if (mode !== 'play' || game.winner !== null) return; try { localStorage.setItem(SAVE, JSON.stringify({ level, game: game.save(), ai: ais[0].save() })); } catch { /* storage may be blocked or full */ } }
+function kept() { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && LEVELS[s.level] && s.game.ants.length ? s : null; } catch { return null; } }
+const forget = () => { try { localStorage.removeItem(SAVE); } catch { /* fine */ } };
+const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const tick = () => { for (const a of ais) a.step(STEP); game.step(STEP); };
 
 const HOW = touch => `<dl class="how">${(touch ? [
   ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Drag and pinch', 'move and zoom the view'],
 ] : [
-  ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Click', 'with ants selected, sends them there to march, attack or gather'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use WASD and the wheel'], ['Space, Esc', 'return to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'],
+  ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Click', 'with ants selected, sends them there to march, attack or gather'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use WASD and the wheel'], ['Space, Esc', 'return to your nest, or deselect'], ['T, Y, U, I', 'use the queen\'s powers, above the map'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'],
 ]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><p style="margin-top:12px">Workers forage on their own. With nothing selected, ${touch ? 'long-press' : 'right-click (two fingers on a trackpad)'} the ground to choose where new fighters gather.</p>`;
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard: 'Gathers 25% more and attacks early' };
 const levels = () => `<div class="levels">${Object.entries(LEVELS).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
-const menuCard = () => `<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down the red colony before it does the same to you.</p>${levels()}<h2>How to play</h2>${HOW(isTouch())}`;
-function card(html) { $('card').innerHTML = html; $('veil').hidden = false; $('veil').scrollTop = 0; }
+const foes = () => `<div class="foes">${['red', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${k === 'red' ? 'Red ants' : 'Termites'}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
+const resumeButton = () => { const s = kept(); return s ? `<button class="go keep" data-do="continue">Continue your match: ${LEVELS[s.level].name}, ${clock(s.game.time)}</button>` : ''; };
+const menuCard = () => `<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p>${resumeButton()}${foes()}${levels()}<h2>How to play</h2>${HOW(isTouch())}`;
+function card(html) { $('card').innerHTML = html; for (const b of document.querySelectorAll('[data-foe]')) antPortrait(b.firstChild, b.dataset.foe); $('veil').hidden = false; $('veil').scrollTop = 0; }
 function showHelp() { if (mode !== 'play') return; paused = true; card(`<h1>How to play</h1>${HOW(isTouch())}<p>A spider guards the biggest meal, in the middle of the map. Beetles guard large berries: bites barely dent their shells, but acid does. Wasps raid both colonies from time to time and go for workers.</p><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Sharper ground, drifting shade</button><button data-rich="0"><b>Fast</b>For slower computers</button></div><button class="go" data-do="resume">Resume</button><button class="go alt" data-do="menu">Quit to menu</button>`); $('pause').textContent = 'Resume'; showGfx(); }
 const showGfx = () => { for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
 function finish() {
-  mode = 'over'; const won = game.winner === PLAYER, s = game.colonies[PLAYER].stats, m = Math.floor(game.time / 60), sec = String(Math.floor(game.time % 60)).padStart(2, '0');
+  mode = 'over'; forget(); const won = game.winner === PLAYER, s = game.colonies[PLAYER].stats, m = Math.floor(game.time / 60), sec = String(Math.floor(game.time % 60)).padStart(2, '0');
   play(won ? 'win' : 'lose'); view.fogOn = false;
-  card(`<h1>${won ? 'The hill is yours' : 'Your nest has fallen'}</h1><p>${won ? `You destroyed the red colony on ${LEVELS[level].name}.` : 'The red colony broke through. Try more soldiers before their first attack, or a stone gate.'}</p><div class="tally">${[[m + ':' + sec, 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div><h2>Play again</h2>${levels()}`);
+  card(`<h1>${won ? 'The hill is yours' : 'Your nest has fallen'}</h1><p>${won ? `You destroyed the ${rival().adj} colony on ${LEVELS[level].name}.` : 'They broke through. Try more soldiers before their first attack, or a stone gate.'}</p><div class="tally">${[[m + ':' + sec, 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div><h2>Play again</h2>${foes()}${levels()}`);
 }
 $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; unlock();
   if (b.dataset.rich) { autoRich = false; view.setRich(b.dataset.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
-  if (b.dataset.play) begin('play', b.dataset.play); if (b.dataset.do === 'resume') setPause(false); if (b.dataset.do === 'menu') begin('menu');
+  if (b.dataset.foe) { foe = b.dataset.foe; for (const o of document.querySelectorAll('[data-foe]')) o.setAttribute('aria-pressed', String(o === b)); }
+  if (b.dataset.do === 'continue') { const s = kept(); if (s) begin('play', s.level, s); }
+  if (b.dataset.play) begin('play', b.dataset.play); if (b.dataset.do === 'resume') setPause(false); if (b.dataset.do === 'menu') { keep(); begin('menu'); }
 });
 function setPause(p) { if (mode !== 'play') return; paused = p; $('pause').textContent = p ? 'Resume' : 'Pause'; if (!p) $('veil').hidden = true; }
 
@@ -59,10 +72,24 @@ const ICON = {
   gate: '<path d="M4 33V18a16 15 0 0 1 32 0v15H27V20a7 7 0 0 0-14 0v13Z" fill="#b9aeb4"/><path d="M4 25h9M27 25h9M9 11l6 6M31 11l-6 6M20 3v9" stroke="#6d6470" stroke-width="2"/>',
 };
 $('lip').innerHTML = (() => { let d = 'M0 26V14', s = 7; for (let x = 0; x < 1200; x += 8) { s = (s * 16807) % 2147483647; d += `L${x + 1} 15L${x + (s % 7)} ${s % 11}L${x + 7} 15`; } return `<path d="${d}L1200 15V26Z" fill="#77a63a"/><path d="M0 17H1200V26H0Z" fill="#4e7a28"/>`; })();
+const POWER_ICON = {
+  frenzy: '<path d="M4 20l11-11 11 11M4 27l11-11 11 11" fill="none" stroke="#ffb400" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>',
+  alarm: '<path d="M15 3a9 9 0 0 1 9 9v6l3 5H3l3-5v-6a9 9 0 0 1 9-9Z" fill="#ff8a5c"/><circle cx="15" cy="26" r="3" fill="#ffe27a"/>',
+  brood: '<ellipse cx="10" cy="18" rx="6.5" ry="9" fill="#fff6df"/><path d="M4 17l4-3 3 4 5-4" fill="none" stroke="#7a4a26" stroke-width="2"/><path d="M23 4l-5 10h5l-3 11 8-14h-5l4-7Z" fill="#ffd23c"/>',
+  rain: '<path d="M8 3q6 8 5 12a5 5 0 0 1-10 0Q2 11 8 3ZM22 9q6 8 5 12a5 5 0 0 1-10 0q-1-4 5-12Z" fill="#c9f531"/>',
+};
+function cast(key, at) {
+  if (mode !== 'play') return;
+  const c = game.colonies[PLAYER];
+  if (key === 'rain' && !at && c.age >= POWERS.rain.age && c.ready.rain <= game.time) { ui.aim = !ui.aim; if (ui.aim) toast(`${isTouch() ? 'Tap' : 'Click'} where the acid should fall`); panel(); return; }
+  const no = game.power(PLAYER, key, at); if (no) { play('no'); toast(`${POWERS[key].name}: ${no[0].toLowerCase()}${no.slice(1)}`); } else { ui.aim = false; if (key !== 'rain') toast(POWERS[key].does); } panel();
+}
+$('powers').addEventListener('click', e => { const b = e.target.closest('button'); if (b) cast(b.dataset.power); });
 function buildNest() {
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><small></small></button>`).join('');
   for (const b of $('hatchery').children) { const g = b.firstChild.getContext('2d'); g.translate(93, 63); }
   lookKey = '';
+  $('powers').innerHTML = Object.entries(CAST).map(([k, p]) => `<button data-power="${p}" aria-label="${POWERS[p].name}"><svg viewBox="0 0 30 30" aria-hidden="true">${POWER_ICON[p]}</svg><i></i><span></span></button>`).join('');
   $('chambers').innerHTML = Object.entries(CHAMBERS).map(([k, c]) => `<button data-dig="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${ICON[k]}</svg><b>${c.name}</b><span class="pips">${c.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join('');
 }
 const put = (el, v) => { if (el.textContent !== v) el.textContent = v; };
@@ -79,11 +106,16 @@ function panel() {
   if (game.time - rate.t >= 6) { rate.v = (c.stats.gathered - rate.was) / (game.time - rate.t) * 60; rate.t = game.time; rate.was = c.stats.gathered; put($('rate'), `+${Math.round(rate.v)}/min`); }
   for (const b of $('hatchery').children) {
     const u = UNITS[b.dataset.hatch], old = u.needsAge > c.age, locked = old || u.needs && !c.chambers[u.needs]; b.classList.toggle('off', !!locked || c.food < u.cost);
-    put(b.lastChild, old ? `Needs ${AGES[u.needsAge].name.toLowerCase()}` : locked ? `Needs ${CHAMBERS[u.needs].name.toLowerCase()}` : `${u.cost} food`); b.title = `${u.name} (${Object.keys(HOT).find(k => HOT[k] === b.dataset.hatch).toUpperCase()}): ${{ worker: 'gathers food and scouts', soldier: 'tough close fighter', spitter: 'fragile, fights from range', major: 'huge, slow and very hard to kill' }[b.dataset.hatch]}`;
+    put(b.lastChild, old ? `Needs ${AGES[u.needsAge].name.toLowerCase()}` : locked ? `Needs ${CHAMBERS[u.needs].name.toLowerCase()}` : `${game.cost(PLAYER, b.dataset.hatch)} food`); b.title = `${u.name} (${Object.keys(HOT).find(k => HOT[k] === b.dataset.hatch).toUpperCase()}): ${{ worker: 'gathers food and scouts', soldier: 'tough close fighter', spitter: 'fragile, fights from range', major: 'huge, slow and very hard to kill' }[b.dataset.hatch]}`;
   }
   const q = c.queue, key = q.map(e => e.type).join(); put($('egglabel'), q.length ? 'Hatching' : 'No eggs. Hatch an ant above');
   if (key !== eggsKey) { eggsKey = key; $('egglist').innerHTML = q.map(e => `<button class="${e.type}" title="Cancel the last egg" aria-label="${UNITS[e.type].name} egg. Click to cancel the last egg"></button>`).join(''); }
   if (q[0] && $('egglist').firstChild) $('egglist').firstChild.style.setProperty('--p', Math.round(q[0].t * 100) + '%');
+  for (const b of $('powers').children) {
+    const k = b.dataset.power, p = POWERS[k], left = Math.max(0, c.ready[k] - game.time), old = p.age > c.age, hot = Object.keys(CAST).find(h => CAST[h] === k).toUpperCase();
+    b.classList.toggle('can', !old && !left); b.classList.toggle('aim', k === 'rain' && !!ui.aim); b.children[1].style.setProperty('--p', left / p.cool * 100 + '%');
+    put(b.lastChild, left ? String(Math.ceil(left)) : hot); b.lastChild.className = left ? 's' : ''; b.title = `${p.name} (${hot}): ${p.does}${old ? `. Needs a ${AGES[p.age].name.toLowerCase()}` : ''}`;
+  }
   portraits(c);
   const next = AGES[c.age + 1], growing = c.dig?.key === 'age', gb = $('grow');
   put(gb, growing ? `Growing into a ${next.name.toLowerCase()}` : next ? `Grow into a ${next.name.toLowerCase()}: ${next.cost} food` : 'Great hill'); gb.title = next ? next.gains : 'Your colony is fully grown';
@@ -107,10 +139,10 @@ function goal(c) {
   if (w < 10 && game.time < 150 && !c.chambers.den) return `Hatch workers to bring in food (${w} of 10)`;
   if (!c.chambers.den) return c.dig?.key === 'den' ? 'Your soldier den is being dug' : 'Dig a soldier den in the nest below';
   if (c.dig?.key === 'age') return `Growing into a ${AGES[c.age + 1].name.toLowerCase()}`;
-  if (f < 6 && game.time < 420) return `Raise fighters before the red ants attack (${f} of 6)`;
+  if (f < 6 && game.time < 420) return `Raise fighters before the ${rival().name} attack (${f} of 6)`;
   if (c.age < 1) return 'Grow your burrow into a mound to unlock stronger ants';
-  if (!game.knows(PLAYER, game.colonies[RIVAL].x, game.colonies[RIVAL].y)) return 'Find the red nest, far across the map';
-  return 'Destroy the red nest';
+  if (!game.knows(PLAYER, game.colonies[RIVAL].x, game.colonies[RIVAL].y)) return `Find the ${rival().adj} nest, far across the map`;
+  return `Destroy the ${rival().adj} nest`;
 }
 let toastT = 0;
 function toast(msg, bad) { put($('toast'), msg); $('toast').classList.toggle('bad', !!bad); toastT = 3.2; }
@@ -155,7 +187,7 @@ const spot = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX 
 const fingers = new Map(); let press = null, pinch = null, mouse = null, lastClick = { t: 0 };
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => {
-  unlock(); const s = spot(e); try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } if (mode !== 'play') return; app.classList.toggle('touch', e.pointerType !== 'mouse');
+  unlock(); const s = spot(e); if (ui.aim && mode === 'play' && e.pointerType === 'mouse') { if (e.button === 0) cast('rain', view.toWorld(s.x, s.y)); else ui.aim = false; return; } try { cv.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } if (mode !== 'play') return; app.classList.toggle('touch', e.pointerType !== 'mouse');
   if (e.pointerType === 'mouse') {
     if (e.button === 2 || e.ctrlKey) order(view.toWorld(s.x, s.y)); else if (e.button === 1) { e.preventDefault(); press = { pan: true, x: s.x, y: s.y }; } else { press = { box: true, x: s.x, y: s.y }; ui.box = null; }
     return;
@@ -165,7 +197,7 @@ cv.addEventListener('pointerdown', e => {
   else if (fingers.size === 1) press = { touch: true, x: s.x, y: s.y, x0: s.x, y0: s.y, t: performance.now() };
 });
 cv.addEventListener('pointermove', e => {
-  const s = spot(e); if (e.pointerType === 'mouse') { mouse = s; if (mode === 'play') ui.hover = at(view.toWorld(s.x, s.y)); cv.style.cursor = ui.hover && ui.selected.size && (ui.hover.isFood || ui.hover.team || ui.hover.id === RIVAL && ui.hover.isNest) ? 'pointer' : 'default'; }
+  const s = spot(e); if (e.pointerType === 'mouse') { mouse = s; ui.mouse = view.toWorld(s.x, s.y); if (mode === 'play') ui.hover = at(view.toWorld(s.x, s.y)); cv.style.cursor = ui.hover && ui.selected.size && (ui.hover.isFood || ui.hover.team || ui.hover.id === RIVAL && ui.hover.isNest) ? 'pointer' : 'default'; }
   if (fingers.has(e.pointerId)) fingers.set(e.pointerId, s);
   if (pinch && fingers.size === 2) { const [a, b] = [...fingers.values()]; zoom((a.x + b.x) / 2, (a.y + b.y) / 2, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d); return; }
   if (!press) return;
@@ -187,6 +219,7 @@ const lift = e => {
     return;
   }
   if (p.touch && !p.moved) {
+    if (ui.aim) { cast('rain', view.toWorld(p.x0, p.y0)); return; }
     const w = view.toWorld(p.x0, p.y0), hit = at(w, 14), u = hit && hit.team === PLAYER && !hit.isNest && !hit.isFood ? hit : null;
     if (performance.now() - p.t > 450) { const keep = [...ui.selected]; ui.selected.clear(); order(w); for (const i of keep) ui.selected.add(i); }
     else if (u) select(mine(m => m.type === u.type && Math.hypot(m.x - u.x, m.y - u.y) < 130)); else if (ui.selected.size) order(w);
@@ -216,10 +249,11 @@ addEventListener('keydown', e => {
   if (k === ' ' && document.activeElement?.tagName === 'BUTTON' && document.activeElement.matches(':focus-visible')) return;
   if (MOVE[k]) { keys.add(k); e.preventDefault(); return; }
   if (e.repeat) return;
-  if (HOT[k]) hatch(HOT[k], e.shiftKey ? 5 : 1);
+  if (CAST[k]) cast(CAST[k]);
+  else if (HOT[k]) hatch(HOT[k], e.shiftKey ? 5 : 1);
   else if (k === '=' || k === '+') zoom(view.w / 2, view.h / 2, view.cam.z * 1.2); else if (k === '-') zoom(view.w / 2, view.h / 2, view.cam.z / 1.2);
   else if (k === 'f') squad('fighters'); else if (k === 'g') squad('workers'); else if (k === 'r') squad('retreat');
-  else if (k === 'escape') { if (!$('veil').hidden) setPause(false); else squad('clear'); } else if (k === 'p') setPause(!paused); else if (k === 'm') $('mute').click(); else if (k === 'h') showHelp();
+  else if (k === 'escape') { if (!$('veil').hidden) setPause(false); else if (ui.aim) ui.aim = false; else squad('clear'); } else if (k === 'p') setPause(!paused); else if (k === 'm') $('mute').click(); else if (k === 'h') showHelp();
   else if (k === ' ') { e.preventDefault(); const c = game.colonies[PLAYER]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); }
   else if (/^Digit[1-9]$/.test(e.code)) { const n = e.code[5]; if (e.shiftKey) { groups[n] = [...ui.selected]; toast(`Saved group ${n}`); } else if (groups[n]) select(groups[n].map(i => game.byId.get(i)).filter(Boolean)); }
 });
@@ -227,7 +261,8 @@ addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListen
 $('pause').addEventListener('click', () => setPause(!paused)); $('help').addEventListener('click', showHelp);
 $('speed').addEventListener('click', () => { speed = speed === 1 ? 2 : 1; $('speed').textContent = speed + 'x'; });
 $('mute').addEventListener('click', () => { muted = !muted; setMuted(muted); $('mute').textContent = muted ? 'Sound off' : 'Sound on'; });
-document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') setPause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play') { keep(); if (game.winner === null) setPause(true); } });
+addEventListener('pagehide', keep); setInterval(() => { if (!paused) keep(); }, 4000);
 new ResizeObserver(() => view.resize()).observe($('stage'));
 
 // ---------- what happened this tick ----------
@@ -235,13 +270,14 @@ function hear() {
   for (const e of game.events) {
     view.event(e); if (mode !== 'play') continue;
     if (e.kind === 'alarm' && e.team === PLAYER) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : 'Your ants are under attack', true); play('alarm'); }
+    else if (e.kind === 'power') { if (!e.team || view.shown(e.x, e.y)) { play('power'); view.ring(e.x, e.y, 150); view.say(e.x, e.y, POWERS[e.key].name); } }
     else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true); play('buzz'); }
     else if (e.kind === 'hatch' && !e.team) play('hatch');
     else if (e.kind === 'dug' && !e.team) { 
       play('dug'); const lv = game.colonies[PLAYER].chambers[e.key], what = CHAMBERS[e.key].does[lv - 1]; toast(`${CHAMBERS[e.key].name} level ${lv}. ${what}`); view.say(e.x, e.y, what);
       const b = $('chambers').querySelector(`[data-dig=${e.key}]`); b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit');
     } else if (e.kind === 'age' && !e.team) { play('win'); $('toast').textContent = ''; banner(`Your colony is now a ${AGES[e.age].name.toLowerCase()}`, AGES[e.age].gains); }
-    else if (e.kind === 'age') { play('alarm'); toast(`The red colony has grown into a ${AGES[e.age].name.toLowerCase()}`, true); }
+    else if (e.kind === 'age') { play('alarm'); toast(`The ${rival().adj} colony has grown into a ${AGES[e.age].name.toLowerCase()}`, true); }
     else if (e.kind === 'wildDead' && e.by === PLAYER) toast(e.type === 'spider' ? 'The spider is dead. Its biscuit is yours' : 'The beetle is dead. Its berry and meat are yours');
     else if ((e.kind === 'bite' || e.kind === 'splash') && view.shown(e.x, e.y)) play(e.kind);
   }

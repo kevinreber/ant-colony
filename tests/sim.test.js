@@ -97,3 +97,25 @@ test('wasps warn, raid both colonies equally, then leave', () => {
   assert.equal(warned, 2); assert.equal(wasps(0), 2); assert.equal(wasps(1), 2);
   run(g, 60); assert.equal(wasps(0) + wasps(1), 0);
 });
+
+test('powers: rally speeds fighters, alarm shelters workers, brood hatches, rain burns', () => {
+  const g = new Game(), c = g.colonies[0], s = g.spawn('soldier', 0, 500, 900), base = g.bite(s);
+  assert.equal(g.power(0, 'frenzy'), ''); assert.ok(g.bite(s) > base); assert.match(g.power(0, 'frenzy'), /Ready in/);
+  const w = g.spawn('worker', 0, c.x + 30, c.y), foe = g.spawn('soldier', 1, 2000, 100); g.power(0, 'alarm'); g.hurt(w, 10, foe); assert.equal(w.hp, w.maxHp);
+  assert.match(g.power(0, 'brood'), /mound/); c.age = 2; c.food = 500; for (let i = 0; i < 4; i++) g.hatch(0, 'worker');
+  const n = g.count(0); assert.equal(g.power(0, 'brood'), ''); run(g, 0.3); assert.equal(g.count(0), n + 4);
+  assert.match(g.power(0, 'rain', { x: 2300, y: 100 }), /see/);
+  const e = g.spawn('soldier', 1, c.x + 300, c.y); e.order.x = e.x; g.see(); assert.equal(g.power(0, 'rain', e), ''); const hp = e.hp; run(g, 0.2); assert.ok(e.hp < hp);
+});
+
+test('a saved match loads back the same and plays on', () => {
+  const g = new Game({ seed: 5, kinds: ['black', 'termite'] }), ai = new RivalAI(g, 1); run(g, 260, new RivalAI(g, 0), ai);
+  const d = JSON.parse(JSON.stringify(g.save())), h = Game.load(d);
+  assert.equal(h.time, g.time); assert.equal(h.ants.length, g.ants.length); assert.equal(h.colonies[1].kind, 'termite'); assert.deepEqual([...h.colonies[0].explored], [...g.colonies[0].explored]);
+  const next = new RivalAI(h, 1); Object.assign(next, JSON.parse(JSON.stringify(ai.save()))); run(h, 60, next); assert.ok(h.time > g.time + 59 || h.winner !== null);
+});
+
+test('termites are tougher, slower and dearer', () => {
+  const g = new Game({ kinds: ['black', 'termite'] }), a = g.spawn('soldier', 0, 500, 500), b = g.spawn('soldier', 1, 1900, 1100);
+  assert.ok(b.maxHp > a.maxHp); assert.ok(g.cost(1, 'soldier') > g.cost(0, 'soldier')); assert.ok(g.colonies[1].maxHp > g.colonies[0].maxHp);
+});

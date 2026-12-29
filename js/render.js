@@ -1,12 +1,16 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { WORLD, UNITS, NEST, FOG_CELL, PLAYER, WILD } from './config.js';
+import { WORLD, UNITS, NEST, POWERS, FOG_CELL, PLAYER, WILD } from './config.js';
 import { FW, FH, TW, TH, rng } from './sim.js';
 
 const TAU = Math.PI * 2, { cos, sin, max, min, floor } = Math;
-export const SKIN = [
+const SKINS = {
+  black:
   { body: '#1c1a22', mid: '#37333f', shine: '#7d7789', leg: '#24212b', band: '#4d9bff', trail: [38, 74, 190], dot: '#3f7bff' },
-  { body: '#a81d15', mid: '#d23a26', shine: '#ff9a7a', leg: '#8a170f', band: '#ffc53d', trail: [214, 40, 24], dot: '#ff4a33' },
-];
+  red: { body: '#a81d15', mid: '#d23a26', shine: '#ff9a7a', leg: '#8a170f', band: '#ffc53d', trail: [214, 40, 24], dot: '#ff4a33' },
+  termite: { body: '#f6e8c8', mid: '#d8b98a', shine: '#ffffff', leg: '#5a2d6b', band: '#7c3fa8', trail: [150, 70, 190], dot: '#a45be0' },
+};
+// The skins of the two colonies on the map, set when a match starts.
+export const SKIN = [SKINS.black, SKINS.red];
 const DARK = '#24140c';
 const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const oval = (g, x, y, rx, ry, fill, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.fillStyle = fill; g.fill(); };
@@ -49,6 +53,8 @@ export function antSprite(type, team, f = 0, age = 0, lv = 1) {
   if (!c) { c = make(BOX * SS, BOX * SS); const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.scale(SS, SS); paintAnt(g, type, SKIN[team], f, age, lv); sprites.set(key, c); }
   return c;
 }
+// Fills a small canvas with a soldier of the given kind of colony, for the menu.
+export function antPortrait(c, kind) { const g = c.getContext('2d'); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
 function paintSpider(g, a, t) {
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
@@ -165,7 +171,7 @@ export class Renderer {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
     this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = [];
   }
-  start(game) { this.game = game; this.paintAll(); this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
+  start(game) { this.game = game; game.colonies.forEach((c, i) => { SKIN[i] = SKINS[c.kind]; }); sprites.clear(); this.paintAll(); this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
   paintAll() { this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1); this.shade ||= paintShade(); }
   setRich(on) { if (on === this.rich) return; this.rich = on; if (this.game) { this.paintAll(); this.resize(); } }
   resize() {
@@ -228,6 +234,9 @@ export class Renderer {
     for (const c of G.colonies) if (on(c)) this.nest(c, t);
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) { g.globalAlpha = min(1, (b.life - b.t) / 3) * 0.75; this.ant(b.body.type, b.body.team, b.x, b.y, b.body.a, 0, true); g.globalAlpha = 1; }
+    // Glow under rallied fighters, and a pulse around a nest on alarm
+    for (const a of G.ants) if (a.team < 2 && a.type !== 'worker' && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
+    for (const c of G.colonies) if (c.fx.alarm > t && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     const sel = ui.selected || new Set();
     for (const a of G.ants) if (sel.has(a.id) && on(a)) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; g.beginPath(); g.ellipse(x, y, a.r * 1.75, a.r * 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8 / Math.sqrt(cam.z); g.stroke(); }
     for (const a of G.ants) {
@@ -241,6 +250,10 @@ export class Renderer {
       const dip = t - a.biteT < 0.25 ? sin((t - a.biteT) / 0.25 * Math.PI) * 14 : 0, x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 20 + sin(t * 5 + a.id) * 3 - dip;
       g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); g.scale(1.15, 1.15); paintWasp(g, a, t); g.restore();
     }
+    for (const r of G.rains) {
+      const R = POWERS.rain.r; g.globalAlpha = 0.14 + 0.05 * sin(t * 9); oval(g, r.x, r.y, R, R, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.beginPath(); g.arc(r.x, r.y, R, 0, TAU); g.stroke();
+      g.strokeStyle = '#efffa8'; g.lineWidth = 2.5; for (let i = 0; i < 34; i++) { const a = i * 2.4, d = R * Math.sqrt((i + 0.5) / 34), f = (t * 2.2 + i * 0.37) % 1, x = r.x + cos(a) * d, y = r.y + sin(a) * d; if (f < 0.8) { const q = (0.8 - f) * 110; g.beginPath(); g.moveTo(x + 4, y - q - 14); g.lineTo(x, y - q); g.stroke(); } else { g.beginPath(); g.ellipse(x, y, (f - 0.8) * 40, (f - 0.8) * 24, 0, 0, TAU); g.stroke(); } }
+    }
     for (const s of G.shots) { const x = s.ox + (s.x - s.ox) * k, y = s.oy + (s.y - s.oy) * k; if (!this.shown(x, y)) continue; oval(g, x, y + 5, 3, 2, 'rgba(60,30,10,.35)'); oval(g, x, y, 4, 4, '#a5e01f'); oval(g, x - 1, y - 1, 1.8, 1.6, '#f3ffc0'); }
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
@@ -250,6 +263,7 @@ export class Renderer {
     if (this.fogOn) this.fog(dt);
     this.cheer(dt);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
+    if (ui.aim && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.25; oval(g, p.x, p.y, POWERS.rain.r, POWERS.rain.r, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, POWERS.rain.r, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.rally) { const p = ui.rally; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - 30); g.stroke(); g.fillStyle = '#3f7bff'; g.beginPath(); g.moveTo(p.x, p.y - 31); g.lineTo(p.x + 19, p.y - 24); g.lineTo(p.x, p.y - 16); g.fill(); }
     for (const p of this.pings) { p.t += dt; const q = p.t / 0.6; g.globalAlpha = max(0, 1 - q); g.strokeStyle = p.hostile ? '#ff2b14' : '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 7 + q * 24, 0, TAU); g.stroke(); } g.globalAlpha = 1; this.pings = this.pings.filter(p => p.t < 0.6);
     if (ui.box) { const b = ui.box; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = 'rgba(255,255,255,.18)'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; const x = min(b.x0, b.x1), y = min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0); g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
@@ -271,6 +285,12 @@ export class Renderer {
       oval(g, c.x - 2, c.y - up, q, q * 0.84, ['#c98544', '#d4934f', '#dfa35f'][k]); oval(g, c.x - 6, c.y - up - 4, q * 0.86, q * 0.68, ['#d9985a', '#e2a865', '#edba78'][k]);
     }
     const top = c.y - 5 - age * 7;
+    // Termites build clay chimneys instead of flat terraces
+    if (c.kind === 'termite') for (let i = 0; i < 5 + age * 3; i++) {
+      const a = Math.PI * (1.02 + 0.96 * i / (4 + age * 3)), d = R * 0.7, x = c.x + cos(a) * d, y = c.y + sin(a) * d * 0.7 + 8, h = 46 + age * 20 + (i * 37 % 34), w = 15 + (i * 13 % 7);
+      const cone = (m, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x - w, y); g.quadraticCurveTo(x - w * 0.55, y - h * 0.6, x - 3, y - h); g.quadraticCurveTo(x + 2, y - h - 5, x + 5, y - h); g.quadraticCurveTo(x + w * 0.6 * m, y - h * 0.5, x + w * m, y); g.quadraticCurveTo(x, y + 8, x - w, y); g.fill(); };
+      oval(g, x + 9, y + 5, w * 1.3, 7, 'rgba(80,40,14,.4)'); cone(1, '#9a5a3c'); cone(0.35, '#c98262'); g.fillStyle = '#4b2415'; g.beginPath(); g.ellipse(x + 1, y - h * 0.45, 2.6, 4, 0, 0, TAU); g.fill();
+    }
     for (let i = 0; i < 90 + age * 40; i++) { const a = r() * TAU, d = R * (0.46 + r() * 0.56); oval(g, c.x + cos(a) * d, c.y + sin(a) * d * 0.87 - 3, 1.5 + r() * 3.4, 1.5 + r() * 2.4, ['#8a5122', '#f0bf7d', '#b87436', '#6e3d18'][floor(r() * 4)]); }
     if (age) for (const [a, d] of age > 1 ? [[2.5, 0.72], [0.75, 0.74], [3.7, 0.7]] : [[2.4, 0.72]]) { const x = c.x + cos(a) * R * d, y = c.y + sin(a) * R * d * 0.85; oval(g, x, y, 14, 11, '#5b3115'); oval(g, x, y + 2, 11, 8, '#1d0d05'); }
     // Chambers show above ground: seeds by the larder, a jaw arch for the den, a pool for the acid pit

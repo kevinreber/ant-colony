@@ -22,6 +22,9 @@ npm run build      # pack everything into dist/ant-colony.html
 - Workers forage on their own. Loaded workers leave a scent trail that speeds up ants of their colony.
 - Food pays for eggs and for digging. A soldier den unlocks soldiers, and an acid pit unlocks spitters.
 - A colony grows through three ages: burrow, mound and great hill. Each toughens every ant and unlocks more.
+- The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
+- Pick your rival: red ants, or slower and tougher termites.
+- Matches save as you play, in your browser.
 - Beetles guard large berries. Bites barely hurt them, but acid does.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - You only see what your ants see.
