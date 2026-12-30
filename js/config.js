@@ -33,6 +33,8 @@ export const UNITS = {
   robot:   { name: 'Robot',   hp: 620, dmg: 0, cd: 1, range: 6, speed: 50, r: 24, sight: 0, aggro: 215, cost: 0, hatch: 0, armor: 0.7 },
   xeno:    { name: 'Alien bug', hp: 240, dmg: 14, cd: 0.9, range: 8, speed: 66, r: 19, sight: 0, aggro: 125, cost: 0, hatch: 0, armor: 0.75 },
   alien:   { name: 'Alien',   hp: 880, dmg: 34, cd: 1.1, range: 22, speed: 50, r: 27, sight: 0, aggro: 170, cost: 0, hatch: 0, armor: 0.8 },
+  gnome:   { name: 'Garden gnome', hp: 760, dmg: 0, cd: 1, range: 6, speed: 46, r: 22, sight: 0, aggro: 105, cost: 0, hatch: 0, armor: 0.7 },
+  fairy:   { name: 'Fairy', hp: 170, dmg: 0, cd: 1, range: 6, speed: 125, r: 13, sight: 0, aggro: 250, cost: 0, hatch: 0, flies: true },
   dragon:  { name: 'Fire dragonfly', hp: 340, dmg: 0, cd: 1, range: 6, speed: 104, r: 19, sight: 0, aggro: 190, cost: 0, hatch: 0, armor: 0.75, flies: true },
   wasp:    { name: 'Wasp',    hp: 45,  dmg: 6,  cd: 1.1,   range: 6,   speed: 95, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
@@ -148,6 +150,8 @@ export const GUARD = {
   centipede: { drop: 'feast' },
   frog: { near: 140, chase: 160, drop: 'frog' },
   dragon: { near: 175, chase: 290, drop: 'dragon' },
+  gnome: { near: 125, chase: 250, drop: 'lunch' },
+  fairy: { near: 0, chase: 380, drop: 'cake' },
   robot: { near: 215, chase: 300, drop: 'cell' },
   xeno: { near: 140, chase: 220, drop: 'xeno' },
   alien: { near: 220, chase: 290, drop: 'alien' },
@@ -194,6 +198,10 @@ export const FROG = { reach: 130, wind: 0.75, lick: 0.45, rest: 7, miss: 2, dmg:
 // SPRAY: a can of bug spray crosses the patch along a marked lane, and the clouds it leaves hang around. MOWER: runs from edge to edge along a marked strip.
 export const SPRAY = { speed: 115, r: 78, step: 52, hangs: 6.5, dps: 9, sick: 2.5 };
 export const MOWER = { speed: 270, half: 62, long: 52, dps: 340, step: 48, shows: 45 };
+// GNOME: a statue until someone comes close. It shakes awake, waddles after them and brings its shovel down on a marked spot, then turns back to stone at home.
+export const GNOME = { wake: 1.2, wind: 0.75, reach: 58, r: 44, dmg: 46, rest: 1.7, sees: 200, nap: 5 };
+// FAIRY: flits after the nearest ants and shakes slowing dust over them. It never hurts anyone.
+export const FAIRY = { wind: 0.7, r: 76, lasts: 4.5, slow: 0.5, rest: 6.5, hover: 60, flee: 2.2 };
 // The moon. speed: how much faster everyone walks. FENCE: poles that rest, crackle as a warning, then spark. again: how soon the same ant can be zapped twice.
 // BEAM: a robot shows a red line, then fires along it. BLINK: aliens vanish and turn up beside their prey. UFO: whoever stays in its light too long is gone.
 export const MOON = { speed: 1.12 };
@@ -220,6 +228,8 @@ export const SETTLE = {
   fence: { home: 450, r: 88, gap: 45, food: 110, post: 165, apart: 200, road: 105, up: true },
   robot: { home: 600, r: 40, gap: 25, food: 130, post: 200, apart: 230, up: true },
   frog: { home: 490, r: 24, gap: 8, food: 125, post: 190, apart: 190 },
+  gnome: { home: 500, r: 26, gap: 25, food: 128, post: 195, apart: 190 },
+  fairy: { home: 560, r: 16, gap: 0, food: 45, post: 100, apart: 150, up: true },
   dragon: { home: 620, r: 40, gap: 0, food: 150, post: 200, apart: 260, up: true },
 };
 export const SNAP = {
@@ -234,6 +244,8 @@ export const FOODS = {
   strawb:   { name: 'Strawberry', amount: 300, r: 32, rich: 2, dot: '#f0324a' },
   honey:    { name: 'Drop of honey', amount: 140, r: 26, rich: 3, dot: '#ffb21c' },
   chip:     { name: 'Potato chip', amount: 280, r: 34, rich: 2, dot: '#ffd95a' },
+  lunch:    { name: 'Gnome\'s lunch', amount: 380, r: 32, rich: 1.5, dot: '#e8c07a' },
+  cake:     { name: 'Fairy cake', amount: 160, r: 25, rich: 2.5, dot: '#ff9ccf' },
   acorn:    { name: 'Acorn', amount: 420, r: 30, rich: 1.5, dot: '#a8692c' },
   popcorn:  { name: 'Popcorn', amount: 75, r: 17, rich: 2, bits: 4, dot: '#fff3c9' },
   icepop:   { name: 'Ice pop', amount: 420, r: 34, rich: 2, melt: 2, dot: '#ff7a4a' },

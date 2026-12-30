@@ -8,6 +8,7 @@
 // snap: [x, y] of a flytrap, or on the ice of a hole with a fish in it.
 // fish: fish leap from the ponds. frog: [x, y] on the bank, where a frog sits.
 // moon: low gravity, and aliens instead of spiders and beetles. fence: a pair of poles with lightning between them. robot: where one patrols.
+// gnome: a statue that wakes when ants come close. fairy: flits about and slows ants with her dust.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
 const HOME = [[560, 1060, 'seeds'], [590, 1400, 'berry'], [170, 1010, 'seeds']];
@@ -17,7 +18,7 @@ export const MAPS = {
   meadow: {
     trouble: ['glass', 'bird'], theme: SAND, wasps: true, spider: true, biscuit: true,
     hill: [[430, 720, 115]], stream: [[1200, 800], [1060, 960], [1000, 1130], [1040, 1300], [1090, 1450], [1100, 1620]], ford: [[1200, 800, 105], [1003, 1155, 58], [1097, 1535, 55]], showers: true,
-    pit: [[690, 1290]], centipede: true,
+    pit: [[690, 1290]], centipede: true, fairy: [[1010, 760]],
     block: [[780, 1090, 62], [640, 700, 74], [1010, 590, 50], [1150, 1240, 70], [290, 850, 44], [980, 240, 58], [130, 470, 60], [780, 1460, 40]],
     food: [...HOME, [920, 900, 'seeds'], [400, 540, 'berry'], [720, 300, 'seeds'], [1420, 1450, 'seeds']],
     leaf: [[530, 910, 260], [820, 1210, 320], [1320, 1100, 700]],
@@ -35,7 +36,7 @@ export const MAPS = {
   patch: {
     trouble: ['spray', 'bird'], theme: { base: '#b57a48', light: '222,160,100', dark: '120,70,36', grit: ['#8f5a30', '#d39a62', '#7d4b27', '#e0b27c', '#9c6638'], litter: 'leaves', grass: 60 }, biscuit: true,
     hill: [[430, 770, 115]], showers: true,
-    pit: [[600, 880]],
+    pit: [[600, 880]], gnome: [[1060, 870], [860, 1340]],
     block: [[760, 1180, 58, 'cabbage'], [760, 960, 58, 'cabbage'], [760, 740, 58, 'cabbage'], [960, 1180, 58, 'cabbage'], [960, 960, 58, 'cabbage'], [960, 740, 58, 'cabbage'], [1160, 1180, 58, 'cabbage']],
     food: [...HOME, [860, 850, 'seeds'], [420, 560, 'berry'], [700, 280, 'seeds']],
     leaf: [[480, 970, 260], [760, 1300, 320], [1330, 1090, 700]],
@@ -45,7 +46,7 @@ export const MAPS = {
   },
   pond: {
     trouble: ['steps'], theme: { base: '#c2a866', light: '226,212,140', dark: '122,120,60', grit: ['#a08c4c', '#dccb8c', '#8d8a48', '#efe2ae', '#94743c'], litter: 'leaves', grass: 110 }, wasps: true,
-    centre: [215, 'water'], fish: true, frog: [[1000, 1240], [985, 800]],
+    centre: [215, 'water'], fish: true, frog: [[1000, 1240], [985, 800]], fairy: [[820, 780]],
     hill: [[410, 690, 100]], stream: [[1180, 960], [1100, 1120], [1115, 1300], [1130, 1450], [1130, 1620]], ford: [[1108, 1225, 60], [1130, 1510, 55]], showers: true,
     block: [[620, 720, 95, 'water'], [1000, 1350, 80, 'water'], [800, 1010, 45], [240, 700, 50], [960, 260, 60]],
     food: [...HOME, [900, 1180, 'seeds'], [420, 520, 'berry'], [880, 600, 'seeds'], [1250, 1440, 'berry']],
@@ -57,7 +58,7 @@ export const MAPS = {
   lawn: {
     trouble: ['mower', 'bird'], theme: { base: '#a3ad52', light: '206,214,120', dark: '88,120,46', grit: ['#7f9440', '#c6cc7c', '#6d8636', '#dcdc9c', '#8f8b48'], litter: 'petals', grass: 330 }, wasps: true, spider: true, biscuit: true,
     hill: [[430, 760, 112]], stream: [[1200, 800], [1060, 930], [980, 1050], [945, 1200], [880, 1340], [790, 1620]], ford: [[1200, 800, 105], [958, 1150, 58], [838, 1480, 55]], showers: true,
-    pit: [[700, 930]], centipede: true, mantis: true,
+    pit: [[700, 930]], centipede: true, mantis: true, gnome: [[820, 620]],
     block: [[780, 1080, 55], [700, 740, 50], [1050, 480, 60], [1080, 1270, 65], [240, 620, 50]],
     food: [...HOME, [920, 900, 'seeds'], [420, 500, 'berry'], [700, 260, 'seeds'], [1420, 1440, 'seeds']],
     leaf: [[530, 910, 260], [760, 1230, 320], [1270, 1030, 700]],
@@ -100,9 +101,9 @@ export const MAPS = {
 
 // What the battle screen says about each map.
 export const MAP_ABOUT = {
-  meadow: 'Open sand with a stream down the middle. A good all-round map to start on.',
+  meadow: 'Open sand with a stream down the middle. A good all-round map to start on, if you can shoo the fairies away.',
   step: 'A small, quiet map with one hill in the center. No leaves, no night and nothing wild to worry about.',
-  patch: 'Rows of cabbages make narrow lanes. A few walls and towers can hold off a big army, until someone comes along with the bug spray.',
+  patch: 'Rows of cabbages make narrow lanes. A few walls and towers can hold off a big army, until someone comes along with the bug spray. And did that gnome just move?',
   pond: 'A pond fills the center, so armies march around it. Guard the stony crossings, and mind the fish and frogs near the bank.',
   lawn: 'Wide open grass with a praying mantis in the middle. Listen for the lawn mower, and get off its path.',
   ice: 'Ants run faster on the frozen ponds, but they slide. Mind the holes.',

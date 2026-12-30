@@ -169,7 +169,7 @@ test('towers shoot, patrols go back and forth, and holding ants never chase', ()
 });
 test('research needs a den and stacks, and wings carry soldiers over walls and rocks', () => {
   const g0 = new Game(); g0.colonies[0].food = 500; assert.match(g0.learn(0, 'attack'), /den/);
-  const [g, c] = ready(), s = g.spawn('soldier', 0, 600, 1300), base = g.bite(s); assert.match(g.move(0, 'fly', [s.id]), /Research/);
+  const [g, c] = ready(); g.ants = g.ants.filter(a => a.type !== 'fairy'); const s = g.spawn('soldier', 0, 600, 1300), base = g.bite(s); assert.match(g.move(0, 'fly', [s.id]), /Research/);
   assert.equal(g.learn(0, 'attack'), ''); assert.match(g.learn(0, 'armor'), /Already/); run(g, 26); assert.ok(Math.abs(g.bite(s) / base - 1.1) < 1e-9);
   assert.equal(g.learn(0, 'wings'), ''); run(g, 46); const k = g.rocks[0]; s.x = k.x - k.r - 60; s.y = k.y; g.command(0, [s.id], { x: k.x + k.r + 60, y: k.y }); assert.equal(g.move(0, 'fly', [s.id]), '');
   let over = false; for (let i = 0; i < 100; i++) { g.step(STEP); over ||= Math.hypot(s.x - k.x, s.y - k.y) < k.r - 20; } assert.ok(over); assert.equal(s.air, 0); assert.match(g.move(0, 'fly', [s.id]), /Ready in/);
@@ -367,6 +367,14 @@ test('on the moon poles spark, robots fire along a line, aliens blink and the sa
   g = moon(); const r = g.ants.find(a => a.type === 'robot'); g.ants = [r]; const v = g.spawn('soldier', 0, r.x + 150, r.y); v.nap = 1e9; let aimed = 0; for (let i = 0; i < 30 * 6; i++) { g.step(STEP); v.nap = 1e9; if (r.beam && !r.beam.shot) { aimed++; r.beam.was ??= v.hp; assert.equal(v.hp, r.beam.was); } } assert.ok(aimed > 20 && v.hp < v.maxHp);
   g = moon(); const x = g.ants.find(a => a.type === 'xeno'); g.ants = [x]; const p = g.spawn('soldier', 0, x.x + 115, x.y); p.order = { kind: 'hold', x: p.x, y: p.y }; x.target = p; let hop = 0; for (let i = 0; i < 60; i++) { const ox = x.x; g.step(STEP); if (Math.abs(x.x - ox) > 60) hop++; } assert.equal(hop, 1);
   g = moon(); g.ants = []; const stay = g.spawn('soldier', 0, 1200, 800); stay.nap = 1e9; g.startTrouble('ufo'); Object.assign(g.trouble, { x: 1200, y: 800 }); run(g, 9); assert.ok(stay.hp <= 0); assert.equal(g.trouble.took, 1);
+});
+test('a gnome is a statue until ants come close, warns before each swing, and a fairy only slows', () => {
+  const make = map => { const g = new Game({ map, seed: 4 }); g.troubleAt = g.raidT = g.crawlAt = g.wetAt = 1e9; g.snapL = []; return g; };
+  let g = make('patch'); assert.equal(g.ants.filter(a => a.type === 'gnome').length, 4); const n = g.ants.find(a => a.type === 'gnome'); g.ants = [n]; run(g, 5); assert.ok(!n.awake); assert.equal(g.nearest(n, 0, 300), null);
+  const v = g.spawn('worker', 0, n.x + 70, n.y); v.maxHp = v.hp = 500; let warned = 0; for (let i = 0; i < 150; i++) { v.nap = 1e9; g.step(STEP); if (n.swing) { warned++; } if (!warned) assert.equal(v.hp, 500); } assert.ok(warned > 15 && v.hp < 500); assert.equal(g.nearest(v, 0, 300), n);
+  v.hp = 0; run(g, 20); assert.ok(!n.awake && Math.hypot(n.x - n.rest.x, n.y - n.rest.y) < 10); g.hurt(n, 1e4, { type: 'spitter', team: 0 }); assert.ok(g.foods.some(f => f.kind === 'lunch'));
+  g = make('meadow'); const f = g.ants.find(a => a.type === 'fairy'); g.ants = [f]; const w = g.spawn('soldier', 0, f.x + 90, f.y); let slow = false; for (let i = 0; i < 300; i++) { w.nap = 1e9; g.step(STEP); slow ||= w.dusty > g.time; } assert.ok(slow); assert.equal(w.hp, w.maxHp);
+  assert.equal(Game.load(JSON.parse(JSON.stringify(g.save()))).ants.filter(a => a.type === 'fairy').length, 1);
 });
 test('the rival steps out from under a shadow, and trouble survives a save', () => {
   const g = new Game({ map: 'pond' }); g.ants = []; const s = g.spawn('soldier', 1, 1000, 500), ai = new RivalAI(g, 1); s.order = { kind: 'guard', x: 1000, y: 500 }; g.troubleAt = 1e9;

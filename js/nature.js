@@ -48,6 +48,13 @@ export const SOUNDS = {
   sparks: [['tone', 'sawtooth', 110, 96, 0, 1.6, 0.1, 60, 60], ['air', 'highpass', 3000, 2200, 0, 0.3, 0.3, 1], ['air', 'bandpass', 2400, 1600, 0.2, 1.4, 0.1, 3]],
   zap: [['tone', 'sawtooth', 900, 120, 0, 0.14, 0.16], ['air', 'highpass', 3500, 1500, 0, 0.12, 0.4, 1]],
   aim: [['tone', 'square', 880, 880, 0, 0.06, 0.05], ['tone', 'square', 880, 880, 0.32, 0.06, 0.05], ['tone', 'square', 1180, 1180, 0.64, 0.05, 0.06], ['tone', 'square', 1180, 1180, 0.82, 0.05, 0.06]],
+  // the gnome and the fairy
+  stir: [['air', 'bandpass', 700, 260, 0, 0.5, 0.5, 2], ['tone', 'sawtooth', 120, 170, 0.5, 0.22, 0.14, 22, 20], ['tone', 'sawtooth', 160, 95, 0.76, 0.3, 0.14, 22, 20]],
+  heave: [['tone', 'sawtooth', 110, 185, 0, 0.35, 0.12, 20, 16]],
+  shatter: [['air', 'highpass', 2600, 4200, 0, 0.35, 0.35, 1], ['tone', 'triangle', 1900, 1300, 0, 0.12, 0.12], ['tone', 'triangle', 2500, 1700, 0.08, 0.14, 0.1], ['tone', 'sine', 130, 50, 0, 0.3, 0.4]],
+  giggle: [1500, 1800, 1650, 2000].map((f, i) => ['tone', 'sine', f, f * 1.18, i * 0.1, 0.07, 0.07]),
+  dust: [2093, 2637, 3136, 2794, 3520].map((f, i) => ['tone', 'sine', f, f, i * 0.07, 0.3, 0.045]),
+  poof: [['air', 'bandpass', 900, 2800, 0, 0.3, 0.25, 1], ['tone', 'sine', 3136, 1568, 0.05, 0.5, 0.08]],
   laser: [['tone', 'sawtooth', 1500, 260, 0, 0.62, 0.12, 40, 60], ['tone', 'sine', 750, 130, 0, 0.6, 0.2]],
   blink: [['tone', 'sine', 300, 1900, 0, 0.16, 0.14], ['tone', 'sine', 1700, 420, 0.14, 0.24, 0.12, 24, 90]],
   saucer: [['tone', 'sine', 420, 640, 0, 2.6, 0.12, 5, 90], ['tone', 'triangle', 212, 322, 0, 2.6, 0.1, 5, 45]],
@@ -60,10 +67,10 @@ export const SOUNDS = {
   snow: [['air', 'lowpass', 900, 260, 0, 0.18, 0.8, 1], ['air', 'highpass', 3800, 3000, 0.03, 0.22, 0.1, 1]],
 };
 // Short, high or thin sounds need a push to be heard over the music.
-const BOOST = { cry: 1.5, dive: 2.2, leap: 1.8, clap: 1.8, snow: 2.4, gust: 1.8, fire: 1.4, surge: 1.6, skitter: 1.6, web: 1.6, dig: 1.6, twig: 1.8, puff: 1.6, acid: 1.4, powder: 1.4 };
+const BOOST = { stir: 2, heave: 1.6, poof: 1.6, cry: 1.5, dive: 2.2, leap: 1.8, clap: 1.8, snow: 2.4, gust: 1.8, fire: 1.4, surge: 1.6, skitter: 1.6, web: 1.6, dig: 1.6, twig: 1.8, puff: 1.6, acid: 1.4, powder: 1.4 };
 // What each event of a match sounds like. Events that aren't here have sounds of their own in audio.js, or none.
 const EVENTS = {
-  bird: 'dive', stomp: 'step', snowball: 'snow', burst: 'erupt', meteor: 'meteor', crackle: 'crackle', sparks: 'sparks', zap: 'zap', aim: 'aim', laser: 'laser', blink: 'blink', beamed: 'beamed', hiss: 'gas', inhale: 'fire', bubble: 'bubble', surge: 'surge', ripple: 'ripple', plunge: 'leap', croak: 'croak', lick: 'lick', hop: 'hop', powder: 'powder', web: 'web', pounce: 'pounce', twig: 'twig', spores: 'puff', acid: 'acid', burrow: 'dig', slam: 'thud',
+  bird: 'dive', stomp: 'step', snowball: 'snow', burst: 'erupt', meteor: 'meteor', crackle: 'crackle', sparks: 'sparks', zap: 'zap', aim: 'aim', laser: 'laser', blink: 'blink', beamed: 'beamed', hiss: 'gas', inhale: 'fire', bubble: 'bubble', surge: 'surge', ripple: 'ripple', plunge: 'leap', croak: 'croak', lick: 'lick', hop: 'hop', powder: 'powder', web: 'web', pounce: 'pounce', twig: 'twig', spores: 'puff', acid: 'acid', burrow: 'dig', slam: 'thud', shovel: 'thud', stir: 'stir', heave: 'heave', shatter: 'shatter', giggle: 'giggle', dust: 'dust', poof: 'poof',
   snap: e => (e.what === 'hole' ? 'leap' : 'clap'), trouble: e => ({ bird: 'cry', glass: 'burn', steps: 'step', snow: 'gust', burst: 'rumble', spray: 'hiss', mower: 'engine', ufo: 'saucer', meteor: 'whistle' })[e.what], centipede: 'skitter', wasps: 'swarm', bombed: 'drone', rumble: 'rumble', night: 'owl', dawn: 'song',
 };
 // Heard wherever you are looking, because they concern the whole map or warn of something.

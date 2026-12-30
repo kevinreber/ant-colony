@@ -58,6 +58,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down and carry them along, except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - On the ice field, ants run faster but slide, and it snows instead of raining.
 - At the pond, fish leap at ants near the water's edge just after it ripples, and frogs on the bank catch bugs with their tongues.
+- Garden gnomes in the vegetable patch and on the great lawn stand like statues until an ant comes close, then chase it and swing a shovel at a marked spot. Fairies in the meadow and at the pond shake dust over ants, which halves their speed for a few seconds.
 - The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - On the moon everyone walks faster in the low gravity. Pairs of poles spark across the paths, robots fire lasers along a line they show first, and aliens blink to the far side of their prey.
 - You only see what your ants see.
