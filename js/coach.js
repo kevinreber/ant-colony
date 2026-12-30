@@ -7,7 +7,7 @@ const fighters = g => g.ants.filter(a => a.team === PLAYER && !hand(a.type)).len
 
 export const LESSONS = [
   { say: () => 'Your workers find food by themselves. Hatch four more to bring it in faster.', at: '[data-hatch=worker]', done: g => g.colonies[PLAYER].stats.hatched + g.colonies[PLAYER].queue.length >= 4 },
-  { say: t => (t ? 'Drag to look around, and pinch to zoom.' : 'Look around: slide two fingers on a trackpad, or use the W, A, S and D keys.'), done: (g, s) => s.moved > 260 },
+  { say: t => (t ? 'Drag to look around, and pinch to zoom.' : 'Look around: push the pointer against an edge of the window, or slide two fingers on a trackpad.'), done: (g, s) => s.moved > 260 },
   { say: () => 'You will need fighters. Dig a soldier den. It costs 60 food.', at: '[data-dig=den]', done: g => g.colonies[PLAYER].chambers.den > 0 || g.colonies[PLAYER].dig?.key === 'den' },
   { say: () => 'The den takes a few seconds to dig. Then hatch five soldiers.', at: '[data-hatch=soldier]', done: g => fighters(g) >= 5 },
   { say: () => 'Select your army with this button.', at: '[data-sel=fighters]', done: (g, s) => s.army },

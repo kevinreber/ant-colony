@@ -54,7 +54,7 @@ const STAR = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5
 const HOW = touch => `<dl class="how">${(touch ? [
   ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['Drag and pinch', 'move and zoom the view'], ['Long-press', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
 ] : [
-  ['F, then click', 'sends your whole army somewhere, or at an enemy'], ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use W, A, S, D and the wheel'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['T, Y, U, I', 'use the queen\'s powers'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['R, Space, Esc', 'retreat, go back to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'], ['Right-click', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
+  ['F, then click', 'sends your whole army somewhere, or at an enemy'], ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Window edges', 'move the view when you push the pointer against them. Change the speed in the pause menu'], ['Two fingers', 'on a trackpad also move the view, and a pinch zooms. With a mouse, use W, A, S, D and the wheel'], ['F or G twice', 'jumps to your army or your workers'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['T, Y, U, I', 'use the queen\'s powers'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['R, Space, Esc', 'retreat, go back to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'], ['Right-click', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
 ]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. They also cut leaves, which pay for building, research and bigger chambers. The button beside All workers asks for more of one or the other. Leafy plants grow back, and the richest stand in the middle. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Each chamber stands beside your nest, and losing one costs you a level of it. The Bugs tab opens once you are a mound. Hold the ground by an aphid farm for steady food. At night everyone sees less, except near a firefly. When a home nest falls, its queen breaks out, once. Kill her to win, before she digs a new nest. Dig in to hide ants under the ground or set an ambush. Workers can also set booby traps: thorns, sticky sap, a twig that flings enemies away, and a puffball that poisons them. Nobody sees the other side's traps until they are very close, but a firefly spots them early. Spiders climb over anything and leap at their prey, so keep moving. Antlions hide under sand pits and drag in fighters who cross. A centipede crosses the bigger maps every few minutes, and it is a feast if you can kill it. Every few minutes something strikes the middle of the map: a magnifying glass, footsteps, snowballs or lava bursts, depending on where you play. Now and then a treat lands in the middle, worth more than plain food, so send workers before your rival does. Food and leaves float down the streams and catch on the stony crossings. Flytraps, and fish under holes in the ice, snatch ants that march too close. Workers go around them, and each rests after a meal. Fighters can destroy a flytrap for good. When a bird circles, spread out, dig in, or hide beside a rock or pot. Neither home nest is ever hit by falling trouble, and ants that are dug in are safe. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down and carry them along, except at the stony crossings, and rain makes both worse.</p>`;
 const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard: 'Gathers 25% more and attacks early' };
 const levels = () => `<div class="levels">${Object.entries(LEVELS).filter(([, l]) => l.menu).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
@@ -110,12 +110,12 @@ function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
 const picks = () => `<div class="picks">${offer(campaign.stars.length - 1).map(k => `<button data-trait="${k}"><b>${TRAITS[k].name}</b>${TRAITS[k].does}</button>`).join('')}</div>`;
 const choose = () => card(`<h1>Your colony adapts</h1><p>Choose one trait to keep for the rest of the campaign.</p>${picks()}`);
 function setBars(on) { view.bars = on; try { localStorage.setItem('ants-bars', on ? 'all' : 'hurt'); } catch { /* fine */ } showGfx(); }
-const graphics = () => `<h2>Health bars</h2><div class="levels gfx"><button data-bars="0"><b>When hurt</b>Only on whatever is taking damage</button><button data-bars="1"><b>Always</b>Above every ant, bug, nest and building</button></div><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Shadows, swaying grass, golden light</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
+const graphics = () => `${isTouch() ? '' : `<h2>Move the view at the edge of the window</h2><div class="levels gfx four">${Object.keys(PACE).map(k => `<button data-pace="${k}"><b>${k[0].toUpperCase()}${k.slice(1)}</b></button>`).join('')}</div>`}<h2>Health bars</h2><div class="levels gfx"><button data-bars="0"><b>When hurt</b>Only on whatever is taking damage</button><button data-bars="1"><b>Always</b>Above every ant, bug, nest and building</button></div><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Shadows, swaying grass, golden light</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
 function menu() {
   if (mode !== 'play' || game.winner !== null) return; paused = true; showPause(); hideTip();
   card(`<h1>Paused</h1><div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${colours()}${graphics()}`); showGfx();
 }
-const showGfx = () => { for (const b of document.querySelectorAll('[data-bars]')) b.setAttribute('aria-pressed', String((b.dataset.bars === '1') === view.bars)); $('bars').setAttribute('aria-pressed', String(view.bars)); for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
+const showGfx = () => { for (const b of document.querySelectorAll('[data-pace]')) b.setAttribute('aria-pressed', String(b.dataset.pace === pace)); for (const b of document.querySelectorAll('[data-bars]')) b.setAttribute('aria-pressed', String((b.dataset.bars === '1') === view.bars)); $('bars').setAttribute('aria-pressed', String(view.bars)); for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
 function finish() {
   mode = 'over'; store.drop(SAVE); toast(''); coach.stop(); hideTip(); view.fogOn = false;
   const won = game.winner === PLAYER, c = game.colonies[PLAYER], s = c.stats, i = match.garden, G = GARDENS[i]; play(won ? 'win' : 'lose');
@@ -135,6 +135,7 @@ $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); const d = b.dataset;
   if (d.go) GO[d.go]();
   else if (d.bars) setBars(d.bars === '1');
+  else if (d.pace) setPace(d.pace);
   else if (d.rich) { autoRich = false; view.setRich(d.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
   else if (d.tint || d.mine || d.theirs) setTint(d);
   else if (d.foe || d.own) { if (d.foe) foe = d.foe; else own = d.own; for (const o of document.querySelectorAll(d.foe ? '[data-foe]' : '[data-own]')) o.setAttribute('aria-pressed', String(o === b)); redye(); showMap(); }
@@ -166,11 +167,10 @@ app.addEventListener('focusin', e => { const el = e.target.matches(':focus-visib
 const ICON = {
   larder: '<ellipse cx="13" cy="26" rx="9" ry="6" fill="#a4cf4f"/><ellipse cx="28" cy="27" rx="9" ry="6" fill="#ffd23c"/><ellipse cx="20" cy="15" rx="9" ry="6.5" fill="#c95fd3"/>',
   nursery: '<g fill="#fff6df"><ellipse cx="11" cy="22" rx="6.5" ry="9" transform="rotate(-14 11 22)"/><ellipse cx="29" cy="22" rx="6.5" ry="9" transform="rotate(14 29 22)"/><ellipse cx="20" cy="19" rx="7" ry="10.5"/></g>',
-  den: '<ellipse cx="20" cy="21" rx="12" ry="11" fill="#1c1a22"/><path d="M12 12Q8 2 19 5M28 12Q32 2 21 5" fill="none" stroke="#f1d9a8" stroke-width="4" stroke-linecap="round"/><circle cx="14" cy="20" r="2.6" fill="#fff"/><circle cx="26" cy="20" r="2.6" fill="#fff"/>',
+  den: '<ellipse cx="20" cy="21" rx="12" ry="11" fill="#7d4f30"/><path d="M12 12Q8 2 19 5M28 12Q32 2 21 5" fill="none" stroke="#f1d9a8" stroke-width="4" stroke-linecap="round"/><circle cx="14" cy="20" r="2.6" fill="#fff"/><circle cx="26" cy="20" r="2.6" fill="#fff"/>',
   acid: '<path d="M20 2Q34 19 32 25A12 11 0 0 1 8 25Q6 19 20 2Z" fill="#c9f531"/><ellipse cx="15" cy="23" rx="3" ry="5" fill="#f6ffcf"/>',
   gate: '<path d="M4 33V18a16 15 0 0 1 32 0v15H27V20a7 7 0 0 0-14 0v13Z" fill="#b9aeb4"/><path d="M4 25h9M27 25h9M9 11l6 6M31 11l-6 6M20 3v9" stroke="#6d6470" stroke-width="2"/>',
 };
-$('lip').innerHTML = (() => { let d = 'M0 26V14', s = 7; for (let x = 0; x < 1200; x += 8) { s = (s * 16807) % 2147483647; d += `L${x + 1} 15L${x + (s % 7)} ${s % 11}L${x + 7} 15`; } return `<path d="${d}L1200 15V26Z" fill="#77a63a"/><path d="M0 17H1200V26H0Z" fill="#4e7a28"/>`; })();
 const POWER_ICON = {
   frenzy: '<path d="M4 20l11-11 11 11M4 27l11-11 11 11" fill="none" stroke="#ffb400" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>',
   alarm: '<path d="M15 3a9 9 0 0 1 9 9v6l3 5H3l3-5v-6a9 9 0 0 1 9-9Z" fill="#ff8a5c"/><circle cx="15" cy="26" r="3" fill="#ffe27a"/>',
@@ -330,7 +330,7 @@ function studies(c) {
 function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
 function buildNest() {
   $('research').innerHTML = Object.entries(RESEARCH).map(([k, d]) => `<button data-learn="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${STUDY_ICON[k]}</svg><b>${d.name}</b><span class="pips">${d.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join(''); showTab('chambers');
-  $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><small></small></button>`).join('');
+  $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><em></em><small></small></button>`).join('');
   for (const b of $('hatchery').children) { const g = b.firstChild.getContext('2d'); g.translate(93, 63); }
   $('allies').innerHTML = [...PALS, 'hole'].map(k => `<button data-ally="${k}">${k === 'hole' ? WORM : '<canvas width="150" height="110"></canvas>'}<b>${k === 'hole' ? 'Earthworm' : UNITS[k].name}</b><span class="pips">${'<i></i>'.repeat(k === 'hole' ? 2 : UNITS[k].max)}</span><small></small></button>`).join('');
   bugPictures();
@@ -356,16 +356,17 @@ let rate = { t: 0, was: 0, v: 0 }, eggsKey = '';
 function panel() {
   const c = game.colonies[PLAYER];
   put($('food'), String(Math.floor(c.food))); put($('leaves'), String(Math.floor(c.leaves))); const green = game.foods.some(f => f.kind === 'leaf'); $('leafstat').hidden = $('lean').hidden = !green; $('leafstat').classList.toggle('low', green && c.leaves < 20);
-  put($('lean').children[1], LEAN[c.lean][0]); $('lean').dataset.lean = c.lean; tip($('lean'), LEAN[c.lean][1], '', `${LEAN[c.lean][2]}. ${verb()} to change`); put($('pop'), `${game.pop(PLAYER)}/${game.cap(PLAYER)}`);
+  put($('lean').children[1], LEAN[c.lean][0]); $('lean').dataset.lean = c.lean; tip($('lean'), LEAN[c.lean][1], '', `${LEAN[c.lean][2]}. ${verb()} to change`);
   if (game.time - rate.t >= 6) { rate.v = (c.stats.gathered - rate.was) / (game.time - rate.t) * 60; rate.t = game.time; rate.was = c.stats.gathered; put($('rate'), `+${Math.round(rate.v)}/min`); }
   for (const b of $('hatchery').children) {
     const u = UNITS[b.dataset.hatch], old = u.needsAge > c.age, locked = old || u.needs && !c.chambers[u.needs]; b.classList.toggle('off', !!locked || c.food < u.cost);
     put(b.lastChild, old ? `Needs ${AGES[u.needsAge].name.toLowerCase()}` : locked ? `Needs ${CHAMBERS[u.needs].name.toLowerCase()}` : `${game.cost(PLAYER, b.dataset.hatch)} food`); 
+    const have = game.count(PLAYER, b.dataset.hatch); put(b.children[2], have ? String(have) : '');
     const cost = game.cost(PLAYER, b.dataset.hatch), full = game.pop(PLAYER) >= game.cap(PLAYER);
     tip(b, u.name, Object.keys(HOT).find(k => HOT[k] === b.dataset.hatch).toUpperCase(), { worker: 'Finds food and carries it home by itself', soldier: 'A tough close fighter. The core of any army', spitter: 'Shoots acid from range. Fragile, but best against beetles and wasps', major: 'Huge, slow and very hard to kill' }[b.dataset.hatch],
       old ? `Grow into a ${AGES[u.needsAge].name.toLowerCase()} first` : locked ? `Dig ${u.needs === 'den' ? 'a soldier den' : 'an acid pit'} first` : full ? 'The nest is full. Dig a larder' : c.food < cost ? `Needs ${Math.ceil(cost - c.food)} more food` : 'Ready. Hold Shift for five', !locked && !full && c.food >= cost);
   }
-  const q = c.queue, key = q.map(e => e.type).join(); put($('egglabel'), q.length ? 'Hatching' : 'No eggs. Hatch an ant above');
+  const q = c.queue, key = q.map(e => e.type).join(); put($('egglabel'), q.length ? 'Hatching' : 'No eggs yet');
   if (key !== eggsKey) { eggsKey = key; $('egglist').innerHTML = q.map(e => `<button class="${e.type}" title="Cancel the last egg" aria-label="${UNITS[e.type].name} egg. Click to cancel the last egg"></button>`).join(''); }
   game.bases(PLAYER).forEach((_, i) => { if (q[i] && $('egglist').children[i]) $('egglist').children[i].style.setProperty('--p', Math.round(q[i].t * 100) + '%'); });
   for (const b of $('powers').children) {
@@ -391,15 +392,29 @@ function panel() {
   const sq = k => $('squad').querySelector(`[data-sel=${k}]`), army = game.ants.filter(a => a.team === PLAYER && !hand(a.type) && a.type !== 'queen').length, hands = game.count(PLAYER, 'worker');
   sq('clear').hidden = !ui.selected.size; acts(n);
   const par = GARDENS[match.garden]?.par; put($('clock').children[1], clock(game.time)); put($('clock').children[2], par ? `of ${par}:00` : ''); $('clock').classList.toggle('late', !!par && game.time > par * 60); tip($('clock'), 'Match clock', '', par ? `Win before ${par}:00 to earn the speed star` : 'How long this match has lasted. It stops while the game is paused');
+  headcount(army, hands);
   put(sq('fighters').children[1], String(army)); put(sq('workers').children[1], String(hands));
   sq('fighters').setAttribute('aria-pressed', String(army > 0 && ui.selected.size === army && !n.worker)); sq('workers').setAttribute('aria-pressed', String(hands > 0 && ui.selected.size === hands && n.worker === hands));
   tip(sq('fighters'), 'All fighters', 'F', `Selects your whole army. Then ${isTouch() ? 'tap' : 'click'} where they should go`); tip(sq('workers'), 'All workers', 'G', 'Selects every worker. You rarely need to: they find food by themselves');
-  tip($('foodstat'), 'Food', '', 'Pays for eggs, bugs and digging. The green number is what your workers bring in each minute'); tip($('leafstat'), 'Leaves', '', 'Pay for walls, towers, new nests, research and bigger chambers. Workers cut them from leafy plants, which grow back. The richest plants are in the middle of the map'); tip($('popstat'), 'Ants', '', 'How many ants you have, eggs included, and how many the nest can hold. Larders and new nests make more room');
+  tip($('foodstat'), 'Food', '', 'Pays for eggs, bugs and digging. The green number is what your workers bring in each minute'); tip($('leafstat'), 'Leaves', '', 'Pay for walls, towers, new nests, research and bigger chambers. Workers cut them from leafy plants, which grow back. The richest plants are in the middle of the map');
   const seat = game.seat(PLAYER), hp = seat.hp / seat.maxHp; put($('health'), `${Math.ceil(hp * 100)}%`); $('home').classList.toggle('low', hp < 0.5); app.classList.toggle('hurt', hp <= 0.995); $('home').classList.toggle('full', hp > 0.995); if (c.out) tip($('home'), 'Queen\'s health', '', 'If your queen dies, you lose. Get her somewhere safe and found a new nest'); else tip($('home'), 'Nest health', '', c.fled ? 'If this reaches zero, you lose. Your queen cannot escape twice' : 'If this reaches zero, your queen has to flee. It heals slowly when nobody is attacking, and workers can repair it');
   const f = game.colonies[RIVAL], seen = mode === 'play' && (f.out || game.knows(PLAYER, f.x, f.y)), fs = game.seat(RIVAL); $('foebar').hidden = !seen; $('foebar').firstChild.style.setProperty('--p', `${fs.hp / fs.maxHp * 100}%`);
   const [say, at] = goal(c); put($('goal').firstChild, say); $('goal').hidden = !say || coach.on;
   coach.update(game, isTouch()); if (!coach.on) coach.light(at && match.level !== 'hard' ? document.querySelector(at) : null);
   if (tipOn && !tipOn.isConnected) hideTip();
+}
+// Who the colony is made of, and what the workers are busy with.
+const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`, listed = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] || '');
+function headcount(army, hands) {
+  const c = game.colonies[PLAYER], own = mine(a => a.type !== 'queen'), by = {}, job = { food: 0, leaves: 0, building: 0, other: 0 }, eggs = c.queue.length, help = own.filter(a => a.type === 'bee' || a.type === 'fly').length;
+  for (const a of own) {
+    by[a.type] = (by[a.type] || 0) + 1; if (a.type !== 'worker') continue; const o = a.order, f = o.foodId && game.byId.get(o.foodId);
+    job[o.kind === 'build' ? 'building' : o.kind !== 'gather' ? 'other' : (a.carry ? a.carryKind : f?.kind) === 'leaf' ? 'leaves' : 'food']++;
+  }
+  put($('workers'), String(hands)); put($('army'), String(army)); put($('pop'), `${game.pop(PLAYER)}/${game.cap(PLAYER)}`); $('popstat').classList.toggle('low', game.pop(PLAYER) >= game.cap(PLAYER));
+  tip($('workstat'), 'Workers', '', hands ? `${listed([job.food && `${job.food} on food`, job.leaves && `${job.leaves} on leaves`, job.building && `${job.building} building`, job.other && `${job.other} following your orders`].filter(Boolean))}.${help ? ` ${many(help, 'bee or fly helps', 'bees and flies help')} too` : ''}` : 'None left. Hatch some, or no food will come in');
+  tip($('armystat'), 'Army', '', army ? listed(Object.keys(by).filter(k => !hand(k)).sort((a, b) => by[b] - by[a]).map(k => many(by[k], UNITS[k].name.toLowerCase(), k === 'firefly' ? 'fireflies' : k === 'flutter' ? 'butterflies' : k === 'champion' ? 'mantises' : undefined))) : 'No fighters yet');
+  tip($('popstat'), 'Room in the nest', '', `${many(hands, 'worker')}, ${army} in the army${help ? `, ${many(help, 'bee or fly', 'bees and flies')}` : ''}${eggs ? ` and ${many(eggs, 'egg')}` : ''}. Larders and new nests make more room`);
 }
 const n0 = () => chosen().length > 0 && chosen().every(a => a.type === 'worker');
 // What to do next, and the button that does it.
@@ -542,6 +557,12 @@ mini.addEventListener('pointermove', e => { if (e.buttons & 1) look(e); });
 
 // ---------- keyboard ----------
 const MOVE = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0], arrowup: [0, -1], arrowleft: [-1, 0], arrowdown: [0, 1], arrowright: [1, 0] };
+// Pressing a selection key twice looks at where most of them are.
+let again = { k: '', t: 0 };
+function visit(list) {
+  let best = null, bn = 0; for (const a of list) { const n = list.filter(b => Math.hypot(a.x - b.x, a.y - b.y) < 260).length; if (n > bn) { bn = n; best = a; } }
+  if (best) { view.cam.x = best.x; view.cam.y = best.y; view.clampCam(); }
+}
 const ACT_KEYS = Object.fromEntries(Object.entries(ACTS).map(([k, a]) => [a.key, k]));
 addEventListener('keydown', e => {
   if (mode !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
@@ -551,10 +572,10 @@ addEventListener('keydown', e => {
   if (CAST[k]) cast(CAST[k]);
   else if (HOT[k]) hatch(HOT[k], e.shiftKey ? 5 : 1);
   else if (k === '=' || k === '+') zoom(view.w / 2, view.h / 2, view.cam.z * 1.2); else if (k === '-') zoom(view.w / 2, view.h / 2, view.cam.z / 1.2);
-  else if (k === 'f') squad('fighters'); else if (k === 'g') squad('workers'); else if (ACT_KEYS[k]) { if (ui.selected.size) act(ACT_KEYS[k]); else toast('Select some ants first'); }
+  else if (k === 'f' || k === 'g') { squad(k === 'f' ? 'fighters' : 'workers'); if (again.k === k && performance.now() - again.t < 450) visit(chosen()); again = { k, t: performance.now() }; } else if (ACT_KEYS[k]) { if (ui.selected.size) act(ACT_KEYS[k]); else toast('Select some ants first'); }
   else if (k === 'escape') { if (!$('veil').hidden) setPause(false); else if (ui.aim) aimAt(false); else squad('clear'); } else if (k === 'p') setPause(!paused); else if (k === 'm') flipSound(); else if (k === 'h') menu();
   else if (k === ' ') { e.preventDefault(); const c = game.colonies[PLAYER]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); }
-  else if (/^Digit[1-9]$/.test(e.code)) { const n = e.code[5]; if (e.shiftKey) { groups[n] = [...ui.selected]; toast(`Saved group ${n}`); } else if (groups[n]) select(groups[n].map(i => game.byId.get(i)).filter(Boolean)); }
+  else if (/^Digit[1-9]$/.test(e.code)) { const n = e.code[5]; if (e.shiftKey) { groups[n] = [...ui.selected]; toast(`Saved group ${n}`); } else if (groups[n]) { select(groups[n].map(i => game.byId.get(i)).filter(Boolean)); if (again.k === n && performance.now() - again.t < 450) visit(chosen()); again = { k: n, t: performance.now() }; } }
 });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
 $('pause').addEventListener('click', () => setPause(!paused)); $('help').addEventListener('click', menu);
@@ -615,6 +636,32 @@ function hear() {
 }
 
 // ---------- the loop ----------
+// Pushing the pointer against an edge of the window moves the view. The zone is thin over buttons, so they stay easy to press.
+const EDGE = { zone: 30, thin: 7, wait: 90, ramp: 350, linger: 1500 }, PACE = { off: 0, slow: 480, normal: 820, fast: 1300 };
+let pace = 'normal', tip0 = null, edgeT = 0; try { const p = localStorage.getItem('ants-edge'); if (p in PACE) pace = p; } catch { /* storage may be blocked */ }
+addEventListener('pointermove', e => { tip0 = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, thin: !!e.target.closest?.('button,#mini,#coach'), out: 0 } : null; });
+document.documentElement.addEventListener('mouseleave', () => { if (tip0) tip0.out = performance.now(); }); addEventListener('blur', () => { tip0 = null; });
+function pull(now, dt) {
+  const p = tip0, W = innerWidth, H = innerHeight; let x = 0, y = 0;
+  // Slipping just past the window still counts for a moment, since nothing stops the pointer at its edge.
+  if (p && PACE[pace] && mode === 'play' && !paused && !press?.pan && !(p.out && now - p.out > EDGE.linger)) {
+    const z = p.thin ? EDGE.thin : EDGE.zone, push = d => (p.out && d < 30 ? 1 : d < z ? 0.45 + 0.55 * (1 - Math.max(0, d) / z) : 0); x = push(W - 1 - p.x) - push(p.x); y = push(H - 1 - p.y) - push(p.y);
+  }
+  const way = (y < 0 ? 'n' : y > 0 ? 's' : '') + (x < 0 ? 'w' : x > 0 ? 'e' : ''); if ((app.dataset.edge || '') !== way) app.dataset.edge = way;
+  if (!way) { edgeT = 0; return [0, 0]; }
+  edgeT += dt * 1000; const v = PACE[pace] * dt * Math.max(0, Math.min(1, (edgeT - EDGE.wait) / EDGE.ramp)); return [x * v, y * v];
+}
+// Moves the view by some pixels, and keeps a selection box pinned to the ground it started on.
+function nudge(dx, dy) {
+  const c = view.cam, x = c.x, y = c.y; c.x += dx / c.z; c.y += dy / c.z; view.clampCam();
+  if (press?.box) { press.x -= (c.x - x) * c.z; press.y -= (c.y - y) * c.z; if (ui.box) { ui.box.x0 = press.x; ui.box.y0 = press.y; } }
+  if (mouse) ui.mouse = view.toWorld(mouse.x, mouse.y);
+}
+function setPace(k) { pace = k; try { localStorage.setItem('ants-edge', k); } catch { /* fine */ } showGfx(); }
+const full = $('full'); full.hidden = !document.fullscreenEnabled;
+full.addEventListener('click', async () => {
+  try { if (document.fullscreenElement) await document.exitFullscreen(); else { await document.documentElement.requestFullscreen(); await navigator.keyboard?.lock?.(['Escape']); toast('Full screen. Hold Esc to leave'); } } catch { toast('Full screen is not available here'); }
+});
 let then = performance.now(), bank = 0, slow = 0, lag = 0; const was = { x: 0, y: 0 };
 // Falls back to Fast by itself on a machine that can't keep up, unless the player chose.
 function watchSpeed(dt) {
@@ -625,7 +672,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - then) / 1000); then = now;
   if (!paused) { bank += dt * (mode === 'play' ? speed : 1); let n = 0; while (bank >= STEP && n++ < 8) { tick(); hear(); bank -= STEP; } if (n >= 8) bank = 0; }
   let mx = 0, my = 0; for (const k of keys) { mx += MOVE[k][0]; my += MOVE[k][1]; }
-  if (mouse && mode === 'play' && !press && document.fullscreenElement) { if (mouse.x < 8) mx--; if (mouse.x > view.w - 8) mx++; if (mouse.y < 8) my--; if (mouse.y > view.h - 8) my++; }
+  const [ex, ey] = pull(now, dt); if (ex || ey) nudge(ex, ey);
   if (mx || my) { view.cam.x += mx * 720 * dt / view.cam.z; view.cam.y += my * 720 * dt / view.cam.z; view.clampCam(); }
   if (mode === 'menu') {
     // Behind the menu, drift along with whichever army is out.

@@ -78,7 +78,7 @@ export function mapPreview(c, game, mine, theirs) {
   const g = c.getContext('2d'), s = c.width / WORLD.w; g.save(); g.clearRect(0, 0, c.width, c.height); g.drawImage(paintGround(game.rocks, s, MAPS[game.map].theme, game.map), 0, 0, c.width, c.height); g.scale(s, s);
   for (const k of game.rocks) if (k.kind === 'flytrap') BLOCKS.flytrap(g, k);
   for (const f of game.foods) { g.save(); g.translate(f.x, f.y); g.scale(1.5, 1.5); g.translate(-f.x, -f.y); paintFood(g, f); g.restore(); }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 92px "Lilita One",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 92px Alegreya,serif';
   game.colonies.forEach((n, i) => { const S = i ? theirs : mine, word = i ? 'Rival' : 'You', w = g.measureText(word).width + 70; oval(g, n.x, n.y, 86, 86, '#fff'); oval(g, n.x, n.y, 66, 66, S); const x = max(w / 2 + 20, min(WORLD.w - w / 2 - 20, n.x)), y = n.y + (i ? 1 : -1) * 160; g.fillStyle = '#2b170c'; g.beginPath(); g.roundRect(x - w / 2, y - 62, w, 124, 40); g.fill(); g.fillStyle = '#fff0d2'; g.fillText(word, x, y + 4); });
   g.restore();
 }
@@ -743,7 +743,7 @@ export class Renderer {
     for (const r of this.rings) { r.t += dt; const q = min(1, r.t / 0.9); g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = r.r > 60 ? 9 * (1 - q) + 1 : 3; g.beginPath(); g.arc(r.x, r.y, r.r * (1 - (1 - q) ** 3), 0, TAU); g.stroke(); }
     this.rings = this.rings.filter(r => r.t < 0.9);
     g.textAlign = 'center'; g.lineJoin = 'round';
-    for (const w of this.words) { w.t += dt; const s = 21 / Math.sqrt(this.cam.z); g.font = `${s}px "Lilita One", Figtree, sans-serif`; g.globalAlpha = min(1, (2.6 - w.t) * 2, w.t * 6); const y = w.y - 105 - w.t * 16; g.strokeStyle = '#2b170c'; g.lineWidth = s / 4; g.strokeText(w.text, w.x, y); g.fillStyle = '#ffe27a'; g.fillText(w.text, w.x, y); }
+    for (const w of this.words) { w.t += dt; const s = 21 / Math.sqrt(this.cam.z); g.font = `800 ${s}px Alegreya, Georgia, serif`; g.globalAlpha = min(1, (2.6 - w.t) * 2, w.t * 6); const y = w.y - 105 - w.t * 16; g.strokeStyle = '#2b170c'; g.lineWidth = s / 4; g.strokeText(w.text, w.x, y); g.fillStyle = '#ffe27a'; g.fillText(w.text, w.x, y); }
     this.words = this.words.filter(w => w.t < 2.5); g.globalAlpha = 1;
   }
   // High graphics only: drifting tree shade and motes in the sun.
@@ -828,8 +828,8 @@ export class Renderer {
     this.cheer(dt);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.plan) this.plans(ui.plan);
-    for (const p of G.posts) if (on(p) && ((ui.mouse && Math.hypot(ui.mouse.x - p.x, ui.mouse.y - p.y) < 70) || (p.owner === null && this.shown(p.x, p.y)))) { const s = 15 / Math.sqrt(cam.z), y = p.y + POST.r + 20, name = p.owner === null ? 'Aphid farm: hold it for food' : p.owner ? 'Enemy aphid farm' : 'Your aphid farm'; g.font = `${s}px "Lilita One", Figtree, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; g.strokeText(name, p.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, p.x, y); }
-    const h = ui.hover; if (h?.isBuild && h.kind !== 'wall' && h.hp > 0) { const s = 15 / Math.sqrt(cam.z), name = h.house ? `${CHAMBERS[h.kind].name}${h.done < 1 ? '' : `, level ${G.colonies[h.team].chambers[h.kind]}`}` : BUILDS[h.kind].name; g.font = `${s}px "Lilita One", Figtree, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; const y = h.y - h.r - (h.kind === 'tower' ? 52 : 30); g.strokeText(name, h.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, h.x, y); }
+    for (const p of G.posts) if (on(p) && ((ui.mouse && Math.hypot(ui.mouse.x - p.x, ui.mouse.y - p.y) < 70) || (p.owner === null && this.shown(p.x, p.y)))) { const s = 15 / Math.sqrt(cam.z), y = p.y + POST.r + 20, name = p.owner === null ? 'Aphid farm: hold it for food' : p.owner ? 'Enemy aphid farm' : 'Your aphid farm'; g.font = `800 ${s}px Alegreya, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; g.strokeText(name, p.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, p.x, y); }
+    const h = ui.hover; if (h?.isBuild && h.kind !== 'wall' && h.hp > 0) { const s = 15 / Math.sqrt(cam.z), name = h.house ? `${CHAMBERS[h.kind].name}${h.done < 1 ? '' : `, level ${G.colonies[h.team].chambers[h.kind]}`}` : BUILDS[h.kind].name; g.font = `800 ${s}px Alegreya, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; const y = h.y - h.r - (h.kind === 'tower' ? 52 : 30); g.strokeText(name, h.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, h.x, y); }
     if (ui.aim === 'patrol' && ui.mouse) { const p = ui.mouse; g.strokeStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); }
     if (ui.aim === 'powder' && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.28; oval(g, p.x, p.y, MOVES.powder.r, MOVES.powder.r, '#c9a2ff'); g.globalAlpha = 1; g.strokeStyle = '#e8d4ff'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, MOVES.powder.r, 0, TAU); g.stroke(); }
     if (ui.aim === 'rain' && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.25; oval(g, p.x, p.y, POWERS.rain.r, POWERS.rain.r, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, POWERS.rain.r, 0, TAU); g.stroke(); g.setLineDash([]); }
