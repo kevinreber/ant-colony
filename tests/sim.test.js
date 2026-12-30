@@ -66,7 +66,7 @@ test('a colony that does nothing loses', () => {
 
 test('a colony that attacks can win', () => {
   const g = new Game(), ids = Array.from({ length: 30 }, () => g.spawn('soldier', 0, 1900, 420).id);
-  g.command(0, ids, { nest: 1 }); run(g, 120); assert.equal(g.winner, 0);
+  g.command(0, ids, { nest: 1 }); run(g, 120); assert.ok(g.winner === 0 || g.colonies[1].out); if (g.winner === null) { g.command(0, ids, { nest: 1 }); run(g, 60); } assert.equal(g.winner, 0);
 });
 
 test('the same seed always plays out the same way', () => {
@@ -184,7 +184,7 @@ test('a new nest takes in food, hatches a second egg and adds room, but does not
   assert.equal(g.bases(0).length, 2); assert.equal(g.cap(0), was + 15); const n = g.bases(0)[1]; assert.equal(g.base(0, { x: 450, y: 600 }), n);
   const w = g.spawn('worker', 0, 430, 540); w.carry = 5; const got = c.stats.gathered; run(g, 2.5); assert.ok(c.stats.gathered >= got + 5, 'food dropped at the new nest');
   g.hatch(0, 'soldier'); g.hatch(0, 'soldier'); run(g, 1); assert.ok(c.queue[0].t > 0 && c.queue[1].t > 0);
-  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.bases(0).length, 2); g.hurt(c, 1e6, { type: 'soldier', team: 1 }); assert.equal(g.winner, 1);
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.bases(0).length, 2); c.fled = true; g.hurt(c, 1e6, { type: 'soldier', team: 1 }); assert.equal(g.winner, 1);
 });
 test('workers fight when asked, repair the nest and buildings, and start at their rally food', () => {
   const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), foe = g.spawn('worker', 1, 520, 1130); foe.order = { kind: 'hold', x: 520, y: 1130 };
@@ -272,4 +272,19 @@ test('buried ants are hidden, ambush what comes close and answer new orders', ()
   e.order = { kind: 'move', x: 560, y: 640, path: [] }; let up = 0; for (let i = 0; i < 200 && !up; i++) { g.step(STEP); if (!g.dug(s)) up = 1; } assert.ok(up); run(g, 2); assert.ok(e.hp < 1000);
   g.command(0, [w.id], { gather: true }); assert.ok(!g.dug(w)); g.command(0, [w.id], { dig: 'in' }); run(g, 2); const f = g.spawn('firefly', 1, 800, 700); assert.ok(!g.unseen(w, 1)); f.hp = 0;
   const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.ok(h.dug(h.byId.get(w.id))); h.command(0, [w.id], { dig: 'up' }); assert.ok(!h.dug(h.byId.get(w.id)));
+});
+
+test('a fallen nest frees the queen, who can found one new nest', () => {
+  const [g, c] = camp(), by = { type: 'soldier', team: 1 }; g.ants = g.ants.filter(a => a.team !== 1); const e = g.spawn('soldier', 1, c.x + 70, c.y); g.hurt(c, 1e6, by); assert.equal(g.winner, null); assert.ok(c.out && g.queen(0)); assert.ok(e.daze > g.time); assert.match(g.hatch(0, 'worker'), /queen/); e.hp = 0;
+  run(g, 1); const q = g.queen(0); g.command(0, [q.id], { x: 700, y: 1050 }); run(g, 14); assert.equal(g.canSettle(0, { x: 5, y: 5 }) !== '', true);
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.ok(h.queen(0) && h.colonies[0].out);
+  let spot = null; for (let i = 0; i < 200 && !spot; i++) { const p = { x: 200 + (i * 97) % 700, y: 500 + (i * 61) % 900 }; if (!g.canSettle(0, p)) spot = p; } assert.ok(spot); q.x = spot.x; q.y = spot.y; q.order = { kind: 'guard', ...spot }; const f = c.food; g.command(0, [q.id], { settle: true }); assert.ok(c.food < f); run(g, 14);
+  assert.ok(!c.out && !g.queen(0) && c.hp > 0); assert.ok(Math.hypot(c.x - spot.x, c.y - spot.y) < 20); assert.equal(g.hatch(0, 'worker'), ''); g.hurt(c, 1e6, by); assert.equal(g.winner, 1);
+});
+test('killing the queen ends the match, and she can move into a second nest', () => {
+  const [g, c] = camp(); g.hurt(c, 1e6, { type: 'soldier', team: 1 }); g.hurt(g.queen(0), 1e6, { type: 'soldier', team: 1 }); assert.equal(g.winner, 1);
+  const [k, d] = camp(); assert.equal(k.build(0, 'nest', [{ x: 900, y: 1000 }], [k.ants[0].id]), ''); k.builds[0].done = 1; k.builds[0].hp = k.builds[0].maxHp; k.hurt(d, 1e6, { type: 'soldier', team: 1 }); assert.equal(k.bases(0).length, 1); const q = k.queen(0); q.x = 960; q.y = 1000; k.command(0, [q.id], { settle: true }); run(k, 3); assert.ok(!d.out && d.x === 900); assert.equal(k.bases(0).length, 1);
+});
+test('a rival queen finds a place and rebuilds when left alone, on every map', () => {
+  for (const map of Object.keys(MAPS)) { const g = new Game({ map }); g.ants = g.ants.filter(a => a.team); g.colonies[1].food = 200; g.hurt(g.colonies[1], 1e6, { type: 'soldier', team: 0 }); run(g, 75, new RivalAI(g, 1)); assert.ok(!g.colonies[1].out && g.colonies[1].hp > 0, `${map}: still wandering`); }
 });

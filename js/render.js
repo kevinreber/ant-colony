@@ -201,7 +201,7 @@ export function allySprite(type, team) {
   if (!c) { c = make(420, 420); const g = c.getContext('2d'); g.translate(210, 210); g.scale(3, 3); ALLY[type](g, { step: 0, biteT: -9, id: 0 }, 0, SKIN[team]); allySprites.set(key, c); }
   return c;
 }
-const look = (type, team, age) => (UNITS[type].ally ? allySprite(type, team) : antSprite(type, team, 0, age, 1));
+const look = (type, team, age) => (type === 'queen' ? antSprite('major', team, 0, age, 1) : UNITS[type].ally ? allySprite(type, team) : antSprite(type, team, 0, age, 1));
 const paintWild = (g, a, t) => ({ beetle: paintBeetle, spider: paintSpider, antlion: paintAntlion, mantis: paintMantis }[a.type])(g, a, t);
 
 // ---------- still scenery ----------
@@ -440,7 +440,7 @@ export class Renderer {
 
   puff(x, y, n, cols, v = 40, life = 0.5) { if (this.bits.length > 500) return; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = v * (0.3 + Math.random()); this.bits.push({ x, y, vx: cos(a) * s, vy: sin(a) * s, t: 0, life: life * (0.6 + Math.random() * 0.7), c: cols[floor(Math.random() * cols.length)], r: 1 + Math.random() * 2 }); } }
   event(e) {
-    if (!this.shown(e.x, e.y) && e.kind !== 'fall') return;
+    if (!this.shown(e.x, e.y) && e.kind !== 'fall' && e.kind !== 'exile') return;
     if (e.kind === 'bite') { this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25); if (this.nips.length < 60) this.nips.push({ x: e.x, y: e.y, a: Math.random() * TAU, t: 0, r: e.big ? 17 : 9 }); }
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
     if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? (e.type === 'wasp' ? 14 : 40) : 9, e.type === 'wasp' ? ['#ffc21a', '#2a1a10', '#fdf6e4'] : e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 2.4, vx: 0, vy: 0 }); }
@@ -458,6 +458,8 @@ export class Renderer {
       const who = { den: ['soldier', 'major'], acid: ['spitter'] }[e.key]; if (who && this.game.colonies[e.team].chambers[e.key] > 1) this.sparkle(a => a.team === e.team && who.includes(a.type));
     }
     if (e.kind === 'age') { this.shake = 9; this.puff(e.x, e.y, 120, ['#ffe27a', '#fff', SKIN[e.team].dot, '#c58a45'], 260, 1.6); for (const r of [170, 300, 430]) this.ring(e.x, e.y, r); this.sparkle(a => a.team === e.team); }
+    if (e.kind === 'exile') { this.puff(e.x, e.y, 120, ['#8a5a30', '#ffcf6b', '#5d3517', '#fff'], 200, 1.4); this.shake = 12; this.ring(e.x, e.y, 170); this.ring(e.x, e.y, 110); this.say(e.x, e.y - 40, 'The queen!'); }
+    if (e.kind === 'settled') { this.puff(e.x, e.y, 40, ['#8a5a30', '#c58a45', '#fff'], 120, 0.9); this.ring(e.x, e.y, 120); }
     if (e.kind === 'fall') { this.puff(e.x, e.y, 160, ['#8a5a30', '#ffcf6b', '#5d3517', '#fff'], 220, 1.8); this.shake = 14; }
   }
   ring(x, y, r) { this.rings.push({ x, y, r, t: 0 }); }
@@ -494,13 +496,13 @@ export class Renderer {
     if (this.rich) this.grass(t, on);
     for (const p of G.posts) if (on(p)) this.post(p, t); this.webbing(t, on);
     for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / 2400);
-    this.paths(); for (const c of G.colonies) if (on(c)) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
+    this.paths(); for (const c of G.colonies) if (on(c) && !c.out) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) this.corpse(b);
     for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (this.rich && b.kind !== 'wall') cast(g, b.x, b.y, b.r * 0.9, (b.kind === 'tower' ? 1.6 : 0.55) * b.done, 0.36); this.build(b, t); if (b.done >= 1) this.worn(b.x, b.y - (b.kind === 'tower' ? 26 : 5), b.r * 1.1, b.hp / b.maxHp, b.id, t); }
     // Glow under rallied fighters, and a pulse around a nest on alarm
     for (const a of G.ants) if (a.team < 2 && !hand(a.type) && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
-    for (const c of G.colonies) if (c.fx.alarm > t && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+    for (const c of G.colonies) if (c.fx.alarm > t && !c.out && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     const sel = ui.selected || new Set();
     for (const a of G.ants) if (sel.has(a.id) && on(a)) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; g.beginPath(); g.ellipse(x, y, a.r * 1.75, a.r * 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8 / Math.sqrt(cam.z); g.stroke(); }
     this.routes(sel);
@@ -534,9 +536,11 @@ export class Renderer {
     for (const s of G.shots) { const x = s.ox + (s.x - s.ox) * k, y = s.oy + (s.y - s.oy) * k; if (!this.shown(x, y)) continue; oval(g, x, y + 5, 3, 2, 'rgba(60,30,10,.35)'); oval(g, x, y, 4, 4, '#a5e01f'); oval(g, x - 1, y - 1, 1.8, 1.6, '#f3ffc0'); }
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
-    for (const a of G.ants) if (on(a) && a.hp < a.maxHp && !(a.team && G.unseen(a, 0)) && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (UNITS[a.type].flies ? 26 : 5), a.lair || a.tail ? 60 : a.r > 19 ? 48 : a.r > 13 ? 34 : 22, a.hp / a.maxHp, a.team);
+    for (const a of G.ants) if (on(a) && a.hp < a.maxHp && !(a.team && G.unseen(a, 0)) && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (UNITS[a.type].flies ? 26 : 5), a.lair || a.tail ? 60 : a.r > 18 ? 48 : a.r > 13 ? 34 : 22, a.hp / a.maxHp, a.team);
     for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (b.house && G.colonies[b.team].dig?.key === b.kind) this.bar(b.x, b.y + b.r + 14, 44, G.colonies[b.team].dig.t / G.colonies[b.team].dig.total, WILD); if (b.done < 1) { if (!b.house) this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
-    for (const c of G.colonies) if (on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
+    for (const a of G.ants) if (a.order.kind === 'settle' && on(a) && (!a.team || this.shown(a.x, a.y))) { this.bar(a.x, a.y + 42, 70, a.order.t / a.order.total, WILD); if (this.rich && Math.random() < 0.3) this.puff(a.x + (Math.random() - 0.5) * 50, a.y + (Math.random() - 0.5) * 40, 2, ['#8a5a30', '#c58a45'], 60, 0.5); }
+    for (const a of G.ants) if (a.daze > t && on(a) && this.shown(a.x, a.y)) for (let i = 0; i < 3; i++) oval(g, a.x + cos(t * 5 + i * 2.1) * 13, a.y - a.r - 9 + sin(t * 5 + i * 2.1) * 4, 2.6, 2.6, '#ffe27a');
+    for (const c of G.colonies) if (!c.out && on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) { this.air(dt); this.flutter(t, min(dt, 0.05)); }
     if (this.fogOn) this.fog(dt);
     this.dusk(t); if (this.rich) this.glow();
@@ -642,7 +646,7 @@ export class Renderer {
   dusk(t) {
     const G = this.game, n = G.night(); if (!n) return; const W = 192, H = Math.round(W * this.h / this.w), c = this.nightC?.height === H ? this.nightC : (this.nightC = make(W, H)), q = c.getContext('2d'), z = this.cam.z * W / this.w, X = x => (x - this.cam.x) * z + W / 2, Y = y => (y - this.cam.y) * z + H / 2;
     q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); q.fillStyle = `rgba(13,17,64,${0.66 * n})`; q.fillRect(0, 0, W, H);
-    const L = []; for (const k of G.colonies) if (!k.id || this.shown(k.x, k.y)) L.push([k.x, k.y, 250, 0.8]);
+    const L = []; for (const k of G.colonies) if (!k.out && (!k.id || this.shown(k.x, k.y))) L.push([k.x, k.y, 250, 0.8]);
     for (const b of G.builds) if (b.kind !== 'wall' && b.done >= 1 && (!b.team || this.shown(b.x, b.y))) L.push([b.x, b.y, b.kind === 'nest' ? 220 : 120, 0.65]);
     for (const p of G.posts) if (p.owner !== null && (!p.owner || this.shown(p.x, p.y))) L.push([p.x, p.y, 170, 0.6]);
     if (G.hot) { for (const l of terrain(G.map).streams) for (let i = 0; i < l.length; i += 5) L.push([l[i][0], l[i][1], 150, 0.6]); for (const k of G.rocks) if (k.kind === 'magma') L.push([k.x, k.y, 190, 0.7]); }
@@ -654,13 +658,19 @@ export class Renderer {
   // Trodden earth between a nest and its chambers.
   paths() {
     const g = this.g, G = this.game; g.lineCap = 'round';
-    for (const b of G.builds) if (b.house && (!b.team || this.shown(b.x, b.y))) { const c = G.colonies[b.team]; for (const [w, col] of [[26, 'rgba(110,62,26,.35)'], [15, 'rgba(235,190,130,.45)']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(c.x, c.y); g.quadraticCurveTo((c.x + b.x) / 2 + (b.y - c.y) * 0.12, (c.y + b.y) / 2 - (b.x - c.x) * 0.12, b.x, b.y); g.stroke(); } }
+    for (const b of G.builds) if (b.house && !G.colonies[b.team].out && Math.hypot(b.x - G.colonies[b.team].x, b.y - G.colonies[b.team].y) < 300 && (!b.team || this.shown(b.x, b.y))) { const c = G.colonies[b.team]; for (const [w, col] of [[26, 'rgba(110,62,26,.35)'], [15, 'rgba(235,190,130,.45)']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(c.x, c.y); g.quadraticCurveTo((c.x + b.x) / 2 + (b.y - c.y) * 0.12, (c.y + b.y) / 2 - (b.x - c.x) * 0.12, b.x, b.y); g.stroke(); } }
   }
   // Where a wall, tower or new nest would go: green if it can, red if it can't.
   plans(plan) {
     const g = this.g; for (const p of plan.spots) { const col = p.ok ? '#b8f04a' : '#ff5a3c', R = BUILDS[plan.kind].r; g.globalAlpha = 0.35; oval(g, p.x, p.y, R, R, col); g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, R, 0, TAU); g.stroke(); if (plan.kind === 'tower') { g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, BUILDS.tower.range, 0, TAU); g.stroke(); g.setLineDash([]); } }
   }
   ant(type, team, x, y, a, f, flat) {
+    if (type === 'queen') {
+      // A great striped abdomen behind, a crown in front.
+      const g = this.g, S = SKIN[team], t = this.game.time; this.ant('major', team, x, y, a, f, flat); g.save(); g.translate(x, y); g.rotate(a);
+      oval(g, -25, 0, 25, 15, S.dot); oval(g, -25, 0, 22.5, 12.8, '#2a1a16'); for (let i = 0; i < 4; i++) { g.strokeStyle = i % 2 ? '#ffd23c' : S.dot; g.lineWidth = 3.4; g.beginPath(); g.ellipse(-36 + i * 8, 0, 2.6, [7.5, 11, 12, 10.5][i], 0, 0, TAU); g.stroke(); } oval(g, -28, -6, 11, 2.6, 'rgba(255,255,255,.35)'); g.restore();
+      const cx = x + cos(a) * 15, cy = y + sin(a) * 15 - 15 + sin(t * 2.4) * 1.5; g.fillStyle = '#ffd23c'; g.strokeStyle = '#7a4a08'; g.lineWidth = 1.8; g.lineJoin = 'round'; g.beginPath(); g.moveTo(cx - 10, cy + 6); g.lineTo(cx - 12, cy - 6); g.lineTo(cx - 5, cy); g.lineTo(cx, cy - 10); g.lineTo(cx + 5, cy); g.lineTo(cx + 12, cy - 6); g.lineTo(cx + 10, cy + 6); g.closePath(); g.fill(); g.stroke(); oval(g, cx, cy + 2, 2, 2, '#e23a26'); return;
+    }
     const c = this.game.colonies[team], age = c.age, lv = type === 'spitter' ? c.chambers.acid : type === 'worker' ? 1 : c.chambers.den, g = this.g, s = BOX * 1.22 * (1 + age * 0.07); if (!flat) { g.save(); g.translate(x + 2.5, y + 4.5); g.rotate(a); oval(g, -1, 0, UNITS[type].r * 1.55, UNITS[type].r * 0.65, 'rgba(70,34,10,.36)'); g.restore(); }
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(antSprite(type, team, f, age, lv), -s / 2, -s / 2, s, s); g.restore();
   }
@@ -710,7 +720,8 @@ export class Renderer {
     for (const p of G.posts) { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.fillStyle = '#2b170c'; g.fillRect(-48, -48, 96, 96); g.fillStyle = p.owner === null ? '#c9ee7a' : p.owner ? SKIN[1].dot : '#6aa0ff'; g.fillRect(-35, -35, 70, 70); g.restore(); }
     for (const b of G.builds) if (!b.team || this.shown(b.x, b.y)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }
     for (const a of G.ants) if (!a.team || (this.shown(a.x, a.y) && !G.unseen(a, 0))) oval(g, a.x, a.y, a.lair || a.tail ? 42 : 19, a.lair || a.tail ? 42 : 19, a.type === 'wasp' ? '#ffc21a' : a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
-    for (const c of G.colonies) if (!c.id || G.knows(PLAYER, c.x, c.y)) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }
+    for (const c of G.colonies) if (c.out) { const q = G.queen(c.id); if (q) { oval(g, q.x, q.y, 70, 70, '#ffd23c'); oval(g, q.x, q.y, 52, 52, SKIN[c.id].dot); g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(q.x - 34, q.y + 22); g.lineTo(q.x - 38, q.y - 22); g.lineTo(q.x - 15, q.y); g.lineTo(q.x, q.y - 34); g.lineTo(q.x + 15, q.y); g.lineTo(q.x + 38, q.y - 22); g.lineTo(q.x + 34, q.y + 22); g.fill(); } }
+    for (const c of G.colonies) if (!c.out && (!c.id || G.knows(PLAYER, c.x, c.y))) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }
     if (alarm && alarm.t > 0) { g.strokeStyle = '#ff2b14'; g.lineWidth = 24; g.beginPath(); g.arc(alarm.x, alarm.y, 60 + (alarm.t % 0.7) * 260, 0, TAU); g.stroke(); }
     const w = this.w / this.cam.z, hh = this.h / this.cam.z; g.strokeStyle = '#fff'; g.lineWidth = 14; g.strokeRect(this.cam.x - w / 2, this.cam.y - hh / 2, w, hh);
   }

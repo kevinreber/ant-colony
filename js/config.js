@@ -19,6 +19,8 @@ export const UNITS = {
   rhino:    { name: 'Rhino beetle', hp: 460, dmg: 17, cd: 1.2, range: 8,  speed: 47, r: 20, sight: 180, aggro: 150, cost: 170, hatch: 18, needsAge: 1, ally: true, max: 3, armor: 0.6, siege: 2, does: 'An armored wall on legs. Hits walls, towers and nests twice as hard' },
   weaver:   { name: 'Web spider',   hp: 230, dmg: 13, cd: 0.8, range: 8,  speed: 64, r: 18, sight: 200, aggro: 165, cost: 150, hatch: 16, needsAge: 1, ally: true, max: 2, does: 'Throws webs that slow every enemy caught in them, on its own or when you press Web' },
   champion: { name: 'Mantis',       hp: 680, dmg: 40, cd: 1.3, range: 28, speed: 45, r: 24, sight: 200, aggro: 170, cost: 340, hatch: 30, needsAge: 2, ally: true, max: 1, armor: 0.8, turn: 2.2, does: 'The strongest fighter you can have. Slow to turn, so guard its back' },
+  // Leaves the nest only when it falls. The match ends with her.
+  queen:    { name: 'Queen',        hp: 700, dmg: 24, cd: 1,   range: 9,  speed: 50, r: 19, sight: 220, aggro: 60, royal: true },
   spider:  { name: 'Spider',  hp: 520, dmg: 20, cd: 0.7, range: 10,  speed: 84, r: 26, sight: 0,   aggro: 150, cost: 0,  hatch: 0 },
   beetle:  { name: 'Beetle',  hp: 260, dmg: 13, cd: 1.1, range: 8,   speed: 48, r: 20, sight: 0,   aggro: 95,  cost: 0,  hatch: 0, armor: 0.4 },
   antlion: { name: 'Antlion', hp: 280, dmg: 17, cd: 0.9, range: 62,  speed: 0,  r: 17, sight: 0,   aggro: 62,  cost: 0,  hatch: 0, armor: 0.6 },
@@ -99,6 +101,9 @@ export const STUDY = { attack: 0.1, armor: 0.08, legs: 0.06, venom: 3, sick: 4, 
 // One special move for each kind of fighter, each ant on its own timer.
 // Digging in: seconds to get under, how close an enemy must come before fighters burst out or anyone is noticed, and the surprise bite.
 export const DUG = { takes: 1, spring: 95, spot: 42, bite: 2 };
+// A queen without a nest: guards that come out with her, how long enemies nearby are stunned, what a new nest costs and the seconds it takes with
+// and without that food, how strong the new nest is, and how far from the enemy nest it must be.
+export const EXILE = { guards: 3, shock: 170, stun: 3.5, cost: 100, time: 12, slow: 18, nest: 0.6, fromFoe: 480 };
 export const MOVES = {
   fly:   { name: 'Fly',        by: 'soldier', cool: 45, lasts: 10, speed: 1.7, research: 'wings', does: 'Soldiers fly over anything for 10 seconds, and only acid can hit them. They land to fight' },
   burst: { name: 'Acid burst', by: 'spitter', cool: 18, r: 48, does: 'Each spitter\'s next shot splashes everyone near its target' },

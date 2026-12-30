@@ -26,7 +26,8 @@ npm run build      # pack everything into dist/ant-colony.html
 - Select ants to see what they can do. Workers build walls, towers and new nests, repair what is damaged, and can fight if you ask. Fighters patrol, hold ground and use a special move: soldiers fly, spitters fire a bursting shot and majors slam.
 - Dens, nurseries, larders and acid pits are buildings beside the nest. Losing one costs a level of that chamber.
 - With nothing selected, rally buttons choose where new fighters and workers go. A stone gate lets the nest spit acid.
-- A new nest takes in food, hatches one more egg at a time and holds 15 more ants. The match still ends when a home nest falls.
+- A new nest takes in food, hatches one more egg at a time and holds 15 more ants. A queen who loses her home can move into it.
+- When a home nest falls, the queen breaks out with a few guards and stuns whoever is close. The match ends when she dies. If she gets away she can dig one new, weaker nest, but only once.
 - Research runs beside digging: sharper bites, thicker shells, quicker legs, bigger loads, wings, and a scent cloak that hides ants until they bite.
 - Ants and ground bugs can dig in to hide. Buried fighters burst out when an enemy comes close, and their first bite hits twice as hard. Fireflies spot them, and so does anyone who walks right over them.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.

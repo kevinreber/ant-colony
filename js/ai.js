@@ -10,8 +10,8 @@ export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team, waves: 0 });
   }
-  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.study(); this.fight(); this.queen(); this.tricks(); } }
-  save() { const { t, wave, waveSize, sent, lane, waves, prize, squad, postAt } = this; return { t, wave, waveSize, sent, lane, waves, prize, squad, postAt }; }
+  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; if (this.game.colonies[this.team].out) this.exile(); else { this.grow(); this.study(); } this.fight(); this.queen(); this.tricks(); } }
+  save() { const { t, wave, waveSize, sent, lane, waves, prize, squad, postAt, refuge } = this; return { t, wave, waveSize, sent, lane, waves, prize, squad, postAt, refuge }; }
 
   // The next chamber worth digging, or null.
   plan(workers, fighters) {
@@ -94,6 +94,17 @@ export class RivalAI {
       for (const a of g.ants) if (a.team === 1 - me && a.type !== 'worker' && g.canSee(me, a.x, a.y) && g.ants.filter(b => b.team === a.team && Math.hypot(a.x - b.x, a.y - b.y) < 90).length >= 5) { g.power(me, 'rain', { x: a.x, y: a.y }); break; }
     }
   }
+  // Without a nest: get the queen away from the enemy and dig a new one.
+  exile() {
+    const g = this.game, me = this.team, q = g.queen(me), foe = g.colonies[1 - me]; if (!q || q.order.kind === 'settle') return;
+    const near = p => Math.min(...g.ants.filter(a => a.team === 1 - me && UNITS[a.type].aggro).map(a => Math.hypot(a.x - p.x, a.y - p.y)), 900), own = g.bases(me);
+    const guard = g.ants.filter(a => a.team === me && UNITS[a.type].aggro && a !== q && !a.target && Math.hypot(a.x - q.x, a.y - q.y) > 140).map(a => a.id); this.wave = []; if (guard.length) g.command(me, guard, { x: q.x, y: q.y });
+    if (this.refuge && Math.hypot(q.x - this.refuge.x, q.y - this.refuge.y) < 40) { if (!g.canSettle(me, q)) { g.command(me, [q.id], { settle: true }); return; } this.refuge = null; }
+    if (this.refuge && q.order.kind === 'move') return;
+    let best = own[0], bs = -1e9;
+    if (!best) for (let i = 0; i < 90; i++) { const p = { x: 120 + i % 10 * 240, y: 130 + Math.floor(i / 10) * 167 }, d = Math.hypot(p.x - q.x, p.y - q.y), s = Math.min(600, near(p)) - d * 0.7 + Math.min(700, Math.hypot(p.x - foe.x, p.y - foe.y)) * 0.3; if (s > bs && !g.canSettle(me, p)) { bs = s; best = p; } }
+    if (best) { this.refuge = { x: best.x, y: best.y }; g.command(me, [q.id], this.refuge); }
+  }
   threat() {
     const g = this.game, homes = g.bases(this.team); let best = null, bd = 380;
     for (const a of g.ants) if (a.team === 1 - this.team && UNITS[a.type].aggro && !g.hidden(a)) for (const c of homes) { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
@@ -101,7 +112,7 @@ export class RivalAI {
   }
   fight() {
     const g = this.game, me = this.team, c = g.colonies[me], foe = g.colonies[1 - me];
-    const army = g.ants.filter(a => a.team === me && UNITS[a.type].aggro);
+    const army = g.ants.filter(a => a.team === me && UNITS[a.type].aggro && a.type !== 'queen'); if (c.out) return;
     const away = new Set(this.wave), home = army.filter(a => !away.has(a.id)), t = this.threat();
     if (t) {
       const free = home.filter(a => !a.target).map(a => a.id);
