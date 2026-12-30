@@ -195,7 +195,7 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 @media(max-width:860px){#hatchery canvas{height:28px}}
 @media(min-width:861px) and (max-width:1290px){#nest{grid-template-columns:minmax(370px,1fr) minmax(0,1.7fr);gap:10px}#queen{padding-right:10px}#works{gap:8px}#tabs button{padding:7px 9px 7px 7px}#allies{gap:5px}#allies button{grid-template-columns:28px minmax(0,1fr);padding:4px 5px;column-gap:5px}#allies canvas,#allies svg{width:28px;height:24px}#allies b,#allies small{font-size:12px}#allies .pips i{width:9px}#allies [data-ally=fly] .pips i{width:5px}}
 @media(min-width:861px) and (max-width:1010px){#allies :is(canvas,svg){display:none}#allies button{grid-template-columns:minmax(0,1fr)}}
-.brand{display:flex;align-items:center;gap:16px}.brand svg{width:1.15em;height:1.15em;flex:none}#card .plain{margin:18px 0 0;font-size:14px;color:var(--dim)}
+#card .plain{margin:18px 0 0;font-size:14px;color:var(--dim)}
 /* groups, the end of a match and music */
 #acts>#picked{align-items:center;gap:5px;font-size:15px}#picked button{height:30px;padding:0 10px;gap:5px;pointer-events:auto;font-weight:600}#picked button:disabled{cursor:default;color:var(--cream);opacity:1}#picked button:disabled:hover{background:var(--panel);border-color:var(--line)}#picked b{color:var(--brass)}#picked [data-save]{border-color:var(--glow)}#picked span{text-shadow:0 1px 3px #000}
 #bands{display:flex;gap:6px;flex-basis:100%}#bands:empty{display:none}#bands button{height:36px;padding:0 10px 0 7px}#bands em{margin-left:6px}#acts{transform:translateY(var(--bands,0px))}
@@ -212,9 +212,8 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 .gfx [aria-pressed=true]:hover{background:#f0c465;color:#3a2203}
 /* the title screen: the menu to one side, and a battle in the rest */
 #veil:has(.title){place-items:center start;padding:24px clamp(20px,5.5vw,96px);background:linear-gradient(90deg,rgba(14,10,6,.94),rgba(14,10,6,.84) 30%,rgba(14,10,6,.3) 50%,transparent 64%)}
-#card.title{width:min(430px,100%);margin:auto 0;padding:0;background:none;border:0;box-shadow:none}
-.title .brand{font-size:clamp(44px,5vw,66px)!important;gap:14px;white-space:nowrap}
-#card .hook{font:800 clamp(25px,2.5vw,33px)/1.16 Alegreya,Georgia,serif;margin:20px 0 26px;text-wrap:balance}.hook em{font-style:normal;color:var(--brass)}
+#card.title{width:min(470px,100%);margin:auto 0;padding:0;background:none;border:0;box-shadow:none}
+#card .hook{display:grid;gap:3px;font:800 25px/1.16 Alegreya,Georgia,serif;margin:16px 0 20px}.hook em{font-style:normal;font-size:1.75em;line-height:1;color:#ffc94a;text-shadow:0 0 26px rgba(255,150,40,.55)}
 .title .choices .main{padding:16px 24px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45)}.title .choices .main b{font-size:34px}
 .more{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.more button{flex:1 1 auto;min-height:46px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:rgba(51,38,26,.85);font-weight:700}.more button:hover{background:var(--lift);border-color:var(--glow)}
 #card #where{position:absolute;right:28px;bottom:22px;margin:0;font:800 24px/1 Alegreya,Georgia,serif;text-shadow:0 1px 4px #000,0 0 14px #000;pointer-events:none}
@@ -224,7 +223,22 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 .custom{margin-top:14px;border:1px solid var(--line);border-radius:6px;background:rgba(21,16,11,.45)}.custom summary{display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 14px;cursor:pointer;list-style:none;border-radius:6px}.custom summary::-webkit-details-marker{display:none}.custom summary:focus-visible{outline:3px solid #fff;outline-offset:-3px}.custom summary:hover{background:var(--room)}.custom summary b{font:800 19px/1 Alegreya,Georgia,serif}.custom summary span{color:var(--dim);font-size:14px}.custom summary:after{content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--brass);border-width:0 2px 2px 0;transform:rotate(45deg)}.custom[open] summary:after{transform:rotate(-135deg)}
 .dress{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 28px;padding:0 14px 14px}
 @media(max-width:760px){.setup,.dress{grid-template-columns:minmax(0,1fr)}
- #veil:has(.title){place-items:end center;padding:16px 20px 22px;background:linear-gradient(0deg,rgba(14,10,6,.96),rgba(14,10,6,.86) 46%,transparent 68%)}#card.title{margin:auto auto 0;width:min(480px,100%)}#card .hook{margin:10px 0 16px;font-size:24px}.title .brand{font-size:40px!important}#card #where{bottom:auto;top:18px;right:20px;font-size:20px}.title .plain{margin-top:12px!important}}
+ #veil:has(.title){place-items:end center;padding:16px 20px 22px;background:linear-gradient(0deg,rgba(14,10,6,.96),rgba(14,10,6,.86) 46%,transparent 68%)}#card.title{margin:auto auto 0;width:min(480px,100%)}#card #where{bottom:auto;top:18px;right:20px;font-size:20px}.title .plain{margin-top:12px!important}}
 @media(min-width:761px){.setup .fields button{grid-template-columns:minmax(0,1fr);gap:0;padding:0;overflow:hidden;font-size:15px;align-content:start;padding-bottom:7px;text-indent:10px}.setup .fields :is(canvas,svg){width:100%;height:68px;object-fit:cover;border-radius:0;margin-bottom:6px;background:#2c2116}.setup .fields svg{padding:8px 0}}
 .custom summary b{flex:none}
 @media(max-width:760px) and (max-height:720px){#veil:has(.title){background:linear-gradient(0deg,rgba(14,10,6,.96),rgba(14,10,6,.86) 62%,transparent 86%)}}
+/* the brass logo: glow, letters and ants, one above the other */
+#card.title h1{margin:0}.brass{display:grid;pointer-events:none;margin:0 -13px}.brass svg{grid-area:1/1;width:100%;height:auto;display:block;overflow:visible}.brass svg:last-child{will-change:transform}
+.mouth,.sway,.peek{transform-box:fill-box;transform-origin:center}
+.sway{animation:sway 2.6s ease-in-out infinite alternate}.peek{animation:peek 5s ease-in-out infinite}
+@keyframes sway{from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
+@keyframes peek{0%,20%,100%{transform:translateX(-12px)}35%{transform:translateX(16px) rotate(-6deg)}50%{transform:translateX(16px) rotate(8deg)}65%{transform:translateX(16px)}}
+.enter .lt,.enter .carry{animation:haul .8s cubic-bezier(.3,.5,.45,1) var(--w) backwards}.enter .carry{animation:haul .8s cubic-bezier(.3,.5,.45,1) var(--w) backwards,off .35s calc(var(--w) + .8s) forwards}
+@keyframes haul{0%{transform:translate(-1330px,0)}20%{transform:translate(-960px,-9px) rotate(-.6deg)}40%{transform:translate(-590px,4px) rotate(.5deg)}60%{transform:translate(-290px,-7px) rotate(-.4deg)}80%{transform:translate(-90px,3px)}100%{transform:none}}
+@keyframes off{to{opacity:0;transform:translateX(26px)}}
+.enter .mouth{animation:pop .45s cubic-bezier(.3,1.6,.5,1) 1s backwards}.enter .glow{animation:lightup .7s 1.05s backwards}.enter .late,.enter .boss{animation:lightup .35s 1.1s backwards}
+@keyframes pop{from{transform:scale(0)}}@keyframes lightup{from{opacity:0}}
+.still *{animation:none!important}
+@media(max-width:760px){.brass{width:min(300px,86%);margin:0 auto}#card .hook{margin:4px 0 12px;font-size:19px;text-align:center}#veil:has(.title){background:linear-gradient(0deg,rgba(14,10,6,.97),rgba(14,10,6,.88) 58%,transparent 84%)}.title .plain{text-align:center}}
+@media(max-height:700px){.brass{width:min(360px,86%)}#card .hook{font-size:20px;margin:8px 0 12px}.title .choices .main{padding:9px 20px 11px}}
+@media(max-width:760px) and (max-height:700px){.brass{width:min(230px,70%)}#card .hook{font-size:16px}#veil:has(.title){background:linear-gradient(0deg,rgba(14,10,6,.97),rgba(14,10,6,.88) 70%,transparent 94%)}}
