@@ -4,6 +4,7 @@ import { RivalAI } from './ai.js';
 import { Renderer, antSprite, allySprite, antPortrait, mapPicture, mapPreview, teamDot, TEAMS } from './render.js';
 import { GARDENS, TRAITS, fresh, offer, starsFor } from './campaign.js';
 import { Coach } from './coach.js';
+import { brass } from './logo.js';
 import { SCENES, LASTS, stage, feed } from './title.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from './maps.js';
 import { UNITS, FOODS, CHAMBERS, AGES, LEVELS, POWERS, KINDS, BUILDS, BUILD, RESEARCH, MOVES, STEP, PLAYER, RIVAL, WORLD, EXILE } from './config.js';
@@ -68,7 +69,6 @@ function keep() { if (mode === 'play' && game.winner === null) store.set(SAVE, {
 function kept() { const s = store.get(SAVE); return s && s.match && LEVELS[s.match.level] && s.game.ants.length && MAPS[s.game.map] && (!GARDENS[s.match.garden] || GARDENS[s.match.garden].map === s.game.map) ? s : null; }
 
 // ---------- menus ----------
-const LOGO = '<svg aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3cd76"/><stop offset="1" stop-color="#d29a35"/></linearGradient></defs><rect width="64" height="64" rx="12" fill="url(#lg)"/><g transform="translate(32 32) scale(.86) translate(-32 -32.500)"><g fill="none" stroke="#21160d" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.6" d="M27 31L15 24L11 13M27 34.500L12 35L6 42M27.500 38L16 46L13 56M37 31L49 24L53 13M37 34.500L52 35L58 42M36.500 38L48 46L51 56"/><path stroke-width="4" d="M27.500 14Q21.500 8 28.500 4M36.500 14Q42.500 8 35.500 4"/></g><g fill="#21160d"><path d="M32 11.500c6 0 9 3.600 8.300 8.200C39.600 24.300 36 27 32 27s-7.600-2.700-8.300-7.300C23 15.100 26 11.500 32 11.500z"/><ellipse cx="32" cy="33.500" rx="5.600" ry="7"/><path d="M32 40c6.500 0 9.500 5 9 10.500C40.400 56.500 36.500 61 32 61s-8.400-4.500-9-10.500C22.500 45 25.500 40 32 40z"/></g><path d="M24.500 49.500q7.500 3.500 15 0" fill="none" stroke="#e8bb57" stroke-width="2.400" stroke-linecap="round"/></g></svg>'; // the same drawing as img/logo.svg
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
 const STAR = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l3.2 6.9 7.3.9-5.4 5.1 1.4 7.4L12 18.1l-6.5 3.7 1.4-7.4L1.5 9.3l7.3-.9Z" fill="${on ? '#ffd23c' : '#7a5a3c'}"/></svg>`;
 const HOW = touch => `<dl class="how">${(touch ? [
@@ -114,10 +114,11 @@ function card(html, wide, title) {
   for (const b of $('card').querySelectorAll('[data-field]')) mapPicture(b.firstChild, b.dataset.field);
   showMap();
 }
+let shownLogo = false; // the letters are carried in only once, when the page opens
 function home() {
   const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()], all = won === GARDENS.length, old = s || won;
   const lead = s ? ['continue', 'Continue', `${GARDENS[s.match.garden]?.name || `${MAP_NAMES[s.game.map]}, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)} played`] : all ? ['campaign', 'Continue', 'Every garden is yours. Go back for more stars'] : won ? ['next', 'Continue', campaign.pick ? 'Choose a trait for your colony' : `${g.name}, garden ${won + 1} of ${GARDENS.length}`] : ['next', 'Play', 'Learn as you go in the first garden'];
-  card(`<h1 class="brand">${LOGO}Ant Colony</h1><p class="hook">Start with one nest. Take over the garden. <em>Then the moon.</em></p><div class="choices">${button(...lead, true)}</div><div class="more">${old && !(all && !s) ? '<button data-go="campaign">Campaign</button>' : ''}<button data-go="battle">Single battle</button><button data-go="how">How to play</button></div><p class="plain">Free in your browser. No sign-up, no ads, nothing to download.</p><button class="back tuneon" data-tune="next"></button><p id="where" aria-hidden="true"></p>`, false, true); showTune(); caption();
+  card(`<h1>${brass(!shownLogo, still.matches)}</h1><p class="hook"><span>Start with one nest.</span> <span>Take over the garden.</span> <em>Then the moon.</em></p><div class="choices">${button(...lead, true)}</div><div class="more">${old && !(all && !s) ? '<button data-go="campaign">Campaign</button>' : ''}<button data-go="battle">Single battle</button><button data-go="how">How to play</button></div><p class="plain">Free in your browser. No sign-up, no ads, nothing to download.</p><button class="back tuneon" data-tune="next"></button><p id="where" aria-hidden="true"></p>`, false, true); showTune(); caption(); shownLogo = true;
 }
 // What the Customize row says while it is closed.
 const outfit = () => `${KIND_NAMES[own]} against ${KIND_NAMES[foe].toLowerCase()}, ${wear() ? 'team' : 'natural'} colors`;
