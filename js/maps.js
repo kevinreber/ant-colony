@@ -16,7 +16,7 @@ export const MAPS = {
     beetle: [[960, 1380]],
   },
   step: {
-    theme: { ...SAND, base: '#e3b878', light: '255,232,180', dark: '196,140,84', grass: 26 }, biscuit: true,
+    theme: { ...SAND, base: '#e3b878', light: '255,232,180', dark: '196,140,84', grass: 26 }, calm: true, biscuit: true,
     hill: [[1200, 800, 150]],
     block: [[820, 1000, 70, 'pot'], [560, 760, 50], [1060, 420, 60], [1000, 1330, 60, 'pot'], [250, 650, 45]],
     food: [...HOME, [940, 820, 'seeds'], [420, 520, 'berry'], [1180, 1080, 'berry']],

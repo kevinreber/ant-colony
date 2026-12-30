@@ -223,3 +223,33 @@ test('antlions stay hidden, drag in fighters and leave workers alone', () => {
 test('a centipede crosses every map it visits and leaves', () => {
   for (const map of Object.keys(MAPS).filter(m => MAPS[m].centipede)) { const g = new Game({ map }); g.colonies.forEach(c => { c.gather = 0; }); g.ants = g.ants.filter(a => a.lair); g.time = 299; let seen = 0; while (g.time < 460) { g.step(STEP); if (g.ants.some(a => a.tail)) seen = g.time; } assert.ok(seen > 310 && seen < 445, `${map}: ${seen}`); }
 });
+
+const camp = () => { const g = new Game({ map: 'meadow' }), c = g.colonies[0]; c.age = 2; c.food = 5000; c.chambers.den = 1; c.chambers.larder = 3; c.explored.fill(1); return [g, c]; };
+test('allies need an age and have a limit, bees gather and ladybugs heal', () => {
+  const [g, c] = camp(); c.age = 0; assert.match(g.hatch(0, 'bee'), /mound/); c.age = 2; for (let i = 0; i < UNITS.bee.max; i++) assert.equal(g.hatch(0, 'bee'), ''); assert.notEqual(g.hatch(0, 'bee'), ''); c.queue = [];
+  g.ants = g.ants.filter(a => a.team !== 0); const b = g.spawn('bee', 0, c.x + 90, c.y - 60), had = c.stats.gathered; run(g, 60); assert.ok(b.hp > 0 && c.stats.gathered > had + 20, `${c.stats.gathered - had}`);
+  const l = g.spawn('ladybug', 0, 500, 1000), s = g.spawn('soldier', 0, 530, 1000); for (const a of [l, s]) a.order = { kind: 'hold', x: a.x, y: a.y }; s.hp = 20; run(g, 5); assert.ok(s.hp > 30);
+});
+test('webs slow enemies only', () => {
+  const walk = web => { const [g] = camp(), w = g.spawn('weaver', 0, 560, 700); w.order = { kind: 'hold', x: 560, y: 700 }; w.ready = 1e9; const e = g.spawn('worker', 1, 560, 760), f = g.spawn('worker', 0, 560, 800); if (web) g.web(w, { x: 560, y: 780 }); for (const a of [e, f]) a.order = { kind: 'move', x: 900, y: a.y }; e.maxHp = e.hp = 1e6; run(g, 1); return [e.x, f.x]; };
+  const [e0, f0] = walk(false), [e1, f1] = walk(true); assert.ok(e1 - 560 < (e0 - 560) * 0.75, `${e0} ${e1}`); assert.ok(f1 - 560 > (f0 - 560) * 0.9);
+});
+test('a tunnel carries ants, and both ends fall together', () => {
+  for (const map of Object.keys(MAPS)) { const g = new Game({ map }); for (const c of g.colonies) { const p = g.nook(c, 0, 0.45, 172, 23); assert.ok(g.rocks.every(k => Math.hypot(k.x - p.x, k.y - p.y) > k.r + 23), `${map}: no room for a tunnel`); } }
+  const spot = { x: 870, y: 860 }, time = dig => { const [g, c] = camp(); if (dig) { assert.equal(g.tunnel(0, spot), ''); run(g, 25); assert.equal(g.tunnels(0).length, 1); } const s = g.spawn('soldier', 0, c.x + 120, c.y); g.command(0, [s.id], { x: spot.x, y: spot.y }); let t = 0; while (Math.hypot(s.x - spot.x, s.y - spot.y) > 60 && t < 40) { g.step(STEP); t += STEP; } return [t, g]; };
+  const [slow] = time(false), [fast, g] = time(true); assert.ok(fast < slow, `${fast} against ${slow}`);
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.tunnels(0).length, 1); g.hurt(g.builds.find(b => b.kind === 'hole'), 1e6, { type: 'soldier', team: 1 }); run(g, 1); assert.equal(g.builds.filter(b => b.kind === 'hole').length, 0);
+});
+test('fighters take an aphid farm, which then pays', () => {
+  const [g, c] = camp(), p = g.posts[0]; assert.ok(g.posts.length >= 2); g.ants = []; g.spawn('worker', 0, p.x + 40, p.y + 40).order = { kind: 'hold', x: p.x + 40, y: p.y + 40 }; run(g, 9); assert.equal(p.owner, null);
+  const s = g.spawn('soldier', 0, p.x + 45, p.y); s.order = { kind: 'hold', x: s.x, y: s.y }; run(g, 9); assert.equal(p.owner, 0); g.ants = []; const f = c.food; run(g, 10); assert.ok(c.food > f + 5); assert.equal(Game.load(JSON.parse(JSON.stringify(g.save()))).posts[0].owner, 0);
+});
+test('poison and thorns exclude each other and both hurt', () => {
+  const [g, c] = camp(); assert.equal(g.learn(0, 'venom'), ''); run(g, 90); assert.equal(c.research.venom, 1); assert.notEqual(g.learn(0, 'thorns'), '');
+  const duel = key => { const [g, c] = camp(); if (key) c.research[key] = 1; const s = g.spawn('soldier', 0, 560, 700), e = g.spawn('soldier', 1, 580, 700); for (const a of [s, e]) { a.maxHp = a.hp = 5000; a.order = { kind: 'guard', x: a.x, y: a.y }; } run(g, 10); return e.hp; };
+  const plain = duel(); assert.ok(duel('venom') < plain); assert.ok(duel('thorns') < plain);
+});
+test('night comes and goes, and not in the lesson garden', () => {
+  const [g] = camp(); assert.equal(g.night(), 0); g.time = 230; assert.equal(g.night(), 1); g.time = 300; assert.equal(g.night(), 0); const q = new Game({ map: 'step' }); q.time = 230; assert.equal(q.night(), 0); assert.equal(q.posts.length, 0);
+  g.time = 230; const f = g.spawn('firefly', 0, 600, 700), e = g.spawn('soldier', 1, 660, 700); e.shy = 0; assert.ok(g.lit(e, 0)); assert.ok(!g.lit({ x: 1500, y: 200 }, 0)); f.hp = 0; assert.ok(!g.lit(e, 0));
+});

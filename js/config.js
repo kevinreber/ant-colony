@@ -12,6 +12,13 @@ export const UNITS = {
   soldier: { name: 'Soldier', hp: 70,  dmg: 8,  cd: 0.8, range: 7,   speed: 58, r: 10, sight: 190, aggro: 150, cost: 30, hatch: 7, needs: 'den' },
   spitter: { name: 'Spitter', hp: 34,  dmg: 8,  cd: 1.1, range: 120, speed: 54, r: 9,  sight: 210, aggro: 175, cost: 45, hatch: 9, needs: 'acid' },
   major:   { name: 'Major',   hp: 260, dmg: 20, cd: 1,   range: 9,   speed: 46, r: 15, sight: 190, aggro: 150, cost: 110, hatch: 15, needsAge: 2 },
+  // Allies: other bugs a grown colony can recruit. max is how many it can keep at once. An aggro of 0 means it never fights.
+  bee:      { name: 'Bumblebee',    hp: 60,  dmg: 0,  cd: 1,   range: 6,  speed: 92, r: 12, sight: 200, aggro: 0,   cost: 90,  hatch: 10, needsAge: 1, ally: true, max: 3, carry: 16, flies: true, does: 'Flies straight to food and carries three times what a worker can. It needs no orders' },
+  firefly:  { name: 'Firefly',      hp: 45,  dmg: 0,  cd: 1,   range: 6,  speed: 80, r: 10, sight: 330, aggro: 0,   cost: 60,  hatch: 8,  needsAge: 1, ally: true, max: 3, flies: true, does: 'Sees far, even at night, and lights up hidden enemies nearby. Send it along with your army' },
+  ladybug:  { name: 'Ladybug',      hp: 150, dmg: 0,  cd: 1,   range: 6,  speed: 60, r: 14, sight: 180, aggro: 0,   cost: 110, hatch: 12, needsAge: 1, ally: true, max: 2, armor: 0.7, does: 'Heals hurt ants around it. Keep it just behind your fighters' },
+  rhino:    { name: 'Rhino beetle', hp: 460, dmg: 17, cd: 1.2, range: 8,  speed: 47, r: 20, sight: 180, aggro: 150, cost: 170, hatch: 18, needsAge: 1, ally: true, max: 3, armor: 0.6, siege: 2, does: 'An armored wall on legs. Hits walls, towers and nests twice as hard' },
+  weaver:   { name: 'Web spider',   hp: 230, dmg: 13, cd: 0.8, range: 8,  speed: 64, r: 18, sight: 200, aggro: 165, cost: 150, hatch: 16, needsAge: 1, ally: true, max: 2, does: 'Throws webs that slow every enemy caught in them, on its own or when you press Web' },
+  champion: { name: 'Mantis',       hp: 680, dmg: 40, cd: 1.3, range: 28, speed: 45, r: 24, sight: 200, aggro: 170, cost: 340, hatch: 30, needsAge: 2, ally: true, max: 1, armor: 0.8, turn: 2.2, does: 'The strongest fighter you can have. Slow to turn, so guard its back' },
   spider:  { name: 'Spider',  hp: 520, dmg: 20, cd: 0.7, range: 10,  speed: 84, r: 26, sight: 0,   aggro: 150, cost: 0,  hatch: 0 },
   beetle:  { name: 'Beetle',  hp: 260, dmg: 13, cd: 1.1, range: 8,   speed: 48, r: 20, sight: 0,   aggro: 95,  cost: 0,  hatch: 0, armor: 0.4 },
   antlion: { name: 'Antlion', hp: 280, dmg: 17, cd: 0.9, range: 62,  speed: 0,  r: 17, sight: 0,   aggro: 62,  cost: 0,  hatch: 0, armor: 0.6 },
@@ -54,7 +61,9 @@ export const BUILDS = {
   wall:  { name: 'Wall',  age: 0, cost: 12, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
   tower: { name: 'Tower', age: 1, cost: 90, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
   nest:  { name: 'New nest', age: 1, cost: 220, time: 55, hp: 1300, r: 38, max: 2, sight: 270, room: 15, reach: 95, dmg: 10, does: 'A second home. Workers drop food here, one more egg hatches at a time, and it holds 15 more ants' },
+  hole:  { name: 'Worm tunnel', age: 1, cost: 180, time: 16, hp: 420, r: 23, max: 4, sight: 170, does: 'An earthworm digs a tunnel from your nest to a spot you pick. Your ants take it by themselves whenever it is quicker' },
 };
+export const TUNNEL = { min: 420, fromFoe: 330 };
 // Chambers that stand beside the home nest once dug. at: the direction, measured from the way the colony faces.
 // Losing one costs a level of that chamber.
 export const HOUSES = {
@@ -76,16 +85,19 @@ export const RESEARCH = {
   attack: { name: 'Sharper bites',  cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['All your ants hit 10% harder', 'All your ants hit 20% harder', 'All your ants hit 30% harder'] },
   armor:  { name: 'Thicker shells', cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters take 8% less damage', 'Workers and fighters take 16% less damage', 'Workers and fighters take 24% less damage'] },
   legs:   { name: 'Quicker legs',   cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters walk 6% faster', 'Workers and fighters walk 12% faster', 'Workers and fighters walk 18% faster'] },
+  venom:  { name: 'Poison bites',   cost: [160],          time: [35],         age: [1],       rules: 'thorns', does: ['Bitten enemies keep losing health for 4 seconds. Choosing this gives up thorny shells'] },
+  thorns: { name: 'Thorny shells',  cost: [160],          time: [35],         age: [1],       rules: 'venom', does: ['Enemies that bite your ants get hurt too. Choosing this gives up poison bites'] },
   forage: { name: 'Bigger loads',   cost: [90, 180],      time: [25, 40],     age: [0, 1],    does: ['Workers carry one more piece each trip', 'Workers carry two more pieces each trip'] },
   wings:  { name: 'Wings',          cost: [260],          time: [45],         age: [2],       does: ['Soldiers can fly over walls, rocks and water for a short time'] },
   cloak:  { name: 'Scent cloak',    cost: [220],          time: [45],         age: [2],       does: ['Any of your ants can hide for a short time. Nothing can see or attack them until they bite'] },
 };
-export const STUDY = { attack: 0.1, armor: 0.08, legs: 0.06 };
+export const STUDY = { attack: 0.1, armor: 0.08, legs: 0.06, venom: 3, sick: 4, thorns: 0.3 };
 
 // One special move for each kind of fighter, each ant on its own timer.
 export const MOVES = {
   fly:   { name: 'Fly',        by: 'soldier', cool: 45, lasts: 10, speed: 1.7, research: 'wings', does: 'Soldiers fly over anything for 10 seconds, and only acid can hit them. They land to fight' },
   burst: { name: 'Acid burst', by: 'spitter', cool: 18, r: 48, does: 'Each spitter\'s next shot splashes everyone near its target' },
+  web:   { name: 'Web',        by: 'weaver',  cool: 20, lasts: 14, r: 92, slow: 0.4, does: 'Covers the ground in a sticky web that slows enemies for 14 seconds' },
   slam:  { name: 'Slam',       by: 'major',   cool: 20, r: 80, dmg: 32, does: 'Majors hit every enemy around them and knock them back' },
   hide:  { name: 'Hide',       by: 'any',     cool: 45, lasts: 12, research: 'cloak', does: 'Ants vanish for 12 seconds. Nothing can see or attack them, until they bite' },
 };
@@ -106,6 +118,12 @@ export const GUARD = {
   antlion: { near: 95, chase: 105, drop: 'meat' },
   centipede: { drop: 'feast' },
 };
+
+// Outposts: hold the ground beside one alone for a few seconds and it feeds your colony until someone takes it.
+export const POST = { r: 100, take: 7, pay: 0.9, sight: 190 };
+// Night falls on every map but the first. Everyone sees less, except near a light.
+export const NIGHT = { first: 200, every: 250, lasts: 75, dusk: 7, sight: 0.55 };
+export const NURSE = { r: 120, heal: 6, most: 3 };
 
 // An antlion lies hidden under a pit of loose sand. Workers know to walk around it.
 export const PIT = { r: 72, slow: 0.5, pull: 16 };
@@ -129,10 +147,10 @@ export const FOODS = {
 // towers and study: how many towers the rival builds and how many research levels it takes.
 // menu: shown when picking a single battle. The rest are steps used by the campaign.
 export const LEVELS = {
-  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0, nests: 0 },
-  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0 },
-  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1 },
-  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 6, grow: 4, think: 1.3,  workers: 19, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1 },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 6, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1 },
-  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 9, nests: 2 },
+  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0, nests: 0, allies: {} },
+  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0, allies: { bee: 1 } },
+  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 9, grow: 6, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1 } },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 6, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1 } },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1 } },
 };

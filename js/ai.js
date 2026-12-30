@@ -4,12 +4,14 @@ import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, HOUSE, KINDS } from '
 
 export const FLANK = { x: 660, y: 420 };
 
+const fighterCount = (g, team) => g.ants.filter(a => a.team === team && UNITS[a.type].aggro).length;
+
 export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team, waves: 0 });
   }
   step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.study(); this.fight(); this.queen(); this.tricks(); } }
-  save() { const { t, wave, waveSize, sent, lane, waves, prize } = this; return { t, wave, waveSize, sent, lane, waves, prize }; }
+  save() { const { t, wave, waveSize, sent, lane, waves, prize, squad, postAt } = this; return { t, wave, waveSize, sent, lane, waves, prize, squad, postAt }; }
 
   // The next chamber worth digging, or null.
   plan(workers, fighters) {
@@ -34,6 +36,9 @@ export class RivalAI {
       if (!this.threat() && workers >= 6) return; // save up for it
     }
     const want = Math.min(this.level.workers, 10 + g.time / 14);
+    // Recruit another bug now and then, saving a little for it.
+    const pal = c.age > 0 && fighterCount(g, me) >= 4 && !this.threat() && Object.entries(this.level.allies || {}).find(([k, most]) => UNITS[k].needsAge <= c.age && g.count(me, k) + c.queue.filter(q => q.type === k).length < most);
+    if (pal && g.pop(me) < g.cap(me)) { const cost = g.cost(me, pal[0]); if (c.food >= cost) g.hatch(me, pal[0]); else if (c.food > cost * 0.45 && c.queue.length) return; }
     for (let i = 0; i < 3 && c.queue.length < 3; i++) {
       const queued = c.queue.filter(q => q.type === 'worker').length;
       const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.age === 2 && majors * 5 < soldiers ? 'major' : c.chambers.acid && spitters * 2 < soldiers ? 'spitter' : 'soldier';
@@ -45,7 +50,7 @@ export class RivalAI {
     const g = this.game, me = this.team, c = g.colonies[me], r = c.research, spare = g.time > 420 ? 40 : 110;
     if (!c.chambers.den || g.time < 170 || this.threat()) return;
     const known = Object.values(r).reduce((a, b) => a + b, 0);
-    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'legs', 'wings', 'cloak'].sort((a, b) => r[a] - r[b])) {
+    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'legs', g.rocks[0]?.seed < 0.5 ? 'venom' : 'thorns', 'wings', 'cloak'].sort((a, b) => r[a] - r[b])) {
       const d = RESEARCH[k]; if (r[k] < d.cost.length && d.age[r[k]] <= c.age) { if (c.food >= d.cost[r[k]] + spare) g.learn(me, k); break; }
     }
     const mine = g.builds.filter(b => b.team === me), towers = mine.filter(b => b.kind === 'tower').length, hands = g.ants.filter(a => a.team === me && a.type === 'worker' && a.order.kind === 'gather' && !a.carry).slice(0, 3).map(a => a.id);
@@ -91,7 +96,7 @@ export class RivalAI {
   }
   threat() {
     const g = this.game, homes = g.bases(this.team); let best = null, bd = 380;
-    for (const a of g.ants) if (a.team === 1 - this.team && a.type !== 'worker' && !g.hidden(a)) for (const c of homes) { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
+    for (const a of g.ants) if (a.team === 1 - this.team && UNITS[a.type].aggro && !g.hidden(a)) for (const c of homes) { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
     return best;
   }
   fight() {
@@ -109,6 +114,12 @@ export class RivalAI {
       const idle = this.wave.filter(id => g.byId.get(id).order.kind === 'guard' && !g.byId.get(id).target);
       const prize = g.byId.get(this.prize); if (idle.length) g.command(me, idle, prize ? { targetId: prize.id } : { nest: foe.id });
       return;
+    }
+    // Send a few fighters to an outpost it doesn't hold.
+    this.squad = (this.squad || []).filter(id => g.byId.has(id));
+    if (this.level.wave > 2 && g.time > (this.postAt || 190) && !t) {
+      const post = g.posts.filter(p => p.owner !== me).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], spare = home.filter(a => !a.target);
+      this.postAt = g.time + 45; if (post && spare.length >= 6) { this.squad = spare.slice(0, 4).map(a => a.id); g.command(me, this.squad, { x: post.x, y: post.y + 45 }); }
     }
     if (!t && g.time > this.level.firstWave && home.length >= this.waveSize) {
       // Go around the spider, by one side and then the other.

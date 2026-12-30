@@ -1,8 +1,9 @@
 // Walks a new player through the first garden, one small step at a time.
 // Each step points at the thing to use and ends when the player has really done it.
 import { PLAYER, RIVAL } from './config.js';
+import { hand } from './sim.js';
 
-const fighters = g => g.ants.filter(a => a.team === PLAYER && a.type !== 'worker').length;
+const fighters = g => g.ants.filter(a => a.team === PLAYER && !hand(a.type)).length;
 
 export const LESSONS = [
   { say: () => 'Your workers find food by themselves. Hatch four more to bring it in faster.', at: '[data-hatch=worker]', done: g => g.colonies[PLAYER].stats.hatched + g.colonies[PLAYER].queue.length >= 4 },
