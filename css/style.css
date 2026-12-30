@@ -86,7 +86,7 @@ kbd{font:700 13px Figtree,sans-serif;margin-left:8px;padding:1px 6px;border-radi
 #works{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px}
 #tabs{display:grid;gap:8px;align-content:center;position:relative;z-index:1}#tabs button{background:var(--room);border-radius:13px;padding:9px 13px;font-weight:800;font-size:14px;min-height:42px;position:relative}#tabs [aria-selected=true]{background:#ffd23c;color:#3a2203}#tabs button:hover{filter:brightness(1.12)}
 #tabs .busy:after{content:"";position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:var(--leaf);border:2px solid var(--soil)}
-.rooms[hidden]{display:none}#research{grid-template-columns:repeat(4,minmax(0,1fr))}
+.rooms[hidden]{display:none}#research{grid-template-columns:repeat(6,minmax(0,1fr))}
 #acts{position:absolute;left:10px;bottom:74px;max-width:calc(100% - 240px);display:grid;gap:5px;justify-items:start;pointer-events:none}#acts[hidden]{display:none}
 #acts>div{display:flex;flex-wrap:wrap;gap:6px}#acts button{pointer-events:auto;position:relative;overflow:hidden;height:46px;padding:0 12px 0 8px;display:flex;align-items:center;gap:7px;font-weight:800;border-radius:13px;background:#8d5a30;border:2px solid var(--glow);white-space:nowrap}
 #acts button:hover{filter:brightness(1.15)}#acts button[hidden]{display:none}#squad [aria-pressed=true]:hover:enabled{background:#ffd23c}#acts svg{width:28px;height:28px;flex:none}#acts .off>:is(svg,b){opacity:.45}#acts [aria-pressed=true]{background:#5d8f2c;border-color:#d8ff3e}#acts b{font-weight:800}#acts kbd{margin-left:1px}
@@ -120,7 +120,7 @@ kbd{font:700 13px Figtree,sans-serif;margin-left:8px;padding:1px 6px;border-radi
 .how{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px}.how dt{font-weight:800}.how dd{margin:0}
 .tally{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}.tally div{font-size:13px}.tally b{display:block;font:400 30px/1.1 "Lilita One",Figtree,sans-serif}
 .menu #powers,.menu #top,.menu #mini,.menu #squad,.menu #acts,.menu #nest,.menu #toast{display:none}
-.touch kbd{display:none}
+.touch kbd,#acts kbd:empty{display:none}
 @media(max-width:1020px){#goal{position:absolute;top:52px;left:0;padding:7px 14px;max-width:min(400px,calc(100% - 130px));text-align:left}#toast{top:112px}}
 @media(max-width:860px){
  #nest{grid-template-columns:minmax(0,1fr);gap:9px;padding:10px 8px 10px}#queen{padding:9px 14px 7px}

@@ -8,7 +8,7 @@ export const RIVAL = 1;
 export const WILD = 2;
 
 export const UNITS = {
-  worker:  { name: 'Worker',  hp: 22,  dmg: 2,  cd: 0.8, range: 6,   speed: 66, r: 7,  sight: 170, aggro: 0,   cost: 10, hatch: 4.5, carry: 5 },
+  worker:  { name: 'Worker',  hp: 22,  dmg: 3,  cd: 0.8, range: 6,   speed: 66, r: 7,  sight: 170, aggro: 0,   cost: 10, hatch: 4.5, carry: 5 },
   soldier: { name: 'Soldier', hp: 70,  dmg: 8,  cd: 0.8, range: 7,   speed: 58, r: 10, sight: 190, aggro: 150, cost: 30, hatch: 7, needs: 'den' },
   spitter: { name: 'Spitter', hp: 34,  dmg: 8,  cd: 1.1, range: 120, speed: 54, r: 9,  sight: 210, aggro: 175, cost: 45, hatch: 9, needs: 'acid' },
   major:   { name: 'Major',   hp: 260, dmg: 20, cd: 1,   range: 9,   speed: 46, r: 15, sight: 190, aggro: 150, cost: 110, hatch: 15, needsAge: 2 },
@@ -17,7 +17,7 @@ export const UNITS = {
   antlion: { name: 'Antlion', hp: 280, dmg: 17, cd: 0.9, range: 62,  speed: 0,  r: 17, sight: 0,   aggro: 62,  cost: 0,  hatch: 0, armor: 0.6 },
   mantis:  { name: 'Mantis',  hp: 1000, dmg: 42, cd: 1.3, range: 30, speed: 42, r: 26, sight: 0,   aggro: 170, cost: 0,  hatch: 0, armor: 0.8, turn: 1.7 },
   centipede: { name: 'Centipede', hp: 800, dmg: 20, cd: 0.65, range: 9, speed: 50, r: 19, sight: 0, aggro: 105, cost: 0, hatch: 0, armor: 0.7 },
-  wasp:    { name: 'Wasp',    hp: 55,  dmg: 8,  cd: 1,   range: 6,   speed: 105, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
+  wasp:    { name: 'Wasp',    hp: 45,  dmg: 6,  cd: 1.1,   range: 6,   speed: 95, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
 
 // The colony's ages. Growing into one uses the diggers, so nothing else can be dug meanwhile.
@@ -35,10 +35,10 @@ export const CHAMBERS = {
   nursery: { name: 'Nursery',     cost: [60, 110, 170],     time: [14, 18, 24], age: [0, 1, 2], does: ['Eggs hatch 50% faster', 'Eggs hatch twice as fast', 'Eggs hatch 2.5 times as fast'] },
   den:     { name: 'Soldier den', cost: [60, 130, 200],     time: [12, 18, 24], age: [0, 1, 2], does: ['Lets you hatch soldiers', 'Soldiers bite 25% harder', 'Soldiers bite 50% harder'] },
   acid:    { name: 'Acid pit',    cost: [100, 160],         time: [16, 22], age: [1, 2], does: ['Lets you hatch spitters, who fight from range', 'Spitters reach 30% further'] },
-  gate:    { name: 'Stone gate',  cost: [80, 150],          time: [14, 20], age: [1, 2], does: ['Nest is tougher and bites back harder', 'Nest is tougher and bites back harder'] },
+  gate:    { name: 'Stone gate',  cost: [80, 150],          time: [14, 20], age: [1, 2], does: ['Nest is tougher and spits acid at attackers', 'Nest is tougher still and spits twice as fast'] },
 };
 
-export const NEST = { hp: 3200, gateHp: 1000, dmg: 13, gateDmg: 9, cd: 0.7, reach: 120, r: 46, sight: 330, regen: 4, cap: 20, larderCap: 15 };
+export const NEST = { hp: 3200, gateHp: 1000, dmg: 13, gateDmg: 9, cd: 0.7, reach: 120, r: 46, sight: 330, regen: 4, cap: 20, larderCap: 15, spit: { range: 240, dmg: 8, cd: 1.3 }, repair: 4 };
 
 // Powers the queen can use, each on its own timer.
 export const POWERS = {
@@ -73,18 +73,21 @@ export const SHOWER = { first: 170, every: 165, lasts: 30, wash: 9 };
 
 // Studied one at a time, without keeping the diggers busy.
 export const RESEARCH = {
-  attack: { name: 'Sharper bites',  cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Fighters hit 10% harder', 'Fighters hit 20% harder', 'Fighters hit 30% harder'] },
-  armor:  { name: 'Thicker shells', cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Your ants take 8% less damage', 'Your ants take 16% less damage', 'Your ants take 24% less damage'] },
+  attack: { name: 'Sharper bites',  cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['All your ants hit 10% harder', 'All your ants hit 20% harder', 'All your ants hit 30% harder'] },
+  armor:  { name: 'Thicker shells', cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters take 8% less damage', 'Workers and fighters take 16% less damage', 'Workers and fighters take 24% less damage'] },
+  legs:   { name: 'Quicker legs',   cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters walk 6% faster', 'Workers and fighters walk 12% faster', 'Workers and fighters walk 18% faster'] },
   forage: { name: 'Bigger loads',   cost: [90, 180],      time: [25, 40],     age: [0, 1],    does: ['Workers carry one more piece each trip', 'Workers carry two more pieces each trip'] },
   wings:  { name: 'Wings',          cost: [260],          time: [45],         age: [2],       does: ['Soldiers can fly over walls, rocks and water for a short time'] },
+  cloak:  { name: 'Scent cloak',    cost: [220],          time: [45],         age: [2],       does: ['Any of your ants can hide for a short time. Nothing can see or attack them until they bite'] },
 };
-export const STUDY = { attack: 0.1, armor: 0.08 };
+export const STUDY = { attack: 0.1, armor: 0.08, legs: 0.06 };
 
 // One special move for each kind of fighter, each ant on its own timer.
 export const MOVES = {
   fly:   { name: 'Fly',        by: 'soldier', cool: 45, lasts: 10, speed: 1.7, research: 'wings', does: 'Soldiers fly over anything for 10 seconds, and only acid can hit them. They land to fight' },
   burst: { name: 'Acid burst', by: 'spitter', cool: 18, r: 48, does: 'Each spitter\'s next shot splashes everyone near its target' },
   slam:  { name: 'Slam',       by: 'major',   cool: 20, r: 80, dmg: 32, does: 'Majors hit every enemy around them and knock them back' },
+  hide:  { name: 'Hide',       by: 'any',     cool: 45, lasts: 12, research: 'cloak', does: 'Ants vanish for 12 seconds. Nothing can see or attack them, until they bite' },
 };
 
 // What sets each kind of colony apart. Numbers multiply the ones in UNITS and NEST.
@@ -110,7 +113,7 @@ export const PIT = { r: 72, slow: 0.5, pull: 16 };
 export const CROSSING = { first: 300, every: 230, stay: 130 };
 
 // Wasps hit both colonies at once, in equal numbers, so a raid never decides who is ahead by luck.
-export const RAID = { first: 230, every: 130, warn: 8, size: 2, max: 6, stay: 26 };
+export const RAID = { first: 300, every: 180, warn: 10, size: 2, max: 4, stay: 18 };
 
 export const FOODS = {
   seeds:   { name: 'Seeds', amount: 200, r: 26 },

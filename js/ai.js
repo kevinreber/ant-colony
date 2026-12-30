@@ -44,8 +44,8 @@ export class RivalAI {
   study() {
     const g = this.game, me = this.team, c = g.colonies[me], r = c.research, spare = g.time > 420 ? 40 : 110;
     if (!c.chambers.den || g.time < 170 || this.threat()) return;
-    const known = r.attack + r.armor + r.forage + r.wings;
-    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'wings'].sort((a, b) => r[a] - r[b])) {
+    const known = Object.values(r).reduce((a, b) => a + b, 0);
+    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'legs', 'wings', 'cloak'].sort((a, b) => r[a] - r[b])) {
       const d = RESEARCH[k]; if (r[k] < d.cost.length && d.age[r[k]] <= c.age) { if (c.food >= d.cost[r[k]] + spare) g.learn(me, k); break; }
     }
     const mine = g.builds.filter(b => b.team === me), towers = mine.filter(b => b.kind === 'tower').length, hands = g.ants.filter(a => a.team === me && a.type === 'worker' && a.order.kind === 'gather' && !a.carry).slice(0, 3).map(a => a.id);
@@ -75,6 +75,7 @@ export class RivalAI {
     if (this.level.study < 4) return; const g = this.game, me = this.team, on = g.ants.filter(a => a.team === me && a.ready <= g.time && (a.target || a.block || a.order.kind === 'attack'));
     const of = t => on.filter(a => a.type === t).map(a => a.id);
     if (g.colonies[me].research.wings) { const stuck = on.filter(a => a.type === 'soldier' && a.block).map(a => a.id); if (stuck.length) g.move(me, 'fly', stuck); }
+    if (g.colonies[me].research.cloak) { const foe = g.colonies[1 - me], near = this.wave.filter(i => { const a = g.byId.get(i); return a && Math.hypot(a.x - foe.x, a.y - foe.y) < 520; }); if (near.length > 4 && near.length > this.wave.length / 2) g.move(me, 'hide', near); }
     if (of('spitter').length) g.move(me, 'burst', of('spitter')); if (of('major').length) g.move(me, 'slam', of('major'));
   }
   // Powers, used when they would matter.
@@ -90,7 +91,7 @@ export class RivalAI {
   }
   threat() {
     const g = this.game, homes = g.bases(this.team); let best = null, bd = 380;
-    for (const a of g.ants) if (a.team === 1 - this.team && a.type !== 'worker') for (const c of homes) { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
+    for (const a of g.ants) if (a.team === 1 - this.team && a.type !== 'worker' && !g.hidden(a)) for (const c of homes) { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
     return best;
   }
   fight() {

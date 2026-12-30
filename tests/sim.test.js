@@ -186,6 +186,17 @@ test('a new nest takes in food, hatches a second egg and adds room, but does not
   g.hatch(0, 'soldier'); g.hatch(0, 'soldier'); run(g, 1); assert.ok(c.queue[0].t > 0 && c.queue[1].t > 0);
   const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.bases(0).length, 2); g.hurt(c, 1e6, { type: 'soldier', team: 1 }); assert.equal(g.winner, 1);
 });
+test('workers fight when asked, repair the nest and buildings, and start at their rally food', () => {
+  const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), foe = g.spawn('worker', 1, 520, 1130); foe.order = { kind: 'hold', x: 520, y: 1130 };
+  g.command(0, ids, { fight: true, x: 500, y: 1140 }); run(g, 12); assert.ok(foe.hp <= 0); run(g, 12); assert.ok(ids.every(i => !g.byId.has(i) || g.byId.get(i).order.kind === 'gather'));
+  assert.equal(g.broken(0, c), null); const den = g.found(0, 'den'); den.done = 1; den.hp = 200; c.hp -= 100; c.hurtT = 1e9; den.hurtT = 1e9; g.command(0, ids, { repair: true }); run(g, 40); assert.equal(den.hp, den.maxHp); assert.equal(c.hp, c.maxHp);
+  const f = g.foods.find(q => q.x < 700 && !g.guarded(q)); c.workRally = { x: f.x, y: f.y, foodId: f.id }; g.hatch(0, 'worker'); const was = new Set(g.ants.map(a => a.id)); for (let i = 0; i < 300 && c.queue.length; i++) g.step(STEP); const w = g.ants.find(a => !was.has(a.id) && !a.team); assert.equal(w.order.foodId, f.id);
+});
+test('hidden ants are ignored until they bite, and a stone gate spits acid', () => {
+  const [g, c] = ready(), s = g.spawn('soldier', 0, 500, 700), foe = g.spawn('soldier', 1, 560, 700); foe.order = { kind: 'guard', x: 560, y: 700 }; assert.match(g.move(0, 'hide', [s.id]), /Research/); c.research.cloak = 1; assert.equal(g.move(0, 'hide', [s.id]), '');
+  run(g, 3); assert.equal(s.hp, s.maxHp); assert.equal(foe.hp, foe.maxHp); g.command(0, [s.id], { targetId: foe.id }); run(g, 3); assert.ok(!g.hidden(s)); assert.ok(foe.hp < foe.maxHp && s.hp < s.maxHp); assert.match(g.move(0, 'hide', [s.id]), /Ready in/);
+  const n = g.spawn('soldier', 1, c.x + 210, c.y); n.order = { kind: 'hold', x: n.x, y: n.y }; run(g, 2); assert.equal(n.hp, n.maxHp); c.chambers.gate = 1; run(g, 4); assert.ok(n.hp < n.maxHp);
+});
 test('builds, research and flight survive a save', () => {
   const [g, c] = ready(); g.build(0, 'tower', [{ x: 520, y: 950 }], [g.ants[0].id]); c.research.armor = 2; g.learn(0, 'attack'); run(g, 3);
   const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.builds.length, 1); assert.equal(h.byId.get(h.builds[0].id), h.builds[0]); assert.equal(h.colonies[0].research.armor, 2); assert.equal(h.colonies[0].study.key, 'attack'); run(h, 5);
