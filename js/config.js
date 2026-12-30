@@ -79,6 +79,9 @@ export const BUILD = { gap: 29, fromFoe: 440, fromNest: 95, repair: 22 };
 export const TERRAIN = { slope: 0.75, high: 1.2, sight: 1.35, wade: 0.55, flood: 0.38, stream: 27 };
 // Showers fall on the whole map. Scent washes away, streams swell and nothing can fly.
 export const SHOWER = { first: 170, every: 165, lasts: 30, wash: 9 };
+// Hot ground: damage a second to anything standing in lava, and how long before an eruption the ground shakes. ICE: speed, grip and glide.
+export const LAVA = { burn: 16, warn: 9 };
+export const ICE = { speed: 1.25, grip: 2.6, glide: 0.8, snow: 0.88 };
 
 // Studied one at a time, without keeping the diggers busy.
 export const RESEARCH = {
@@ -94,6 +97,8 @@ export const RESEARCH = {
 export const STUDY = { attack: 0.1, armor: 0.08, legs: 0.06, venom: 3, sick: 4, thorns: 0.3 };
 
 // One special move for each kind of fighter, each ant on its own timer.
+// Digging in: seconds to get under, how close an enemy must come before fighters burst out or anyone is noticed, and the surprise bite.
+export const DUG = { takes: 1, spring: 95, spot: 42, bite: 2 };
 export const MOVES = {
   fly:   { name: 'Fly',        by: 'soldier', cool: 45, lasts: 10, speed: 1.7, research: 'wings', does: 'Soldiers fly over anything for 10 seconds, and only acid can hit them. They land to fight' },
   burst: { name: 'Acid burst', by: 'spitter', cool: 18, r: 48, does: 'Each spitter\'s next shot splashes everyone near its target' },

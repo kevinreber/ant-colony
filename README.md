@@ -28,6 +28,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - With nothing selected, rally buttons choose where new fighters and workers go. A stone gate lets the nest spit acid.
 - A new nest takes in food, hatches one more egg at a time and holds 15 more ants. The match still ends when a home nest falls.
 - Research runs beside digging: sharper bites, thicker shells, quicker legs, bigger loads, wings, and a scent cloak that hides ants until they bite.
+- Ants and ground bugs can dig in to hide. Buried fighters burst out when an enemy comes close, and their first bite hits twice as hard. Fireflies spot them, and so does anyone who walks right over them.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, slower and tougher termites, or fire ants that swarm.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
@@ -39,6 +40,8 @@ npm run build      # pack everything into dist/ant-colony.html
 - Beetles guard large berries. Bites barely hurt them, but acid does.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
+- On the ice field, ants run faster but slide, and it snows instead of raining.
+- On the volcano, lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - You only see what your ants see.
 - A spider or a mantis guards the biggest meal, in the middle of most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.

@@ -1,6 +1,7 @@
 // Every battlefield. Lists hold one half of the map; the other half is mirrored through the centre, so it is always fair.
 // block: [x, y, radius, kind]. Kinds are rock, water, cabbage, pot and stump. food: [x, y, kind]. beetle: [x, y], with a large berry.
 // hill: [x, y, radius]. stream: points from the middle to an edge. ford: dry crossings, [x, y, radius].
+// ice: [x, y, radius] of slippery ground. weather: what a shower is, snow or lava instead of rain. On a lava map the streams burn.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
 const HOME = [[560, 1060, 'seeds'], [590, 1400, 'berry'], [170, 1010, 'seeds']];
@@ -63,9 +64,23 @@ export const MAPS = {
     food: [...HOME, [920, 900, 'seeds'], [420, 500, 'berry'], [700, 260, 'seeds'], [1420, 1440, 'seeds']],
     beetle: [[940, 1420]],
   },
+  ice: {
+    theme: { base: '#d3e2ec', light: '255,255,255', dark: '118,152,186', grit: ['#b4cbdc', '#ffffff', '#a3bfd4', '#eef6fb', '#c2d6e4'], litter: 'snow', grass: 26, blades: ['#7fa08c', '#a9c4b2', '#5f8672', '#dcebe4'] }, spider: true, biscuit: true,
+    weather: 'snow', showers: true, hill: [[430, 740, 110]], ice: [[1200, 800, 240], [690, 960, 125], [930, 1370, 100]],
+    block: [[620, 690, 62, 'pine'], [900, 600, 60, 'berg'], [980, 1110, 58, 'berg'], [780, 1190, 52, 'pine'], [250, 780, 46, 'pine'], [900, 270, 60, 'pine'], [1160, 1440, 58, 'berg']],
+    food: [...HOME, [860, 960, 'seeds'], [420, 510, 'berry'], [700, 260, 'seeds'], [1230, 1230, 'berry']],
+    beetle: [[1040, 1300]],
+  },
+  lava: {
+    theme: { base: '#a87867', light: '214,162,140', dark: '66,36,42', grit: ['#7d5148', '#c79885', '#6a433f', '#d9ae9b', '#8c5b50'], litter: 'ash', grass: 0, blades: ['#4a3432', '#6b4a44', '#382625', '#7e5950'], bare: true }, spider: true, biscuit: true,
+    weather: 'lava', showers: true, hill: [[450, 850, 110]], stream: [[1200, 800], [1085, 970], [1055, 1140], [1085, 1310], [1110, 1470], [1100, 1620]], ford: [[1200, 800, 110], [1060, 1205, 66], [1110, 1520, 58]],
+    block: [[760, 1010, 66, 'magma'], [620, 690, 58, 'basalt'], [950, 560, 64, 'basalt'], [850, 1270, 50, 'basalt'], [250, 760, 45, 'basalt'], [900, 270, 58, 'magma'], [1260, 1150, 52, 'basalt']],
+    food: [...HOME, [920, 1120, 'seeds'], [420, 520, 'berry'], [770, 520, 'seeds'], [1250, 1400, 'berry'], [1180, 1010, 'berry']],
+    beetle: [[940, 1430]],
+  },
 };
 
-export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetable patch', pond: 'Pond', roses: 'Rose bed', stump: 'Old stump', lawn: 'Great lawn' };
+export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetable patch', pond: 'Pond', roses: 'Rose bed', stump: 'Old stump', lawn: 'Great lawn', ice: 'Ice field', lava: 'Volcano' };
 
 const turned = list => list.map(([x, y, ...rest]) => [2400 - x, 1600 - y, ...rest]);
 // The full terrain of a map: both halves of the hills and crossings, and each stream as a smooth line of points.
@@ -81,5 +96,5 @@ export function terrain(name) {
     }
     line.push(P[P.length - 1]); streams.push(line, turned(line));
   }
-  return done[name] = { hills: both(M.hill), fords: both(M.ford), streams };
+  return done[name] = { hills: both(M.hill), fords: both(M.ford), ice: both(M.ice), streams };
 }

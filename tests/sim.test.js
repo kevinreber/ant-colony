@@ -253,3 +253,23 @@ test('night comes and goes, and not in the lesson garden', () => {
   const [g] = camp(); assert.equal(g.night(), 0); g.time = 230; assert.equal(g.night(), 1); g.time = 300; assert.equal(g.night(), 0); const q = new Game({ map: 'step' }); q.time = 230; assert.equal(q.night(), 0); assert.equal(q.posts.length, 0);
   g.time = 230; const f = g.spawn('firefly', 0, 600, 700), e = g.spawn('soldier', 1, 660, 700); e.shy = 0; assert.ok(g.lit(e, 0)); assert.ok(!g.lit({ x: 1500, y: 200 }, 0)); f.hp = 0; assert.ok(!g.lit(e, 0));
 });
+
+test('ants cross lava only where it is safe, and an eruption burns the outer crossings', () => {
+  const walk = (from, to, at = 0) => { const g = new Game({ map: 'lava' }); g.ants = []; g.foods = []; g.colonies.forEach(c => { c.gather = 0; }); g.time = at; const s = g.spawn('soldier', 0, from.x, from.y); g.command(0, [s.id], to); let t = 0; while (Math.hypot(s.x - to.x, s.y - to.y) > 40 && t < 60) { g.step(STEP); t += STEP; } return [s, t, g]; };
+  for (const [a, b] of [[[900, 1050], [1350, 1300]], [[560, 1180], [1700, 1000]], [[950, 1340], [1230, 1520]], [[1500, 900], [700, 1250]]]) { const [s, t] = walk({ x: a[0], y: a[1] }, { x: b[0], y: b[1] }); assert.ok(t < 60, `${a} to ${b} took too long, at ${s.x},${s.y}`); assert.equal(s.hp, s.maxHp); }
+  const [s, t, g] = walk({ x: 900, y: 1200 }, { x: 1300, y: 1200 }, 171); assert.ok(g.wet > 0); assert.ok(t < 60 && s.hp === s.maxHp);
+  const h = new Game({ map: 'lava' }), q = h.spawn('soldier', 0, 1060, 1205); q.order = { kind: 'hold', x: q.x, y: q.y }; h.time = 168; run(h, 5); assert.ok(h.erupting() && !h.raining()); assert.ok(q.hp < q.maxHp); h.colonies[0].age = 2; h.colonies[0].food = 999; assert.match(h.canBuild(0, 'tower', 1060, 1205), /Lava|see/);
+});
+test('ice makes ants fast but slow to turn and stop', () => {
+  const g = new Game({ map: 'ice' }); g.ants = []; const s = g.spawn('soldier', 0, 1050, 840), top = UNITS.soldier.speed; g.command(0, [s.id], { x: 1350, y: 840 }); run(g, 1); assert.ok(s.x - 1050 > top * 1.1); assert.ok(s.glide > 0);
+  s.order = { kind: 'hold', x: s.x, y: s.y }; const x = s.x; let far = x; for (let i = 0; i < 20; i++) { g.step(STEP); far = Math.max(far, s.x); } assert.ok(far > x + 6, `${far - x}`); run(g, 4); const at = s.x; run(g, 2); assert.ok(Math.abs(s.x - at) < 3, 'comes to rest');
+});
+
+test('buried ants are hidden, ambush what comes close and answer new orders', () => {
+  const [g] = camp(), s = g.spawn('soldier', 0, 560, 700), w = g.spawn('worker', 0, 700, 700), b = g.spawn('bee', 0, 600, 640); g.command(0, [s.id, w.id, b.id], { dig: 'in' }); assert.equal(b.order.kind, 'gather'); b.hp = 0; run(g, 2); assert.ok(g.dug(s) && g.dug(w) && g.unseen(s, 1));
+  const e = g.spawn('soldier', 1, 560, 860); e.order = { kind: 'guard', x: 560, y: 860 }; e.maxHp = e.hp = 1000; run(g, 2); assert.ok(g.dug(s)); assert.equal(s.hp, s.maxHp); assert.equal(e.target, null);
+  const one = pounce => { const [g] = camp(), s = g.spawn('soldier', 0, 560, 700); if (pounce) s.pounce = 1e9; return g.bite(s); }; assert.ok(one(true) > one(false) * 1.9);
+  e.order = { kind: 'move', x: 560, y: 640, path: [] }; let up = 0; for (let i = 0; i < 200 && !up; i++) { g.step(STEP); if (!g.dug(s)) up = 1; } assert.ok(up); run(g, 2); assert.ok(e.hp < 1000);
+  g.command(0, [w.id], { gather: true }); assert.ok(!g.dug(w)); g.command(0, [w.id], { dig: 'in' }); run(g, 2); const f = g.spawn('firefly', 1, 800, 700); assert.ok(!g.unseen(w, 1)); f.hp = 0;
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.ok(h.dug(h.byId.get(w.id))); h.command(0, [w.id], { dig: 'up' }); assert.ok(!h.dug(h.byId.get(w.id)));
+});

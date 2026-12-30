@@ -121,6 +121,8 @@ export class RivalAI {
       const post = g.posts.filter(p => p.owner !== me).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], spare = home.filter(a => !a.target);
       this.postAt = g.time + 45; if (post && spare.length >= 6) { this.squad = spare.slice(0, 4).map(a => a.id); g.command(me, this.squad, { x: post.x, y: post.y + 45 }); }
     }
+    // Fighters left at an outpost it holds dig in and wait for visitors.
+    if (this.level.study >= 4 && !t) { const own = g.posts.filter(p => p.owner === me), wait = this.squad.filter(id => { const a = g.byId.get(id); return a.order.kind === 'guard' && !a.target && own.some(p => Math.hypot(p.x - a.x, p.y - a.y) < 90); }); if (wait.length) g.command(me, wait, { dig: 'in' }); }
     if (!t && g.time > this.level.firstWave && home.length >= this.waveSize) {
       // Go around the spider, by one side and then the other.
       this.lane = 1 - this.lane;

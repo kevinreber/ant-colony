@@ -51,7 +51,7 @@ const HOW = touch => `<dl class="how">${(touch ? [
   ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['Drag and pinch', 'move and zoom the view'], ['Long-press', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
 ] : [
   ['F, then click', 'sends your whole army somewhere, or at an enemy'], ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use W, A, S, D and the wheel'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['T, Y, U, I', 'use the queen\'s powers'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['R, Space, Esc', 'retreat, go back to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'], ['Right-click', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
-]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Each chamber stands beside your nest, and losing one costs you a level of it. The Bugs tab opens once you are a mound. Hold the ground by an aphid farm for steady food. At night everyone sees less, except near a firefly. Antlions hide under sand pits and drag in fighters who cross. A centipede crosses the bigger maps every few minutes, and it is a feast if you can kill it. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down, except at the stony crossings, and rain makes them worse.</p>`;
+]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Each chamber stands beside your nest, and losing one costs you a level of it. The Bugs tab opens once you are a mound. Hold the ground by an aphid farm for steady food. At night everyone sees less, except near a firefly. Dig in to hide ants under the ground or set an ambush. Antlions hide under sand pits and drag in fighters who cross. A centipede crosses the bigger maps every few minutes, and it is a feast if you can kill it. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down, except at the stony crossings, and rain makes them worse.</p>`;
 const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard: 'Gathers 25% more and attacks early' };
 const levels = () => `<div class="levels">${Object.entries(LEVELS).filter(([, l]) => l.menu).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
 const foes = () => `<div class="foes">${['red', 'fire', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${{ red: 'Red ants', fire: 'Fire ants', termite: 'Termites' }[k]}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
@@ -168,6 +168,7 @@ const ACTS = {
   burst:   { by: 'spitter', key: 'l', move: 'burst', icon: '<circle cx="15" cy="15" r="6" fill="#a5e01f"/><g fill="#d8ff3e"><circle cx="15" cy="4" r="2.6"/><circle cx="25" cy="11" r="2.6"/><circle cx="22" cy="24" r="2.6"/><circle cx="8" cy="24" r="2.6"/><circle cx="5" cy="11" r="2.6"/></g>' },
   web:     { by: 'weaver', key: '', move: 'web', icon: '<g fill="none" stroke="#fff" stroke-width="1.800"><path d="M15 2v26M2 15h26M6 6l18 18M24 6L6 24"/><path d="M15 6l6 3 3 6-3 6-6 3-6-3-3-6 3-6zM15 11l3 1 1 3-1 3-3 1-3-1-1-3 1-3z"/></g>' },
   slam:    { by: 'major', key: 'o', move: 'slam', icon: '<path d="M15 2l3.500 8 8-3-3.500 8 5 6-8 .5L15 28l-5-6.500-8-.5 5-6L3.500 7l8 3z" fill="#ff9a4a"/>' },
+  dig:     { by: 'any', key: '', name: 'Dig in', icon: '<path d="M1 27Q5 15 15 15t14 12z" fill="#c98544"/><path d="M11 15Q10 7 5 5M19 15Q20 7 25 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><circle cx="11.500" cy="19" r="2" fill="#fff"/><circle cx="18.500" cy="19" r="2" fill="#fff"/>', does: 'Hide under the ground. Fighters burst out when an enemy comes close, and the first bite hits twice as hard' },
   hide:    { by: 'any', key: '', move: 'hide', icon: '<path d="M2 15q13-13 26 0-13 13-26 0z" fill="#d9c7f2"/><circle cx="15" cy="15" r="5" fill="#4a3350"/><path d="M4 26L26 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/>' },
   rallyF:  { by: 'nobody', key: '', name: 'Set fighter rally', icon: '<path d="M8 28V3" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M9 3l17 7-17 7z" fill="#3f7bff"/>', does: 'Pick where new fighters gather when they hatch' },
   rallyW:  { by: 'nobody', key: '', name: 'Set worker rally', icon: '<path d="M8 28V3" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M9 3l17 7-17 7z" fill="#ffd23c"/>', does: 'Pick where new workers go when they hatch. Pick food and they start on it' },
@@ -182,15 +183,15 @@ function acts(n) {
   $('acts').style.bottom = `${$('squad').offsetHeight + 30}px`;
   for (const b of $('acts').lastChild.children) {
     const k = b.dataset.act, a = ACTS[k], m = MOVES[a.move], d = BUILDS[k];
-    b.hidden = none ? a.by !== 'nobody' : (k === 'repair' && !torn) || (k === 'hide' && c.age < 2) || !(a.by === 'any' || (a.by === 'fighter' ? fight : a.by === 'worker' ? only : n[a.by])); if (b.hidden) continue;
-    let need = '', off = false, p = 0;
+    b.hidden = none ? a.by !== 'nobody' : (k === 'repair' && !torn) || (k === 'hide' && c.age < 2) || (k === 'dig' && all.every(q => UNITS[q.type].flies)) || !(a.by === 'any' || (a.by === 'fighter' ? fight : a.by === 'worker' ? only : n[a.by])); if (b.hidden) continue;
+    let need = '', off = false, p = 0; const up = k === 'dig' && all.filter(q => !UNITS[q.type].flies).every(q => q.order.kind === 'dug'); if (k === 'dig') put(b.children[1], up ? 'Come up' : 'Dig in');
     if (d) { off = d.age > c.age || c.food < d.cost; need = d.age > c.age ? `Grow into a ${AGES[d.age].name.toLowerCase()} first` : c.food < d.cost ? `Needs ${Math.ceil(d.cost - c.food)} more food` : `${d.cost} food${k === 'wall' ? ' for each piece' : ''}`; }
     if (m) {
       const own = all.filter(q => m.by === 'any' || q.type === m.by), left = Math.max(0, Math.min(...own.map(q => (k === 'hide' ? q.shy : q.ready) || 0)) - game.time), locked = m.research && !c.research[m.research];
       off = locked || left > 0; p = locked ? 0 : left / m.cool * 100; need = locked ? `Research ${RESEARCH[m.research].name.toLowerCase()} first` : left ? `Ready in ${Math.ceil(left)} seconds` : 'Ready';
     }
     b.classList.toggle('off', !!off); b.lastChild.style.setProperty('--p', `${p}%`); b.setAttribute('aria-pressed', String(ui.aim === k));
-    tip(b, a.name || m.name, a.key.toUpperCase(), a.does || (m || d).does, need, !off);
+    tip(b, up ? 'Come up' : a.name || m.name, a.key.toUpperCase(), up ? 'Climb back out of the ground' : a.does || (m || d).does, need, !off);
   }
 }
 const verb = () => (isTouch() ? 'Tap' : 'Click');
@@ -208,6 +209,7 @@ function act(k) {
     if (ui.aim === k) aimAt(false);
     else { const d = BUILDS[k], c = game.colonies[PLAYER]; no = d.age > c.age ? `Grow into a ${AGES[d.age].name.toLowerCase()} first` : c.food < d.cost ? `Need ${d.cost} food` : ''; if (!no) { aimAt(k); toast(k === 'wall' ? 'Drag across the ground to draw a wall'  : `${verb()} where the ${k === 'nest' ? 'new nest should go. Near food is best' : 'tower should stand'}`); } }
   } else if (k === 'fight') { if (ui.aim === k) aimAt(false); else { aimAt(k); toast(`${verb()} where the workers should fight`); } }
+  else if (k === 'dig') { const L = able.filter(q => !UNITS[q.type].flies), up = L.every(q => q.order.kind === 'dug'); if (!up && !L.some(q => game.canDig(q))) no = 'The ground is too hard or wet to dig here'; else { game.command(PLAYER, L.map(q => q.id), { dig: up ? 'up' : 'in' }); play('order'); toast(up ? 'Up they come' : L.some(q => !hand(q.type)) ? 'Digging in. They burst out when an enemy comes close' : 'Digging in. They stay hidden until you call them up'); } }
   else if (k === 'repair') { game.command(PLAYER, ids, { repair: true }); play('order'); toast('Workers are off to repair'); }
   else if (k === 'patrol') { if (ui.aim === k) aimAt(false); else { aimAt(k); toast(`${verb()} the far end of the patrol`); } }
   else if (a.move) { no = game.move(PLAYER, a.move, ids); if (!no) { play('power'); toast(MOVES[a.move].does); } }
@@ -388,7 +390,7 @@ function squad(what) {
 $('squad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) squad(b.dataset.sel); });
 function at(p, pad = 6) {
   let best = null, bd = 1e9; pad /= view.cam.z;
-  for (const a of game.ants) { if (a.team && (!game.canSee(PLAYER, a.x, a.y) || game.hidden(a))) continue; const d = Math.hypot(a.x - p.x, a.y - p.y) - a.r - pad; if (d < 0 && d < bd) { bd = d; best = a; } }
+  for (const a of game.ants) { if (a.team && (!game.canSee(PLAYER, a.x, a.y) || game.unseen(a, PLAYER))) continue; const d = Math.hypot(a.x - p.x, a.y - p.y) - a.r - pad; if (d < 0 && d < bd) { bd = d; best = a; } }
   if (best) return best;
   for (const b of game.builds) if (Math.hypot(b.x - p.x, b.y - p.y - (b.kind === 'tower' ? 18 : 0)) < b.r + 8 + pad || (b.kind === 'tower' && Math.abs(b.x - p.x) < b.r && p.y < b.y && p.y > b.y - 62)) { if (!b.team || game.canSee(PLAYER, b.x, b.y)) return b; }
   for (const c of game.colonies) if (Math.hypot(c.x - p.x, c.y - p.y) < 62 && (!c.id || game.knows(PLAYER, c.x, c.y))) return c;
@@ -510,7 +512,8 @@ function hear() {
     else if (e.kind === 'post') { if (e.team === PLAYER) { play('win'); view.say(e.x, e.y + 40, 'Aphid farm taken'); toast('The aphid farm is yours. It brings in food while you hold it'); } else if (e.was === PLAYER) { play('alarm'); toast('You lost an aphid farm', true, e); } }
     else if (e.kind === 'night') toast('Night falls. Everyone sees less, except near a firefly');
     else if (e.kind === 'dawn') toast('The sun is up again');
-    else if (e.kind === 'shower') { toast('Rain! Scent trails wash away, streams swell and nothing can fly'); play('rain'); }
+    else if (e.kind === 'shower') { const w = game.hot ? 2 : game.map === 'ice' ? 1 : 0; toast(['Rain! Scent trails wash away, streams swell and winged soldiers land', 'Snow! Scent trails vanish, everyone slows and winged soldiers land', 'Eruption! Lava covers every crossing but the middle one'][w], w === 2); play(w === 2 ? 'alarm' : 'rain'); }
+    else if (e.kind === 'rumble') { play('alarm'); toast('The ground shakes. Get off the outer crossings before the lava rises', true); }
     else if (e.kind === 'hatch' && !e.team) play('hatch');
     else if (e.kind === 'die' && e.team < 2) { if (view.shown(e.x, e.y)) play('die'); }
     else if (e.kind === 'built' && !e.team) { play('dug'); if (e.what === 'tower') toast('Your tower is ready'); if (e.what === 'hole') { play('win'); toast('Your tunnel is open. Ants use it whenever it is quicker'); } if (e.what === 'nest') { play('win'); view.say(e.x, e.y, 'New nest'); toast('Your new nest is open. Workers drop food there, and eggs hatch there too'); } }
