@@ -3,6 +3,8 @@ import { Game, hand } from './sim.js';
 import { RivalAI } from './ai.js';
 import { Renderer, antSprite, allySprite, antPortrait, mapPicture, mapPreview, teamDot, TEAMS } from './render.js';
 import { GARDENS, TRAITS, fresh, offer, starsFor } from './campaign.js';
+import { challenge, setup, open, dayOf, dateOf, streak, better, asked, message, tryWord, TWISTS } from './daily.js';
+import { postcard } from './postcard.js';
 import { Coach } from './coach.js';
 import { brass } from './logo.js';
 import { SCENES, LASTS, stage, feed } from './title.js';
@@ -21,7 +23,7 @@ const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'maj
 // rivals: how many colonies to face in a single battle. foes: what kind each of them is. slot: the one being dressed.
 let own = 'black', foes = ['red', 'fire', 'termite'], rivals = 1, slot = 0, field = 'meadow', size = 'large', zapAt = 0, dustAt = 0, singeAt = 0, gnomes = false;
 // What to call a rival: by its kind when there is one, by its color when there are more.
-const crowd = () => game.colonies.length > 2, tag = id => (crowd() ? TEAMS[wear()[id]].name.toLowerCase() : KINDS[game.colonies[id].kind].adj), SAVE = 'ants-match-4';
+const crowd = () => game.colonies.length > 2, tag = id => (crowd() ? TEAMS[wear()[id]].name.toLowerCase() : KINDS[game.colonies[id].kind].adj), SAVE = 'ants-match-4', DAILY = 'ants-daily-4';
 let autoRich = true;
 // A phone: a finger for a pointer, and a short side too small for the desktop layout. Tablets keep the full one.
 const small = matchMedia('(pointer: coarse) and (max-width: 540px), (pointer: coarse) and (max-height: 540px)'); let phone = small.matches, sheet = '';
@@ -30,20 +32,21 @@ view.bars = false; try { view.bars = localStorage.getItem('ants-bars') === 'all'
 try { const g = localStorage.getItem('ants-graphics'); if (g) { autoRich = false; view.rich = g === 'high'; } } catch { /* storage may be blocked */ }
 
 // ---------- matches ----------
-// what: { level, foe } for a single battle, or { garden } for a step of the campaign.
+// what: { level, foe } for a single battle, { garden } for a step of the campaign, or { daily } for the challenge with that number.
 function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
   mode = kind; match = what; paused = false; endT = zapAt = dustAt = singeAt = 0; gnomes = false; groups = saved?.groups || {}; alarm = { t: 0 }; ui.selected.clear(); $('banner').hidden = true; ui.box = null; ui.hover = null; ui.aim = false; ui.plan = null;
   coach.stop(); hideTip(); toast('');
-  const demo = kind === 'menu', G = GARDENS[what.garden]; if (G) { match.level = G.level; match.foe = G.foe; }
+  const demo = kind === 'menu', G = GARDENS[what.garden], C = challenge(what.daily || 1), D = !!what.daily; if (G) { match.level = G.level; match.foe = G.foe; }
+  if (D) { match = { daily: C.n, today: saved ? what.today : C.n === dayOf(), level: C.level, own: C.own, foe: C.foe, par: C.par }; if (!saved) { (log[C.n] ||= { tries: 0 }).tries++; store.set('ants-daily', log); } }
   const lv = LEVELS[match.level];
-  game = demo ? stage(scene) : saved ? Game.load(saved.game) : new Game({ seed: (Math.random() * 1e9) | 0, gather: [1, lv.gather, lv.gather, lv.gather], kinds: [match.own || 'black', ...(match.foes || [match.foe])], map: G ? G.map : what.map || 'meadow', size: G ? 'small' : what.size || 'small', traits: G ? campaign.traits : {} });
+  game = demo ? stage(scene) : saved ? Game.load(saved.game) : D ? open(new Game(setup(C)), C) : new Game({ seed: (Math.random() * 1e9) | 0, gather: [1, lv.gather, lv.gather, lv.gather], kinds: [match.own || 'black', ...(match.foes || [match.foe])], map: G ? G.map : what.map || 'meadow', size: G ? 'small' : what.size || 'small', traits: G ? campaign.traits : {} });
   ais = demo ? [] : game.colonies.slice(1).map(c => new RivalAI(game, c.id, match.level));
   if (saved) [saved.ai].flat().forEach((a, i) => Object.assign(ais[i], a));
   app.classList.toggle('square', WORLD.four); mini.width = WORLD.four ? 260 : 300; mini.height = WORLD.four ? 260 : 200; $('foebar').innerHTML = '<i></i>'.repeat(game.colonies.length - 1);
   app.classList.toggle('menu', demo); [view.head, view.foot] = phone && !demo ? [50, 130] : [0, 0]; view.fogOn = !demo; view.film = demo; view.colours = demo ? null : wear(); view.start(game); view.resize();
   const c = game.colonies[PLAYER]; if (demo) film(); else { Object.assign(view.cam, { x: c.x + 60, y: c.y - 40, z: phone ? 0.75 : innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam(); }
   rate = { t: game.time, was: c.stats.gathered, leaf: c.stats.leaves, v: 0 }; put($('rate'), ''); put($('leafrate'), ''); if (!demo) keep(); showPause(); buildNest(); panel();
-  if (demo) home(); else { $('veil').hidden = true; cv.focus(); if (!saved) { if (G) banner(G.name, G.about); if (what.garden === 0) coach.start(); else if (!store.get('ants-leaves')) { store.set('ants-leaves', 1); setTimeout(() => { if (mode === 'play') toast('New here: leaves. Workers cut them from leafy plants to pay for building, research and bigger chambers'); }, 4500); } } }
+  if (demo) home(); else { $('veil').hidden = true; cv.focus(); if (!saved) { if (G) banner(G.name, G.about); if (D) banner(`Daily challenge #${C.n}`, `${TWISTS[C.twist].name}: ${low(TWISTS[C.twist].does)}`); if (what.garden === 0) coach.start(); else if (!store.get('ants-leaves')) { store.set('ants-leaves', 1); setTimeout(() => { if (mode === 'play') toast('New here: leaves. Workers cut them from leafy plants to pay for building, research and bigger chambers'); }, 4500); } } }
 }
 const tick = () => { for (const a of ais) a.step(STEP); if (mode === 'menu') feed(game); game.step(STEP); };
 // ---------- the battles behind the title ----------
@@ -71,9 +74,11 @@ if ([1, 2, 3].includes(store.get('ants-rivals'))) rivals = store.get('ants-rival
 const tint = { on: false, mine: 'blue', theirs: 'orange', ...store.get('ants-colours') };
 if (!TEAMS[tint.mine] || !TEAMS[tint.theirs] || tint.mine === tint.theirs) Object.assign(tint, { mine: 'blue', theirs: 'orange' });
 let campaign = { ...fresh(), ...store.get('ants-campaign') };
+// Daily results by number: { tries, best, day }. day: won on the day itself, which is what a streak counts.
+const log = store.get('ants-daily') || {}, low = s => s[0].toLowerCase() + s.slice(1);
 // The match is saved as you play, so a reload or an update never loses it.
-function keep() { if (mode === 'play' && game.winner === null) store.set(SAVE, { match, game: game.save(), ai: ais.map(a => a.save()), coach: coach.step, groups }); }
-function kept() { const s = store.get(SAVE); return s && s.match && LEVELS[s.match.level] && s.game.ants.length && MAPS[s.game.map] && (!GARDENS[s.match.garden] || GARDENS[s.match.garden].map === s.game.map) ? s : null; }
+function keep() { if (mode === 'play' && game.winner === null) store.set(match.daily ? DAILY : SAVE, { match, game: game.save(), ai: ais.map(a => a.save()), coach: coach.step, groups }); }
+function kept(slot = SAVE) { const s = store.get(slot); return s && s.match && LEVELS[s.match.level] && s.game.ants.length && MAPS[s.game.map] && (!GARDENS[s.match.garden] || GARDENS[s.match.garden].map === s.game.map) ? s : null; }
 
 // ---------- menus ----------
 const isTouch = () => matchMedia('(pointer: coarse)').matches;
@@ -129,13 +134,62 @@ let shownLogo = false; // the letters are carried in only once, when the page op
 function home() {
   const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()], all = won === GARDENS.length, old = s || won;
   const lead = s ? ['continue', 'Continue', `${GARDENS[s.match.garden]?.name || `${MAP_NAMES[s.game.map]}, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)} played`] : all ? ['campaign', 'Continue', 'Every garden is yours. Go back for more stars'] : won ? ['next', 'Continue', campaign.pick ? 'Choose a trait for your colony' : `${g.name}, garden ${won + 1} of ${GARDENS.length}`] : ['next', 'Play', 'Learn as you go in the first garden'];
-  card(`<h1>${brass(!shownLogo, still.matches)}</h1><p class="hook"><span>Start with one nest.</span> <span>Take over the garden.</span> <em>Then the moon.</em></p><div class="choices">${button(...lead, true)}</div><div class="more">${old && !(all && !s) ? '<button data-go="campaign">Campaign</button>' : ''}<button data-go="battle">Single battle</button><button data-go="how">How to play</button></div><p class="plain">Free in your browser. No sign-up, no ads, nothing to download.</p><button class="back tuneon" data-tune="next"></button><p id="where" aria-hidden="true"></p>`, false, true); showTune(); caption(); shownLogo = true;
+  card(`<h1>${brass(!shownLogo, still.matches)}</h1><p class="hook"><span>Start with one nest.</span> <span>Take over the garden.</span> <em>Then the moon.</em></p><div class="choices">${button(...lead, true)}</div><div class="more">${todayRow()}${old && !(all && !s) ? '<button data-go="campaign">Campaign</button>' : ''}<button data-go="battle">Single battle</button><button data-go="how">How to play</button></div><p class="plain">Free in your browser. No sign-up, no ads, nothing to download.</p><button class="back tuneon" data-tune="next"></button><p id="where" aria-hidden="true"></p>`, false, true); showTune(); caption(); shownLogo = true;
 }
 // What the Customize row says while it is closed.
 const outfit = () => `${KIND_NAMES[own]} against ${listed(foes.slice(0, rivals).map(k => KIND_NAMES[k].toLowerCase()))}, ${wear() ? 'team' : 'natural'} colors`;
 let dressing = false;
 const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Map</h2>${fields()}<div id="sizebox">${sizes()}</div>${counts()}</div><div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div><details class="custom"${dressing ? ' open' : ''}><summary><b>Customize</b><span id="outfit">${outfit()}</span></summary><div class="dress">${sides()}${colours()}</div></details><h2>Choose a difficulty to start</h2>${levels()}`, true);
 const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
+// ---------- the daily challenge ----------
+let day = 0, friend = asked(location.search, dayOf()); // day: the challenge on show. friend: what the link that opened the page asks for
+const toNext = () => { const d = new Date(), m = Math.max(1, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 6e4)); return m < 60 ? many(m, 'minute') : many(Math.round(m / 60), 'hour'); };
+function todayRow() {
+  const n = dayOf(), C = challenge(n), b = log[n]?.best, s = keptDay(n);
+  return `<button data-go="today" class="daily"><b>Daily challenge</b><span>${s ? `Continue, ${clock(s.game.time)} played` : b?.won ? `Won in ${clock(b.time)}. Next in ${toNext()}` : `${MAP_NAMES[C.map]}, ${low(TWISTS[C.twist].name)}`}</span></button>`;
+}
+const keptDay = n => { const s = kept(DAILY); return s?.match.daily === n ? s : null; };
+const GOALS = par => ['Win the match', `Win within ${par} minutes`, 'Keep your nest above half health'];
+function daily(n = dayOf()) {
+  day = n; const C = challenge(n), T = TWISTS[C.twist], today = dayOf(), old = n < today, best = log[n]?.best, s = keptDay(n), run = streak(log, today), t = friend?.n === n ? friend.t : 0;
+  card(`<button class="back" data-go="home">Back</button><h1>${old ? 'Past challenge' : 'Daily challenge'}</h1><p class="when">#${n}, ${dateOf(n)}${run > 1 && !old ? `<span>${run} days won in a row</span>` : ''}</p>
+  ${t ? `<p class="dare">Your friend won in ${clock(t)}. ${best?.won ? best.time < t ? 'You beat it!' : 'Can you beat it?' : 'Can you beat it?'}</p>` : ''}
+  <div class="day"><canvas id="dayview" width="720" height="480" role="img" aria-label="The whole map from above"></canvas><div><dl><dt>Today's rule</dt><dd><b>${T.name}</b>${T.does}. It counts for both sides.</dd><dt>Map</dt><dd>${MAP_NAMES[C.map]}</dd><dt>You</dt><dd>${KIND_NAMES[C.own]}</dd><dt>Rival</dt><dd>${KIND_NAMES[C.foe]}, ${low(LEVELS[C.level].name)}</dd></dl></div></div>
+  <ul class="goals">${GOALS(C.par).map((g, i) => `<li>${STAR(best?.won && best.stars[i])}${g}</li>`).join('')}</ul>
+  ${best ? `<p class="best">Your best: ${best.won ? `won in ${clock(best.time)} ${tryWord(best.try)}` : `held out for ${clock(best.time)}`}</p>` : ''}
+  <div class="row">${s ? `<button class="go" data-go="dayon">Continue, ${clock(s.game.time)} played</button><button class="go alt" data-go="dayplay">Start over</button>` : `<button class="go" data-go="dayplay">${best ? 'Play again' : 'Play'}</button>`}${best ? '<button class="go alt" data-go="daycard">Share your result</button>' : ''}${old ? '<button class="go alt" data-go="today">Today\'s challenge</button>' : ''}</div>
+  <p class="plain">${campaign.stars.length || best ? old ? 'Past challenges do not count toward your days in a row.' : `Everyone plays this same battle today. The next one comes in ${toNext()}.` : 'New to the game? <button class="link" data-start="0">Learn in the first garden</button>'}</p>`, true);
+  if (old) $('card').querySelector('.day dt').textContent = 'The rule';
+  const p = open(new Game(setup(C)), C); mapPreview($('dayview'), p, [teamDot(C.own, tint.on ? tint.mine : null), teamDot(C.foe, tint.on ? tint.theirs : null)]); game?.fit();
+}
+// The picture to send, with its buttons. r: the result it shows.
+let sending = null;
+const shareBox = n => `<div class="share"><canvas id="postcard" width="1080" height="1080"></canvas><div><h2>Challenge a friend</h2><p>They get the same map and the same rule${n < dayOf() ? '' : ' today'}.</p><button class="go" data-share="send">${isTouch() && navigator.share ? 'Share' : 'Copy result and link'}</button><button class="go alt" data-share="save">Save picture</button><p class="sent" role="status"></p></div></div>`;
+async function drawShare(n, r) {
+  const C = challenge(n), c = $('postcard'), S = sending = { n, text: message(C, r), file: null };
+  // The file is made ahead of time, because browsers only allow sharing right after a press.
+  await postcard(c, C, r); c.toBlob(b => { if (b) S.file = new File([b], `ant-colony-daily-${n}.png`, { type: 'image/png' }); });
+}
+async function share(how) {
+  const S = sending, say = t => { const p = $('card').querySelector('.sent'); if (p) p.textContent = t; }; if (!S) return;
+  if (how === 'save') { if (!S.file) { say('The picture is not ready yet. Try again in a moment'); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(S.file); a.download = S.file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return; }
+  if (isTouch() && navigator.share) {
+    const all = S.file && navigator.canShare?.({ files: [S.file] }) ? { files: [S.file], text: S.text } : { text: S.text };
+    try { await navigator.share(all); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(S.text); say('Copied. Paste it in a message to a friend'); }
+  catch { // some pages may not touch the clipboard, so show the words instead
+    say('Copy this and send it to a friend:'); const box = document.createElement('textarea'); box.readOnly = true; box.rows = 5; box.value = S.text; box.setAttribute('aria-label', 'Your result'); $('card').querySelector('.sent').append(box); box.select();
+  }
+}
+function dayCard(n = day) { const r = log[n]?.best; if (!r) { daily(n); return; } card(`<button class="back" data-go="dayback">Back</button><h1>Your result</h1>${shareBox(n)}`, true); drawShare(n, r); }
+function finishDay(won, tally, hint, story) {
+  const n = day = match.daily, c = game.colonies[PLAYER], L = log[n] ||= { tries: 1 }, r = { won, time: game.time, stars: won ? starsFor(match, game.time / 60, c.low) : [false, false, false], kills: c.stats.kills, lost: c.stats.lost, try: L.tries }, top = better(r, L.best), was = L.best;
+  if (top) L.best = r; if (won && match.today) L.day = true; store.set('ants-daily', log);
+  const run = streak(log, dayOf()), t = friend?.n === n ? friend.t : 0;
+  const note = won ? [t && (r.time < t ? `You beat your friend's ${clock(t)}!` : `Your friend's ${clock(t)} still stands.`), was?.won && (top ? `A new best. It was ${clock(was.time)}.` : `Your best is still ${clock(was.time)}.`), match.today && (run > 1 ? `${run} days won in a row.` : 'Win tomorrow\'s too for two days in a row.')].filter(Boolean).join(' ') : hint;
+  card(`<h1>${won ? 'Challenge won' : 'Your queen has fallen'}</h1><p>${note}</p>${won ? `<ul class="goals">${GOALS(match.par).map((g, i) => `<li>${STAR(r.stars[i])}${g}</li>`).join('')}</ul>` : ''}${won ? '' : '<button class="go" data-go="restart">Try again</button>'}${shareBox(n)}${tally}${story()}${won ? '<button class="go alt" data-go="restart">Play again</button>' : ''}<button class="go alt" data-go="menu-home">Start screen</button>`, true); drawShare(n, r);
+}
 let spotOn = 0;
 function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
   if (campaign.pick) { choose(); return; }
@@ -151,7 +205,7 @@ function setBars(on) { view.bars = on; try { localStorage.setItem('ants-bars', o
 const graphics = () => `${isTouch() ? '' : `<h2>Move the view at the edge of the window</h2><div class="levels gfx four">${Object.keys(PACE).map(k => `<button data-pace="${k}"><b>${k[0].toUpperCase()}${k.slice(1)}</b></button>`).join('')}</div>`}<h2>Health bars</h2><div class="levels gfx"><button data-bars="0"><b>When hurt</b>Only on whatever is taking damage</button><button data-bars="1"><b>Always</b>Above every ant, bug, nest and building</button></div><h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Shadows, swaying grass, golden light</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
 function menu() {
   if (mode !== 'play' || game.winner !== null) return; paused = true; showPause(); hideTip();
-  card(`<h1>Paused</h1>${phone ? `<p>${clock(game.time)} played${GARDENS[match.garden] ? `. Win before ${GARDENS[match.garden].par}:00 for the speed star` : ''}</p>` : ''}<div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${colours()}<h2>Music</h2><div class="levels gfx three">${Object.keys(LOUD).map(k => `<button data-tune="${k}"><b>${k[0].toUpperCase()}${k.slice(1)}</b></button>`).join('')}</div>${graphics()}`); showGfx(); showTune();
+  card(`<h1>Paused</h1>${phone ? `<p>${clock(game.time)} played${GARDENS[match.garden] || match.par ? `. Win before ${GARDENS[match.garden]?.par || match.par}:00 for the speed star` : ''}</p>` : ''}<div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${colours()}<h2>Music</h2><div class="levels gfx three">${Object.keys(LOUD).map(k => `<button data-tune="${k}"><b>${k[0].toUpperCase()}${k.slice(1)}</b></button>`).join('')}</div>${graphics()}`); showGfx(); showTune();
 }
 const showGfx = () => { for (const b of document.querySelectorAll('[data-pace]')) b.setAttribute('aria-pressed', String(b.dataset.pace === pace)); for (const b of document.querySelectorAll('[data-bars]')) b.setAttribute('aria-pressed', String((b.dataset.bars === '1') === view.bars)); $('bars').setAttribute('aria-pressed', String(view.bars)); for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
 // ---------- the end of a match ----------
@@ -163,10 +217,11 @@ function recap(won, dye, names) {
   return `${graph(lines, game.time, at, game.colonies.map((q, i) => (!i ? 'You' : crowd() ? names[i][0].toUpperCase() + names[i].slice(1) : KIND_NAMES[q.kind])), game.colonies.map((q, i) => teamDot(q.kind, dye?.[i])))}<dl class="facts">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
 }
 function finish() {
-  const dye = wear(), names = game.colonies.map(q => tag(q.id)), story = () => recap(won, dye, names); mode = 'over'; store.drop(SAVE); toast(''); coach.stop(); hideTip(); view.fogOn = false;
+  const dye = wear(), names = game.colonies.map(q => tag(q.id)), story = () => recap(won, dye, names); mode = 'over'; store.drop(match.daily ? DAILY : SAVE); toast(''); coach.stop(); hideTip(); view.fogOn = false;
   const won = game.winner === PLAYER, c = game.colonies[PLAYER], s = c.stats, i = match.garden, G = GARDENS[i]; play(won ? 'win' : 'lose');
   const tally = `<div class="tally">${[[clock(game.time), 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>`;
   const hint = c.chambers.den ? c.age ? 'Keep some fighters home when an attack is due, and answer it with rally scent.' : 'Try growing into a mound sooner. Every ant gets tougher.' : 'Dig a soldier den early, before their first attack.';
+  if (match.daily) { finishDay(won, tally, hint, story); return; }
   if (!G) { card(`<h1>${won ? 'The hill is yours' : 'Your queen has fallen'}</h1><p>${won ? crowd() ? `Yours is the last of ${['three', 'four'][game.colonies.length - 3]} colonies, on ${LEVELS[match.level].name}.` : `You destroyed the ${names[1]} colony on ${LEVELS[match.level].name}.` : hint}</p>${tally}${story()}<button class="go" data-go="restart">Rematch</button>${won && UP[match.level] ? `<button class="go alt" data-up="${UP[match.level]}">Try it on ${LEVELS[UP[match.level]].name}</button>` : ''}<button class="go alt" data-go="battle">Change the setup</button><button class="go alt" data-go="menu-home">Start screen</button>`); return; }
   if (!won) { card(`<h1>Your queen has fallen</h1><p>${hint}</p>${tally}${story()}<button class="go" data-start="${i}">Try again</button><button class="go alt" data-go="campaign">Campaign map</button>`); return; }
   const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], last = i === GARDENS.length - 1;
@@ -175,13 +230,14 @@ function finish() {
 }
 const UP = { easy: 'normal', normal: 'hard' };
 const GO = {
-  home, battle, how: () => how(), campaign: () => garden(), next: () => (campaign.pick ? garden() : begin('play', { garden: nextGarden() })), resume: () => setPause(false), quit: () => { keep(); begin('menu'); }, 'menu-home': () => begin('menu'), restart: () => begin('play', match),
+  home, battle, today: () => daily(), dayback: () => daily(day), daycard: () => dayCard(), dayplay: () => begin('play', { daily: day }), dayon: () => { const s = keptDay(day); if (s) begin('play', s.match, s); }, how: () => how(), campaign: () => garden(), next: () => (campaign.pick ? garden() : begin('play', { garden: nextGarden() })), resume: () => setPause(false), quit: () => { keep(); begin('menu'); }, 'menu-home': () => begin('menu'), restart: () => begin('play', match),
   menu: () => menu(), mute: () => { flipSound(); menu(); }, continue: () => { const s = kept(); if (s) { begin('play', s.match, s); if (s.coach >= 0) coach.start(s.coach); } },
 };
 $('card').addEventListener('toggle', e => { if (e.target.matches('.custom')) dressing = e.target.open; }, true);
 $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); const d = b.dataset;
   if (d.go) GO[d.go]();
+  else if (d.share) share(d.share);
   else if (d.bars) setBars(d.bars === '1');
   else if (d.pace) setPace(d.pace);
   else if (d.tune) setTune(d.tune);
@@ -510,7 +566,7 @@ function panel() {
   picked(n); bands();
   const sq = k => $('squad').querySelector(`[data-sel=${k}]`), army = game.ants.filter(a => a.team === PLAYER && !hand(a.type) && a.type !== 'queen').length, hands = game.count(PLAYER, 'worker');
   sq('clear').hidden = !ui.selected.size && !(phone && ui.aim); put(sq('clear').firstChild, phone && ui.aim ? 'Cancel' : 'Deselect'); acts(n); dock();
-  const par = GARDENS[match.garden]?.par; put($('clock').children[1], clock(game.time)); put($('clock').children[2], par ? `of ${par}:00` : ''); $('clock').classList.toggle('late', !!par && game.time > par * 60); tip($('clock'), 'Match clock', '', par ? `Win before ${par}:00 to earn the speed star` : 'How long this match has lasted. It stops while the game is paused');
+  const par = GARDENS[match.garden]?.par || match.par; put($('clock').children[1], clock(game.time)); put($('clock').children[2], par ? `of ${par}:00` : ''); $('clock').classList.toggle('late', !!par && game.time > par * 60); tip($('clock'), 'Match clock', '', par ? `Win before ${par}:00 to earn the speed star` : 'How long this match has lasted. It stops while the game is paused');
   headcount(army, hands);
   put(sq('fighters').children[1], String(army)); put(sq('workers').children[1], String(hands));
   sq('fighters').setAttribute('aria-pressed', String(army > 0 && ui.selected.size === army && !n.worker)); sq('workers').setAttribute('aria-pressed', String(hands > 0 && ui.selected.size === hands && n.worker === hands));
@@ -853,6 +909,6 @@ function frame(now) {
   if (mode !== 'menu' && (slow -= dt) <= 0) { slow = 0.1; panel(); view.minimap(mini, alarm); }
   requestAnimationFrame(frame);
 }
-fit(); begin('menu'); requestAnimationFrame(frame);
+fit(); begin('menu'); if (friend) daily(friend.n); requestAnimationFrame(frame);
 // Lets tests and the browser console look inside.
 globalThis.ants = { get game() { return game; }, view, ui };
