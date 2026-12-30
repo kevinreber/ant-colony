@@ -78,7 +78,7 @@ export class Game {
   makeColony(id, x, y, gather, kind, traits) {
     const hp = NEST.hp * KINDS[kind].nest;
     return { id, x, y, gather, kind, traits, low: 1, isNest: true, r: NEST.r, hp, maxHp: hp, fx: { frenzy: 0, alarm: 0 }, ready: { frenzy: 0, alarm: 0, brood: 0, rain: 0 }, food: 60 + 80 * (traits.stores || 0), leaves: MAPS[this.map].calm ? 0 : LEAF.start, lean: 'even', cd: 0, hurtT: -99, alertT: -99,
-      chambers: { larder: 0, nursery: 0, den: 0, acid: 0, gate: 0 }, age: 0, dig: null, research: { attack: 0, armor: 0, legs: 0, forage: 0, wings: 0, cloak: 0, venom: 0, thorns: 0 }, study: null, queue: [], rally: null, workRally: null, spit: 0,
+      chambers: { larder: 0, nursery: 0, den: 0, acid: 0, gate: 0 }, age: 0, dig: null, research: { attack: 0, armor: 0, legs: 0, forage: 0, blast: 0, wings: 0, cloak: 0, venom: 0, thorns: 0 }, study: null, queue: [], rally: null, workRally: null, spit: 0,
       explored: new Uint8Array(WORLD.fw * WORLD.fh), visible: new Uint8Array(WORLD.fw * WORLD.fh), trail: new Float32Array(WORLD.tw * WORLD.th),
       stats: { hatched: 0, lost: 0, kills: 0, gathered: 0, leaves: 0, line: [], by: {}, best: null } };
   }
@@ -1147,13 +1147,15 @@ export class Game {
     return s * k * j * (a.type === 'soldier' || a.type === 'major' ? u.dmg * (1 + 0.25 * max(0, this.colonies[a.team].chambers.den - 1)) : u.dmg);
   }
   // Is this worth an exploding ant's life? A crowd, a building or something big is.
-  worthy(a, t) { return t.isNest || t.isBuild || t.isTrap || t.isMan || t.maxHp > BOOM.big || this.ants.filter(b => b.team === t.team && b.hp > 0 && dist(b, t) < BOOM.r * 0.8).length >= BOOM.crowd; }
+  worthy(a, t) { return t.isNest || t.isBuild || t.isTrap || t.isMan || t.maxHp > BOOM.big || this.ants.filter(b => b.team === t.team && b.hp > 0 && dist(b, t) < this.blast(a.team) * 0.7).length >= BOOM.crowd; }
+  // How far a side's exploding ants reach.
+  blast(team) { return BOOM.r * (1 + BOOM.wider * (this.colonies[team].research.blast || 0)); }
   prime(a) { if (!a.fuse) { a.fuse = this.time + BOOM.fuse; a.hid = 0; a.moving = false; this.emit('swell', a, { team: a.team }); } }
   blow(a, part = 1) {
-    if (a.blown) return; a.blown = true; const full = this.bite(a) * part;
+    if (a.blown) return; a.blown = true; const full = this.bite(a) * part, R = this.blast(a.team);
     if (a.hp > 0) { a.hp = 0; this.colonies[a.team].stats.lost++; }
-    this.emit('boom', a, { team: a.team, big: part === 1 });
-    const harm = (b, r, k = 1) => { const d = dist(a, b) - r; if (d < BOOM.r) this.hurt(b, full * k * (1 - (1 - BOOM.edge) * clamp(d / BOOM.r, 0, 1)), a); }, siege = UNITS.popper.siege;
+    this.emit('boom', a, { team: a.team, big: part === 1, r: R });
+    const harm = (b, r, k = 1) => { const d = dist(a, b) - r; if (d < R) this.hurt(b, full * k * (1 - (1 - BOOM.edge) * clamp(d / R, 0, 1)), a); }, siege = UNITS.popper.siege;
     for (const b of [...this.ants]) if (b.team !== a.team && b.hp > 0 && !this.inAir(b) && !this.dug(b) && !(b.type === 'antlion' && this.buried(b))) harm(b, b.r);
     for (const b of [...this.builds]) if (b.team !== a.team && b.hp > 0) harm(b, b.r, siege);
     for (const k of this.beasts()) harm(k, k.r); if (this.trouble?.isMan) harm(this.trouble, this.trouble.r);

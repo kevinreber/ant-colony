@@ -54,7 +54,7 @@ export class RivalAI {
     if (!c.chambers.den || g.time < 170 || this.threat()) return;
     const wants = c.age > 0 && g.time > 270 + 240 * g.builds.filter(b => b.team === me && b.kind === 'nest').length && g.bases(me).length <= (this.level.nests || 0), keep = wants ? 60 : 0; // leaves set aside for a new nest
     const known = Object.values(r).reduce((a, b) => a + b, 0);
-    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'legs', g.rocks[0]?.seed < 0.5 ? 'venom' : 'thorns', 'wings', 'cloak'].sort((a, b) => r[a] - r[b])) {
+    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'legs', g.rocks[0]?.seed < 0.5 ? 'venom' : 'thorns', ...(this.level.allies?.popper ? ['blast'] : []), 'wings', 'cloak'].sort((a, b) => r[a] - r[b])) {
       const d = RESEARCH[k]; if (r[k] < d.cost.length && d.age[r[k]] <= c.age) { const p = g.price(d, r[k]); if (c.food >= p.food + spare && c.leaves >= p.leaves + keep) g.learn(me, k); break; }
     }
     const mine = g.builds.filter(b => b.team === me), towers = mine.filter(b => b.kind === 'tower').length, hands = g.ants.filter(a => a.team === me && a.type === 'worker' && a.order.kind === 'gather' && !a.carry).slice(0, 3).map(a => a.id);

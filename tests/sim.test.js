@@ -574,3 +574,8 @@ test('exploding ants burst in a crowd, on buildings and on command, and early at
   const h = new Game({ map: 'patch' }), e = h.colonies[1]; h.ants = []; const s = h.spawn('popper', 0, e.x - 200, e.y); s.hp = s.maxHp = 9e3; h.command(0, [s.id], { nest: 1 }); let low = e.hp; const was = e.hp; for (let i = 0; i < 300; i++) { h.step(STEP); low = Math.min(low, e.hp); } assert.ok(low < was - 100, 'nests feel it twice');
   const n = new Game(), row = [0, 1].flatMap(team => Array.from({ length: 6 }, (_, i) => n.spawn('popper', team, 700 + i * 10, 896 + team * 12))); n.hurt(row[0], 999, row[6]); run(n, 2); assert.ok(row.every(a => a.hp <= 0 || a.hp <= a.maxHp), 'chains end');
 });
+
+test('research makes exploding ants reach further', () => {
+  const hit = lv => { const [g, c] = ready(); g.ants = []; g.foods = []; g.snapL = []; g.builds = []; c.research.blast = lv; const p = g.spawn('popper', 0, 600, 896), foes = [100, 135, 158, 190].map(d => { const a = g.spawn('soldier', 1, 600 + d, 896); a.order = { kind: 'hold', x: a.x, y: a.y }; a.hp = a.maxHp = 500; return a; }); g.move(0, 'boom', [p.id]); run(g, 0.8); return foes.filter(a => a.hp < 500).length; };
+  assert.deepEqual([0, 1, 2].map(hit), [1, 2, 3]); const [g, c] = ready(); c.age = 0; assert.match(g.learn(0, 'blast'), /mound/); c.age = 1; assert.equal(g.learn(0, 'blast'), '');
+});

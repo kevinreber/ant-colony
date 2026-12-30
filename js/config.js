@@ -118,6 +118,7 @@ export const RESEARCH = {
   venom:  { name: 'Poison bites',   cost: [100], leaf: [60], time: [35],         age: [1],       rules: 'thorns', does: ['Bitten enemies keep losing health for 4 seconds. Choosing this gives up thorny shells'] },
   thorns: { name: 'Thorny shells',  cost: [100], leaf: [60], time: [35],         age: [1],       rules: 'venom', does: ['Enemies that bite your ants get hurt too. Choosing this gives up poison bites'] },
   forage: { name: 'Bigger loads',   cost: [60, 110], leaf: [30, 70], time: [25, 40],     age: [0, 1],    does: ['Workers carry one more piece each trip', 'Workers carry two more pieces each trip'] },
+  blast:  { name: 'Bigger blasts',  cost: [80, 130], leaf: [50, 90], time: [30, 40],     age: [1, 2],    does: ['Exploding ants burst 20% wider', 'Exploding ants burst 40% wider'] },
   wings:  { name: 'Wings',          cost: [150], leaf: [110], time: [45],         age: [2],       does: ['Soldiers can fly over walls, rocks and water for a short time'] },
   cloak:  { name: 'Scent cloak',    cost: [130], leaf: [90], time: [45],         age: [2],       does: ['Any of your ants can hide for a short time. Nothing can see or attack them until they bite'] },
 };
@@ -197,7 +198,7 @@ export const GAS = { every: 45, warn: 4, lasts: 13, r: 92, sick: 2.5 };
 // What an acid bomber drops: a splash where it lands, then a puddle that burns for a while.
 export const ACID = { falls: 0.45, r: 46, lasts: 4, dps: 6, near: 30 };
 // An exploding ant swells for fuse seconds, then bursts. edge: the share of the damage felt at the rim. crowd: how many enemies it wants close together before it goes off by itself.
-export const BOOM = { r: 95, near: 12, fuse: 0.6, edge: 0.55, early: 0.5, crowd: 3, big: 120 };
+export const BOOM = { r: 115, wider: 0.2, near: 12, fuse: 0.6, edge: 0.55, early: 0.5, crowd: 3, big: 120 };
 export const FIRE = { wind: 0.8, lasts: 1.1, rest: 5, reach: 140, wide: 0.34, dps: 26, hover: 92 };
 export const LEAPER = { first: 95, every: 13, spread: 5, warn: 1.7, air: 1.35, near: 105, side: 160, bite: 34, r: 30, most: 5 };
 // The pond. FISH: circles below, then arcs out over the bank at an ant near the edge. bank: how near. out: how far past the edge it reaches.
