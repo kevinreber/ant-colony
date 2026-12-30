@@ -146,6 +146,13 @@ export const RAID = { first: 300, every: 180, warn: 10, size: 2, max: 4, stay: 1
 
 // Leafy plants never run out: they grow back, all of it in LEAF.regrow seconds. share: the part of the workers that cuts leaves for each choice.
 export const LEAF = { regrow: 480, bare: 3, worth: 40, start: 40, share: { food: 0.08, even: 0.28, leaves: 0.6 }, plenty: 260 };
+// Trouble from outside, one kind per map. It only strikes the middle ground: at least safe from either home, and no more than off
+// nearer to one than to the other. It never harms buildings, wild bugs or ants under the ground.
+export const TROUBLE = { first: 260, every: 170, spread: 50, safe: 520, off: 620, warn: 5 };
+export const GLASS = { lasts: 26, r: 32, speed: 40, dps: 30, crowd: 90 };
+export const STEPS = { r: 72, lead: 2.3, gap: 1.5, stride: 165, dmg: 110, shows: 4 };
+export const SNOW = { balls: 13, gap: 1.5, r: 54, lead: 1.9, dmg: 14, chill: 4, slow: 0.5, shows: 3 };
+export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
 export const FOODS = {
   leaf:    { name: 'Leafy plant', amount: 260, r: 30 },
   seeds:   { name: 'Seeds', amount: 200, r: 26 },

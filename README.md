@@ -40,6 +40,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Night falls every few minutes and shortens everyone's sight. Fireflies light it up and reveal hidden ants.
 - Matches and campaign progress save as you play, in your browser.
 - Beetles guard large berries. Bites barely hurt them, but acid does.
+- Every few minutes trouble strikes the middle ground: a magnifying glass in the sunny gardens, footsteps at the pond and the stump, snowballs on the ice and lava bursts on the volcano. It never reaches either home nest, and ants that are dug in are safe.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - On the ice field, ants run faster but slide, and it snows instead of raining.

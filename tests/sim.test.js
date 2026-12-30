@@ -302,3 +302,22 @@ test('a match saved before there were leaves still loads and plays', () => {
   const g = new Game({ map: 'pond' }), s = JSON.parse(JSON.stringify(g.save())); s.foods = s.foods.filter(f => f.kind !== 'leaf'); for (const c of s.colonies) { delete c.leaves; delete c.lean; delete c.stats.leaves; }
   const h = Game.load(s); assert.equal(h.foods.filter(f => f.kind === 'leaf').length, 6); run(h, 60, new RivalAI(h, 0), new RivalAI(h, 1)); assert.ok(h.colonies.every(c => c.leaves >= 0 && c.stats.leaves >= 0));
 });
+
+test('trouble strikes only the middle ground, hurts both sides and spares nests and buried ants', () => {
+  for (const [map, M] of Object.entries(MAPS)) {
+    const g = new Game({ map, seed: 5 }); if (!M.trouble) { assert.ok(M.calm, map); run(g, 1); g.troubleAt = 0; run(g, 20); assert.equal(g.trouble, null); continue; }
+    assert.ok(g.colonies.every(c => !g.exposed(c) && !g.exposed({ x: c.x + 400, y: c.y - 300 }))); assert.ok(g.exposed({ x: 1200, y: 800 }) && g.exposed({ x: 900, y: 300 }));
+    g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); const lot = [];
+    for (const [x, y, team] of [[900, 420, 0], [1500, 1180, 1], [1000, 700, 0], [1400, 900, 1], [1100, 1000, 0], [1300, 600, 1]]) for (let i = 0; i < 9; i++) { const a = g.spawn('soldier', team, x + i % 3 * 22, y + Math.floor(i / 3) * 22); a.order = { kind: 'hold', x: a.x, y: a.y }; a.hp = a.maxHp = 1e5; lot.push(a); }
+    const low = lot[0]; low.order = { kind: 'dug', x: low.x, y: low.y, at: -9 }; g.raidT = g.crawlAt = g.wetAt = 1e9; const nests = g.colonies.map(c => c.hp);
+    g.time = 90; g.troubleAt = 0; const hurt = new Set(); let seen = 0, stray = 0; for (let i = 0; i < 40 * 30; i++) { g.step(STEP); if (g.trouble?.kind === 'glass' && !g.exposed(g.trouble)) stray++; for (const a of lot) if (a.hp < 1e5) hurt.add(a.id); for (const m of g.marks) { seen++; if (!g.exposed(m)) stray++; } if (g.trouble) seen++; }
+    assert.ok(seen > 0 && stray === 0, map); assert.equal(g.trouble, null, `${map}: it ends`); assert.ok(g.troubleAt > g.time); assert.deepEqual(g.colonies.map(c => c.hp), nests);
+    assert.ok(hurt.size > 1, `${map}: ants are hurt`); assert.equal(low.hp, 1e5, map);
+  }
+});
+test('the rival steps out from under a shadow, and trouble survives a save', () => {
+  const g = new Game({ map: 'stump' }); g.ants = []; const s = g.spawn('soldier', 1, 1000, 500), ai = new RivalAI(g, 1); s.order = { kind: 'guard', x: 1000, y: 500 }; g.troubleAt = 1e9;
+  g.marks = [{ kind: 'stomp', x: 1010, y: 500, r: 72, from: 0, at: 2.3, until: 6, a: 0, foot: 1 }]; assert.ok(g.peril(s)); run(g, 2.6, ai); assert.equal(s.hp, s.maxHp);
+  g.troubleAt = 0; run(g, 7); assert.ok(g.trouble); const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.deepEqual(h.marks, JSON.parse(JSON.stringify(g.marks))); run(h, 5);
+  const old = JSON.parse(JSON.stringify(g.save())); delete old.trouble; delete old.troubleAt; delete old.marks; const o = Game.load(old); assert.equal(o.trouble, null); assert.ok(o.troubleAt > o.time); run(o, 3);
+});

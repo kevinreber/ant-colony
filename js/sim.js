@@ -1,5 +1,5 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
-import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, STEP, NIGHT, NURSE } from './config.js';
+import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, STEP, TROUBLE, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
 import { MAPS, terrain } from './maps.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
@@ -59,7 +59,7 @@ export class Game {
   constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', traits = {} } = {}) {
     this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.map = map; this.hot = MAPS[map].weather === 'lava'; this.crawlAt = CROSSING.first; this.wetAt = SHOWER.first; this.wet = 0; this.ants = []; this.foods = []; this.rocks = []; this.builds = []; this.shots = []; this.rains = []; this.webs = []; this.posts = []; this.events = [];
-    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null;
+    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.trouble = null; this.troubleAt = TROUBLE.first; this.marks = [];
     this.colonies = [this.makeColony(PLAYER, 360, 1240, gather[0], kinds[0], traits), this.makeColony(RIVAL, WORLD.w - 360, WORLD.h - 1240, gather[1], kinds[1], {})];
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6 + 3 * this.has(c.id, 'brood'); i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
@@ -219,6 +219,72 @@ export class Game {
     else if (key === 'rain') { if (!at || !this.canSee(team, at.x, at.y)) return 'Pick a spot your ants can see'; this.rains.push({ x: at.x, y: at.y, team, until: this.time + p.lasts, t: 0 }); }
     else c.fx[key] = this.time + p.lasts;
     c.ready[key] = this.time + p.cool * 0.8 ** this.has(team, 'royal'); this.emit('power', at || c, { team, key }); return '';
+  }
+  // ---------- trouble from outside ----------
+  // Whether a spot is in the middle ground, where trouble can strike.
+  exposed(p) {
+    const [a, b] = this.colonies.map(c => dist(c, p)); return a > TROUBLE.safe && b > TROUBLE.safe && Math.abs(a - b) < TROUBLE.off && p.x > 40 && p.y > 40 && p.x < WORLD.w - 40 && p.y < WORLD.h - 40;
+  }
+  spot() { for (let i = 0; i < 60; i++) { const p = { x: 60 + this.rand() * (WORLD.w - 120), y: 60 + this.rand() * (WORLD.h - 120) }; if (this.exposed(p)) return p; } return { ...LAIR }; }
+  // Whether trouble can touch an ant.
+  touchable(a) { return a.team < 2 && a.hp > 0 && a.order.kind !== 'dug'; }
+  runTrouble(dt) {
+    const kind = MAPS[this.map].trouble, T = this.trouble;
+    if (!T) {
+      const wait = kind === 'glass' ? this.raining() || this.dark || this.night() > 0 : this.hot && (this.erupting() || this.wetAt - this.time < 32);
+      if (this.time >= this.troubleAt) { if (wait) this.troubleAt = this.time + 8; else this.startTrouble(kind); }
+    } else if (kind === 'glass') this.burn(T, dt);
+    else if (this.time >= T.next && T.left.length) this.drop(T);
+    else if (!T.left.length && !this.marks.length) this.endTrouble();
+    for (const m of this.marks) {
+      if (!m.hit && this.time >= m.at) {
+        m.hit = true; const D = { steps: STEPS, snow: SNOW, burst: BURST }[kind]; this.emit(m.kind, m, {});
+        for (const a of this.ants) if (this.touchable(a) && !(this.inAir(a) && kind !== 'steps') && dist(a, m) < m.r) { if (kind === 'snow') a.chill = this.time + SNOW.chill; this.hurt(a, D.dmg); }
+      }
+      if (m.hit && kind === 'burst') for (const a of this.ants) if (this.touchable(a) && !this.inAir(a) && dist(a, m) < m.r * 0.8) this.hurt(a, BURST.dps * dt);
+    }
+    this.marks = this.marks.filter(m => m.until > this.time);
+  }
+  endTrouble() { this.trouble = null; this.troubleAt = this.time + TROUBLE.every + (this.rand() - 0.5) * 2 * TROUBLE.spread; }
+  startTrouble(kind) {
+    const p = this.spot(), T = this.trouble = { kind, x: p.x, y: p.y, from: this.time, next: this.time + TROUBLE.warn, left: [] };
+    if (kind === 'glass') T.until = this.time + TROUBLE.warn + GLASS.lasts;
+    else if (kind === 'steps') {
+      // One walk between the two free corners, passing the middle to one side or the other.
+      const s = this.rand() < 0.5 ? 1 : -1, off = (this.rand() - 0.5) * 320; T.a = atan2(1680 * s, 880 * s);
+      for (let i = -6; i <= 6; i++) { const w = i * STEPS.stride * s, side = off + (i % 2 ? 38 : -38), q = { x: LAIR.x + 0.464 * w + 0.886 * side, y: LAIR.y + 0.886 * w - 0.464 * side, foot: i % 2 ? 1 : -1 }; if (this.exposed(q)) T.left.push(q); }
+      Object.assign(T, { x: T.left[0].x, y: T.left[0].y });
+    } else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : BURST.count }, (_, i) => i); if (kind === 'snow') Object.assign(T, this.rand() < 0.5 ? { x: 800, y: 150 } : { x: 1600, y: 1530 }); }
+    this.emit('trouble', T, { what: kind });
+  }
+  // The next footstep, snowball or burst. Snowballs and bursts look for ants of each colony in turn.
+  drop(T) {
+    const D = { steps: STEPS, snow: SNOW, burst: BURST }[T.kind], q = T.left.shift(); let p = q;
+    if (T.kind !== 'steps') {
+      const near = this.rand() < 0.75 ? this.ants.filter(a => a.team === q % 2 && this.touchable(a) && this.exposed(a)) : []; p = this.spot();
+      if (near.length) { const a = near[floor(this.rand() * near.length)], t = { x: a.x + (this.rand() - 0.5) * 70, y: a.y + (this.rand() - 0.5) * 70 }; if (this.exposed(t)) p = t; }
+    }
+    this.marks.push({ kind: { steps: 'stomp', snow: 'snowball', burst: 'burst' }[T.kind], x: p.x, y: p.y, r: D.r, from: this.time, at: this.time + D.lead, until: this.time + D.lead + D.shows, a: T.a, foot: p.foot, sx: T.x, sy: T.y });
+    T.next = this.time + D.gap;
+  }
+  // The hot spot under a magnifying glass creeps toward the thickest crowd it can reach.
+  burn(T, dt) {
+    if (this.time >= T.until || this.raining() || this.dark) { this.endTrouble(); return; }
+    if (this.time < T.next) return;
+    if (!(T.look > this.time)) {
+      T.look = this.time + 0.5; let best = null, bs = -1e9; const open = this.ants.filter(a => this.touchable(a) && this.exposed(a));
+      for (const a of open) { const s = min(8, open.filter(b => dist(a, b) < GLASS.crowd).length) * 55 - dist(a, T); if (s > bs) { bs = s; best = a; } }
+      T.to = best ? { x: best.x, y: best.y } : dist(T, T.to || T) < 20 || !T.to ? this.spot() : T.to;
+    }
+    const d = dist(T, T.to), s = min(d, GLASS.speed * dt), q = d ? { x: T.x + (T.to.x - T.x) / d * s, y: T.y + (T.to.y - T.y) / d * s } : T; if (this.exposed(q)) { T.x = q.x; T.y = q.y; }
+    for (const a of this.ants) if (this.touchable(a) && dist(a, T) < GLASS.r + a.r) this.hurt(a, GLASS.dps * dt);
+  }
+  // How far an ant stands inside danger that can be seen coming, with the way out, or null.
+  peril(a) {
+    const T = this.trouble, at = (p, r) => { const d = dist(a, p); return d < r + a.r + 12 ? { x: p.x + ((a.x - p.x) / d || 1) * (r + 60), y: p.y + ((a.y - p.y) / d || 0) * (r + 60) } : null; };
+    if (T?.kind === 'glass' && this.time >= T.next) { const out = at(T, GLASS.r + 22); if (out) return out; }
+    for (const m of this.marks) if (!m.hit || m.kind === 'burst') { const out = at(m, m.r); if (out) return out; }
+    return null;
   }
   runRains(dt) {
     for (const r of this.rains) if ((r.t -= dt) <= 0) {
@@ -408,6 +474,7 @@ export class Game {
       this.crawlAt = this.time + CROSSING.every; const x = 700 + this.rand() * 1000, up = this.rand() < 0.5, a = this.spawn('centipede', WILD, x, up ? 12 : WORLD.h - 12);
       a.a = up ? PI / 2 : -PI / 2; a.exit = { x: WORLD.w - x, y: up ? WORLD.h - 10 : 10 }; a.stay = CROSSING.stay; a.tail = Array.from({ length: 10 }, () => [a.x, a.y]); this.emit('centipede', a, {});
     }
+    if (MAPS[this.map].trouble) this.runTrouble(dt);
     this.runRains(dt); this.runBuilds(dt); this.runPosts(dt); this.webs = this.webs.filter(w => w.until > this.time);
     const dark = this.night() > 0.5; if (dark !== !!this.dark) { this.dark = dark; this.emit(dark ? 'night' : 'dawn', LAIR, {}); }
     this.load = new Map(); this.cutters = [0, 0]; this.hands = [0, 0];
@@ -777,6 +844,7 @@ export class Game {
     if (a.team < 2) { const tr = this.colonies[a.team].trail[floor(a.y / TRAIL_CELL) * TW + floor(a.x / TRAIL_CELL)]; v *= 1 + 0.25 * min(1, tr * 2); }
     if (!this.inAir(a) && !a.lair && !a.tail) { const l = this.land(a); if (l === STREAM) v *= this.hot ? 1 : this.raining() ? TERRAIN.flood : TERRAIN.wade; else if (l === SLOPE) v *= TERRAIN.slope; if (this.pits().some(p => dist(p, a) < p.r)) v *= PIT.slow; }
     if (!this.inAir(a)) for (const w of this.webs) if (w.team !== a.team && dist(w, a) < MOVES.web.r) { v *= MOVES.web.slow; break; }
+    if (a.chill > this.time) v *= SNOW.slow;
     if (!this.inAir(a) && MAPS[this.map].ice) {
       if (this.raining()) v *= ICE.snow;
       if (this.land(a) === FROZEN && !a.lair) {
@@ -845,7 +913,7 @@ export class Game {
     const team = t.isNest ? t.id : t.team;
     if (team < 2) {
       const c = this.colonies[team];
-      if (this.time - c.alertT > 12) { c.alertT = this.time; this.emit('alarm', t, { team, nest: !!t.isNest, built: t.isBuild && t.kind }); }
+      if (by && this.time - c.alertT > 12) { c.alertT = this.time; this.emit('alarm', t, { team, nest: !!t.isNest, built: t.isBuild && t.kind }); }
     }
     if (t.isNest) { t.low = min(t.low, max(0, t.hp) / t.maxHp); if (t.hp <= 0) { if (t.fled) { t.hp = 0; this.winner = 1 - t.id; this.emit('fall', t, { team: t.id }); } else this.breakOut(t); } return; }
     if (t.house && t.hp <= 0) {
@@ -906,12 +974,13 @@ export class Game {
   // ---------- saving ----------
   // Plain data only. Ants choose their targets again after loading, which takes a moment.
   save() {
-    const { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark } = this;
-    return { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, rand: this.rand.state(), spider: this.spider?.id,
+    const { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks } = this;
+    return { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, rand: this.rand.state(), spider: this.spider?.id,
       ants: this.ants.map(a => ({ ...a, target: null })), rocks: this.rocks,
       colonies: this.colonies.map(c => ({ ...c, visible: 0, trail: 0, explored: [...c.explored].join('') })) };
   }
   static load(d) {
+    if (d.troubleAt === undefined) d = { ...d, trouble: null, marks: [], troubleAt: d.time + TROUBLE.every }; // saved before there was trouble
     const g = new Game({ map: d.map, kinds: d.colonies.map(c => c.kind) }), { rand, spider, colonies, ...rest } = d;
     Object.assign(g, rest); g.rand.set(rand); g.shots = []; g.events = [];
     g.colonies.forEach((c, i) => { const { visible, trail, explored, ...own } = colonies[i]; own.research = { ...c.research, ...own.research }; own.stats = { ...c.stats, ...own.stats }; Object.assign(c, own); c.explored = Uint8Array.from(explored, Number); });

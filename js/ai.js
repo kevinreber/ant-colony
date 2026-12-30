@@ -10,7 +10,7 @@ export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team, waves: 0 });
   }
-  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; if (this.game.colonies[this.team].out) this.exile(); else { this.grow(); this.study(); } this.fight(); this.queen(); this.tricks(); } }
+  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; if (this.game.colonies[this.team].out) this.exile(); else { this.grow(); this.study(); } this.fight(); this.queen(); this.tricks(); this.dodge(); } }
   save() { const { t, wave, waveSize, sent, lane, waves, prize, squad, postAt, refuge } = this; return { t, wave, waveSize, sent, lane, waves, prize, squad, postAt, refuge }; }
 
   // The next chamber worth digging, or null.
@@ -77,6 +77,11 @@ export class RivalAI {
       for (let i = 0; i < 8; i++) { const an = Math.atan2(c.y - f.y, c.x - f.x) + [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 3.1][i], p = { x: f.x + Math.cos(an) * (f.r + 62), y: f.y + Math.sin(an) * (f.r + 62) }; if (!g.canBuild(me, 'nest', p.x, p.y)) { best = p; bs = s; break; } }
     }
     return best;
+  }
+  // Step out from under a shadow. Slower rivals think less often, so they are caught more.
+  dodge() {
+    const g = this.game; if (this.level.study < 4 || (!g.trouble && !g.marks.length)) return;
+    for (const a of g.ants) if (a.team === this.team && UNITS[a.type].aggro && !a.target && a.order.kind !== 'settle') { const out = g.peril(a); if (out) g.command(this.team, [a.id], out); }
   }
   // Special moves in the thick of a fight.
   tricks() {

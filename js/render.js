@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
+import { GLASS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { FW, FH, TW, TH, rng, hand } from './sim.js';
 
@@ -345,6 +345,54 @@ function paintShade() {
   }
   const b = make(350, 250), h = b.getContext('2d'); h.filter = 'blur(3px)'; h.drawImage(c, 0, 0, 350, 250); return b;
 }
+// ---------- trouble from outside ----------
+// The sole of a shoe, toe to the right, s long.
+function sole(g, s) { g.beginPath(); g.ellipse(s * 0.2, 0, s * 0.31, s * 0.2, 0, 0, TAU); g.ellipse(-s * 0.3, 0, s * 0.2, s * 0.155, 0, 0, TAU); g.rect(-s * 0.3, -s * 0.13, s * 0.45, s * 0.26); }
+// On the ground: a shadow where something is about to land, and what it leaves behind.
+function paintMark(g, m, t) {
+  const q = min(1, (t - m.from) / (m.at - m.from)), fade = min(1, m.until - t); g.save(); g.translate(m.x, m.y);
+  if (m.kind === 'stomp') {
+    g.rotate(m.a); g.scale(1, m.foot); g.globalAlpha = m.hit ? 0.3 * fade : 0.12 + 0.4 * q; g.fillStyle = '#2a160a'; sole(g, m.hit ? 150 : 210 - 55 * q); g.fill();
+    if (m.hit) { g.globalAlpha = 0.35 * fade; g.strokeStyle = '#2a160a'; g.lineWidth = 5; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(-54 + i * 26, -18); g.lineTo(-46 + i * 26, 18); g.stroke(); } }
+  } else if (m.kind === 'snowball') {
+    if (!m.hit) { g.globalAlpha = 0.15 + 0.3 * q; oval(g, 0, 0, m.r * (0.4 + 0.6 * q), m.r * (0.34 + 0.52 * q), '#27405c'); g.globalAlpha = 0.8; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.setLineDash([9, 8]); g.beginPath(); g.arc(0, 0, m.r, 0, TAU); g.stroke(); }
+    else { g.globalAlpha = 0.95 * fade; const r = rng(m.x * 7 + 1); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, d = m.r * (0.5 + r() * 0.42), s = 9 + r() * 11; oval(g, cos(a) * d + 2, sin(a) * d + 4, s, s * 0.8, 'rgba(70,105,140,.3)'); oval(g, cos(a) * d, sin(a) * d, s, s * 0.8, '#fff'); } oval(g, 0, 0, m.r * 0.6, m.r * 0.52, '#f4faff'); }
+  } else {
+    const r = rng(m.x * 7 + 1), glow = m.hit ? fade : q;
+    if (!m.hit) { g.globalAlpha = 0.25 * q + 0.1 * sin(t * 12) * q; oval(g, 0, 0, m.r, m.r * 0.9, '#ff6a1c'); g.globalAlpha = 0.4 + 0.6 * q; }
+    g.strokeStyle = '#3a120c'; g.lineCap = 'round'; for (const [w, col] of [[7, '#3a120c'], [3.4, '#ffb02e']]) { const k = rng(m.x * 7 + 1); g.lineWidth = w; g.strokeStyle = col; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + k(), d = m.r * (0.55 + k() * 0.45) * (m.hit ? 1.1 : q); g.beginPath(); g.moveTo(0, 0); g.lineTo(cos(a) * d * 0.5 + (k() - 0.5) * 12, sin(a) * d * 0.5 + (k() - 0.5) * 12); g.lineTo(cos(a) * d, sin(a) * d); g.stroke(); } }
+    if (m.hit) { g.globalAlpha = min(1, glow); const R = m.r * 0.8 * (0.6 + 0.4 * min(1, (t - m.at) * 4)); g.fillStyle = '#7a1f10'; g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * TAU, d = R * (0.95 + 0.16 * sin(i * 2.6 + m.x)); g.lineTo(cos(a) * d, sin(a) * d * 0.9); } g.fill(); oval(g, 0, 0, R * 0.84, R * 0.74, '#ff5a1c'); oval(g, -3, -2, R * 0.55, R * 0.46, '#ffb02e'); for (let i = 0; i < 4; i++) { const z = (t * 0.9 + r()) % 1, a = r() * TAU, d = R * 0.5 * r(); oval(g, cos(a) * d, sin(a) * d, 7 * z, 6 * z, '#ffe27a'); } }
+  }
+  g.restore();
+}
+// A shoe coming down seen from above, up: 1 is high, 0 is on the ground.
+function paintShoe(g, m, up) {
+  g.save(); g.translate(m.x - up * 150, m.y - up * 230); g.rotate(m.a); g.scale(1 + up * 0.7, (1 + up * 0.7) * m.foot); g.globalAlpha = min(1, 1.5 - up * 1.4);
+  g.fillStyle = '#f7f1e4'; sole(g, 162); g.fill(); g.fillStyle = '#d8432e'; sole(g, 146); g.fill();
+  g.fillStyle = '#f7f1e4'; g.beginPath(); g.ellipse(62, 0, 17, 22, 0, -1.4, 1.4); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(2 + i * 13, -13); g.lineTo(6 + i * 13, 13); g.stroke(); }
+  oval(g, -44, 0, 27, 21, '#8f2417'); oval(g, -44, 0, 21, 16, '#3f5f9e'); g.fillStyle = '#3f5f9e'; g.restore();
+}
+function paintSnowman(g, T, t, arm) {
+  const hop = Math.abs(sin(t * 3)) * 5; g.save(); g.translate(T.x, T.y); oval(g, 12, 44, 62, 20, 'rgba(50,80,115,.35)'); g.translate(0, -hop);
+  for (const [y, r] of [[18, 46], [-34, 34], [-78, 25]]) { oval(g, 0, y, r, r * 0.95, '#a9c6dc'); oval(g, -3, y - 3, r * 0.93, r * 0.88, '#fff'); }
+  g.strokeStyle = '#5b3a22'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-28, -40); g.lineTo(-62, -22); g.moveTo(28, -40); g.lineTo(28 + 34 * cos(arm), -40 + 40 * sin(arm)); g.stroke();
+  for (const y of [-42, -26]) oval(g, 0, y, 3.6, 3.6, '#22303c'); g.lineWidth = 9; g.strokeStyle = '#d8432e'; g.beginPath(); g.moveTo(-23, -58); g.quadraticCurveTo(0, -48, 23, -58); g.moveTo(14, -54); g.lineTo(20, -30); g.stroke();
+  for (const s of [-1, 1]) { oval(g, s * 9, -82, 4, 4.6, '#22303c'); g.lineWidth = 3.4; g.strokeStyle = '#22303c'; g.beginPath(); g.moveTo(s * 16, -95); g.lineTo(s * 5, -89); g.stroke(); }
+  g.beginPath(); g.arc(0, -63, 8, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(-3, -79); g.lineTo(3, -72); g.lineTo(-22, -70); g.fill();
+  g.fillStyle = '#22303c'; g.fillRect(-27, -103, 54, 7); g.fillRect(-17, -132, 34, 32); g.fillStyle = '#d8432e'; g.fillRect(-17, -109, 34, 6); g.restore();
+}
+// The lens hangs over its hot spot on a long handle.
+function paintGlass(g, T, t) {
+  const warm = min(1, max(0, (t - T.from) / (T.next - T.from))), out = min(1, max(0, (T.until - t) / 1.2)), k = min(warm * 1.4, 1) * out, x = T.x - 46 - (1 - k) * 260, y = T.y - 104 - (1 - k) * 320, R = 92;
+  if (warm > 0.4) {
+    const h = (warm - 0.4) / 0.6 * out, hot = t >= T.next; g.globalAlpha = 0.13 * h; g.fillStyle = '#fff3b0'; g.beginPath(); g.moveTo(x - R * 0.9, y + 12); g.lineTo(T.x - 14, T.y); g.lineTo(T.x + 14, T.y); g.lineTo(x + R * 0.9, y + 12); g.fill();
+    const S = GLASS.r * (hot ? 1 : 1.9 - 0.9 * h) + sin(t * 14) * 1.6; g.globalAlpha = 0.3 * h; oval(g, T.x, T.y, S * 1.7, S * 1.6, '#ffb02e'); g.globalAlpha = 0.6 * h; oval(g, T.x, T.y, S, S * 0.94, '#ffe27a'); g.globalAlpha = 0.95 * h; oval(g, T.x, T.y, S * 0.5, S * 0.46, '#fffdf0');
+    if (hot) { g.globalAlpha = 0.45 * h; for (let i = 0; i < 4; i++) { const q = (t * 0.7 + i / 4) % 1; g.globalAlpha = 0.4 * (1 - q) * h; oval(g, T.x + sin(t * 2 + i * 2) * 12, T.y - 10 - q * 62, 6 + q * 12, 5 + q * 10, '#6d6258'); } }
+  }
+  g.globalAlpha = 0.95 * k; g.save(); g.translate(x, y); g.lineCap = 'round'; g.save(); g.rotate(-2.3); g.strokeStyle = '#4a2814'; g.lineWidth = 34; g.beginPath(); g.moveTo(R + 34, 0); g.lineTo(R + 210, 0); g.stroke(); g.strokeStyle = '#8f5528'; g.lineWidth = 24; g.beginPath(); g.moveTo(R + 34, -3); g.lineTo(R + 210, -3); g.stroke(); g.strokeStyle = '#c9ced6'; g.lineWidth = 20; g.beginPath(); g.moveTo(R + 4, 0); g.lineTo(R + 26, 0); g.stroke(); g.restore();
+  g.globalAlpha = 0.16 * k; oval(g, 0, 0, R, R, '#cfeaff'); g.globalAlpha = 0.95 * k; g.strokeStyle = '#6e7580'; g.lineWidth = 15; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); g.strokeStyle = '#dfe4ea'; g.lineWidth = 8; g.beginPath(); g.arc(-1, -2, R, 0, TAU); g.stroke();
+  g.globalAlpha = 0.5 * k; g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, R * 0.74, 3.5, 4.5); g.stroke(); g.restore(); g.globalAlpha = 1;
+}
 // A leaf along the x axis, from x = a to x = b.
 function leafShape(g, a, b, w, fill, vein) {
   const m = a + (b - a) * 0.45; g.fillStyle = fill; g.beginPath(); g.moveTo(a, 0); g.quadraticCurveTo(m, -w * 1.5, b, 0); g.quadraticCurveTo(m, w * 1.5, a, 0); g.fill();
@@ -456,6 +504,9 @@ export class Renderer {
   event(e) {
     if (!this.shown(e.x, e.y) && e.kind !== 'fall' && e.kind !== 'exile') return;
     if (e.kind === 'bite') { this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25); if (this.nips.length < 60) this.nips.push({ x: e.x, y: e.y, a: Math.random() * TAU, t: 0, r: e.big ? 17 : 9 }); }
+    if (e.kind === 'stomp') { this.puff(e.x, e.y, 46, ['#c58a45', '#fff1cf', '#8a5a30'], 190, 0.8); this.shake = max(this.shake, 9); this.ring(e.x, e.y, 100); }
+    if (e.kind === 'snowball') { this.puff(e.x, e.y, 26, ['#fff', '#dcebf6', '#b9d4e8'], 130, 0.6); this.ring(e.x, e.y, 60); }
+    if (e.kind === 'burst') { this.puff(e.x, e.y, 60, ['#ff5a1c', '#ffb02e', '#ffe27a', '#5a1a10'], 170, 1); this.shake = max(this.shake, 6); this.ring(e.x, e.y, 80); }
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
     if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? (e.type === 'wasp' ? 14 : 40) : 9, e.type === 'wasp' ? ['#ffc21a', '#2a1a10', '#fdf6e4'] : e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 2.4, vx: 0, vy: 0 }); }
     if (e.kind === 'build') this.puff(e.x, e.y, 3, ['#c58a45', '#8a5a30'], 40, 0.4);
@@ -510,6 +561,7 @@ export class Renderer {
     if (this.rich) this.grass(t, on);
     for (const p of G.posts) if (on(p)) this.post(p, t); this.webbing(t, on);
     for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / 2400);
+    for (const m of G.marks) if (on(m) && this.shown(m.x, m.y)) paintMark(g, m, t);
     this.paths(); for (const c of G.colonies) if (on(c) && !c.out) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) this.corpse(b);
@@ -557,6 +609,7 @@ export class Renderer {
     for (const c of G.colonies) if (!c.out && on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) { this.air(dt); this.flutter(t, min(dt, 0.05)); }
     if (this.fogOn) this.fog(dt);
+    this.giants(t);
     this.dusk(t); if (this.rich) this.glow();
     this.shower(dt);
     this.cheer(dt);
@@ -656,6 +709,17 @@ export class Renderer {
   webbing(t, on) {
     const g = this.g; for (const w of this.game.webs) if (on(w)) { const R = MOVES.web.r, k = min(1, (w.until - t) / 2, (MOVES.web.lasts - (w.until - t)) * 4); if (k <= 0) continue; g.save(); g.translate(w.x, w.y); g.globalAlpha = 0.16 * k; oval(g, 0, 0, R, R, '#fff'); g.globalAlpha = 0.8 * k; g.strokeStyle = '#fdfcf6'; g.lineWidth = 1.7; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.moveTo(0, 0); g.lineTo(cos(a) * R, sin(a) * R); } for (let q = 1; q < 6; q++) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, r = R * q / 5.4; g.moveTo(cos(a) * r, sin(a) * r); g.quadraticCurveTo(cos((a + b) / 2) * r * 0.86, sin((a + b) / 2) * r * 0.86, cos(b) * r, sin(b) * r); } g.stroke(); g.restore(); }
   }
+  // Things far bigger than any ant, drawn over the fog so nobody is caught without warning.
+  giants(t) {
+    const g = this.g, T = this.game.trouble;
+    if (T?.kind === 'glass') paintGlass(g, T, t);
+    for (const m of this.game.marks) {
+      const q = (t - m.from) / (m.at - m.from);
+      if (m.kind === 'stomp') { const up = q < 1 ? max(0, (1 - q) * 4) : max(0, (t - m.at - 0.55) * 2.6); if (up < 1) paintShoe(g, m, up); }
+      if (m.kind === 'snowball' && q < 1) { const x = m.sx + 40 + (m.x - m.sx - 40) * q, y = m.sy - 60 + (m.y - m.sy + 60) * q - sin(q * Math.PI) * 190; oval(g, x + 3, y + 3, 17, 16, '#a9c6dc'); oval(g, x, y, 16, 15, '#fff'); }
+    }
+    if (T?.kind === 'snow') { const last = this.game.marks.filter(m => !m.hit).at(-1), since = last ? t - last.from : 9; paintSnowman(g, T, t, since < 0.5 ? 1.2 - since * 5 : -1.2); }
+  }
   // Night: a dark blue wash with holes cut around everything that gives light. Painted small and stretched.
   dusk(t) {
     const G = this.game, n = G.night(); if (!n) return; const W = 192, H = Math.round(W * this.h / this.w), c = this.nightC?.height === H ? this.nightC : (this.nightC = make(W, H)), q = c.getContext('2d'), z = this.cam.z * W / this.w, X = x => (x - this.cam.x) * z + W / 2, Y = y => (y - this.cam.y) * z + H / 2;
@@ -736,6 +800,7 @@ export class Renderer {
     for (const a of G.ants) if (!a.team || (this.shown(a.x, a.y) && !G.unseen(a, 0))) oval(g, a.x, a.y, a.lair || a.tail ? 42 : 19, a.lair || a.tail ? 42 : 19, a.type === 'wasp' ? '#ffc21a' : a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
     for (const c of G.colonies) if (c.out) { const q = G.queen(c.id); if (q) { oval(g, q.x, q.y, 70, 70, '#ffd23c'); oval(g, q.x, q.y, 52, 52, SKIN[c.id].dot); g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(q.x - 34, q.y + 22); g.lineTo(q.x - 38, q.y - 22); g.lineTo(q.x - 15, q.y); g.lineTo(q.x, q.y - 34); g.lineTo(q.x + 15, q.y); g.lineTo(q.x + 38, q.y - 22); g.lineTo(q.x + 34, q.y + 22); g.fill(); } }
     for (const c of G.colonies) if (!c.out && (!c.id || G.knows(PLAYER, c.x, c.y))) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }
+    if (G.trouble) { const T = G.trouble; oval(g, T.x, T.y, 62, 62, '#fff'); oval(g, T.x, T.y, 46, 46, '#ff7a1c'); }
     if (alarm && alarm.t > 0) { g.strokeStyle = '#ff2b14'; g.lineWidth = 24; g.beginPath(); g.arc(alarm.x, alarm.y, 60 + (alarm.t % 0.7) * 260, 0, TAU); g.stroke(); }
     const w = this.w / this.cam.z, hh = this.h / this.cam.z; g.strokeStyle = '#fff'; g.lineWidth = 14; g.strokeRect(this.cam.x - w / 2, this.cam.y - hh / 2, w, hh);
   }
