@@ -39,6 +39,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Ants and ground bugs can dig in to hide. Buried fighters burst out when an enemy comes close, and their first bite hits twice as hard. Fireflies spot them, and so does anyone who walks right over them.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, slower and tougher termites, or fire ants that swarm.
+- A single battle can have up to three rivals. It is everyone against everyone: the rivals attack each other too. The map is then a large square with a nest in each corner (with two rivals, one corner stays empty). When a colony falls its ants scatter and its food is free to take. You win when yours is the last one left, and lose when your own queen falls.
 - Save part of your army with Shift and a number, then press the number to select it again. Fighters sent away from a fight leave it.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
 - From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, bombardier beetles drop acid from the air, exploding ants run into a crowd and blow up (research makes the blast wider), ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
@@ -76,7 +77,7 @@ npm run build      # pack everything into dist/ant-colony.html
 | File | What it does |
 |---|---|
 | `js/config.js` | Every balance number |
-| `js/maps.js` | The battlefields. Each lists half a map, and the other half is mirrored |
+| `js/maps.js` | The battlefields. Each lists half a map, and the other half is mirrored. With three or four colonies that half is turned around the center four times |
 | `js/campaign.js` | The gardens, traits and stars |
 | `js/daily.js` | The daily challenge: what each day brings, days in a row, and the link to share |
 | `js/postcard.js` | The picture of a daily result |

@@ -1,15 +1,15 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
 import { EVERY } from './recap.js';
-import { BOOM, SIZES, EMBER, FROST, GNOME, FAIRY, FLANK, SETTLE, FISH, FROG, ACID, SPRAY, MOWER, MOON, FENCE, BEAM, BLINK, UFO, METEOR, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
-import { MAPS, terrain, plan } from './maps.js';
+import { BOOM, SIZES, SQUARE, RUIN, EMBER, FROST, GNOME, FAIRY, FLANK, SETTLE, FISH, FROG, ACID, SPRAY, MOWER, MOON, FENCE, BEAM, BLINK, UFO, METEOR, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
+import { MAPS, terrain, plan, images, spin } from './maps.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
 export const LAIR = { x: 0, y: 0 };
 // Switches the world to a size. Everything that measures the map reads WORLD, LAIR and FLANK, so only one game's size can be in force at a time.
 export function resize(size) {
-  const s = SIZES[size], w = 2400 * s, h = 1600 * s;
-  Object.assign(WORLD, { w, h, size, s, fw: ceil(w / FOG_CELL), fh: ceil(h / FOG_CELL), tw: ceil(w / TRAIL_CELL), th: ceil(h / TRAIL_CELL), gw: w / 20, gh: h / 20 });
-  LAIR.x = w / 2; LAIR.y = h / 2; FLANK.x = 660 * s; FLANK.y = 420 * s;
+  const s = SIZES[size], four = size === 'four', w = four ? SQUARE : 2400 * s, h = four ? SQUARE : 1600 * s;
+  Object.assign(WORLD, { w, h, size, s, four, area: w * h / 3840000, fw: ceil(w / FOG_CELL), fh: ceil(h / FOG_CELL), tw: ceil(w / TRAIL_CELL), th: ceil(h / TRAIL_CELL), gw: w / 20, gh: h / 20 });
+  LAIR.x = w / 2; LAIR.y = h / 2; FLANK.x = 660 * s; FLANK.y = four ? h - 1180 : 420 * s;
 }
 resize('small');
 
@@ -26,7 +26,9 @@ function landOf(map, risen = false) {
     else if (ice.some(near)) G[j * WORLD.gw + i] = FROZEN;
     else for (const h of hills) { const d = hypot(h[0] - x, h[1] - y) / h[2]; if (d < 1) G[j * WORLD.gw + i] = d < 0.76 ? HIGH : SLOPE; }
   }
-  for (let c = G.length >> 1; c < G.length; c++) G[c] = G[G.length - 1 - c]; // rounding must never favor one side
+  // Rounding must never favor one side.
+  if (WORLD.four) for (let c = 0; c < G.length; c++) { const all = images(midOf(c)).map(p => cellOf(p.x, p.y)); if (all.every(o => o >= c)) for (const o of all) G[o] = G[c]; }
+  else for (let c = G.length >> 1; c < G.length; c++) G[c] = G[G.length - 1 - c];
   return lands[key] = G;
 }
 // Finding a way round lava. For a target cell, says for every cell which one to step to next. Worked out once and kept.
@@ -64,10 +66,12 @@ const leafy = f => f.kind === 'leaf' || f.kind === 'raft';
 
 export class Game {
   constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', size = 'small', traits = {}, foeTraits = {} } = {}) {
-    this.size = size; this.fit(); this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
+    this.size = kinds.length > 2 ? 'four' : size; this.fit(); this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.map = map; this.hot = MAPS[map].weather === 'lava'; this.crawlAt = CROSSING.first; this.wetAt = SHOWER.first; this.wet = 0; this.ants = []; this.foods = []; this.rocks = []; this.builds = []; this.shots = []; this.rains = []; this.webs = []; this.drops = []; this.puddles = []; this.posts = []; this.events = [];
     this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.treatAt = TREAT.first; this.trouble = null; this.jumps = []; this.jumpAt = LEAPER.first; this.vents = []; this.fences = []; this.turns = 0; this.troubleAt = TROUBLE.first; this.marks = [];
-    this.colonies = [this.makeColony(PLAYER, 360 * WORLD.s, 1240 * WORLD.s, gather[0], kinds[0], traits), this.makeColony(RIVAL, WORLD.w - 360 * WORLD.s, WORLD.h - 1240 * WORLD.s, gather[1], kinds[1], foeTraits)];
+    // The first rival lives in the far corner. With three colonies the corner above yours stays empty, and its food is there for the taking.
+    this.homes = images({ x: 360 * WORLD.s, y: WORLD.four ? WORLD.h - 360 : 1240 * WORLD.s }); const seats = WORLD.four ? [0, 2, 1, 3] : [0, 1];
+    this.colonies = kinds.map((kind, id) => { const at = this.homes[seats[id]], c = this.makeColony(id, at.x, at.y, gather[id] ?? 1, kind, id === PLAYER ? traits : foeTraits); c.seat = seats[id]; return c; });
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6 + 3 * this.has(c.id, 'brood'); i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
     this.guards(); this.see();
@@ -84,7 +88,7 @@ export class Game {
   }
 
   layout() {
-    const M = plan(this.map), pair = (fn, x, y, ...a) => { fn(x, y, ...a); fn(WORLD.w - x, WORLD.h - y, ...a); };
+    const M = plan(this.map), pair = (fn, x, y, ...a) => { for (const q of images({ x, y })) fn(q.x, q.y, ...a); };
     const block = (x, y, r, kind = 'rock') => this.rocks.push({ x, y, r, kind, seed: this.rand() });
     if (M.centre) block(LAIR.x, LAIR.y, ...M.centre);
     for (const b of M.block) pair(block, ...b);
@@ -97,9 +101,9 @@ export class Game {
     if (M.calm) return;
     for (const p of this.seated('beetle', M.beetle)) { W.beetle.push(p); pair((bx, by) => { this.addFood('berry', bx, by, 520).prize = true; }, p.x, p.y); }
     // Two outposts, each the same distance from both nests, moved to the nearest open ground.
-    const side = this.rand() < 0.5 ? 1 : -1, away = (400 + this.rand() * 170) * WORLD.s, both = p => [p, { x: WORLD.w - p.x, y: WORLD.h - p.y }];
+    const side = this.rand() < 0.5 ? 1 : -1, away = (400 + this.rand() * 170) * WORLD.s, both = images, [ux, uy] = WORLD.four ? [0, 1.45] : [0.464 * side, 0.886 * side];
     for (let i = 0; i < 400; i++) {
-      const s = 15 * sqrt(i), p = { x: LAIR.x + 0.464 * away * side + cos(i * 2.39996) * s, y: LAIR.y + 0.886 * away * side + sin(i * 2.39996) * s };
+      const s = 15 * sqrt(i), p = { x: LAIR.x + ux * away + cos(i * 2.39996) * s, y: LAIR.y + uy * away + sin(i * 2.39996) * s };
       if (both(p).some(q => this.land(q) === STREAM || (this.hot && terrain(this.map).fords.some(f => hypot(f[0] - q.x, f[1] - q.y) < f[2] + 60)) || this.rocks.some(k => dist(k, q) < k.r + 48) || this.foods.some(f => dist(f, q) < f.r + 45) || q.y < 90 || q.y > WORLD.h - 90 || W.beetle.some(b => dist(b, q) < 170) || (M.spider && dist(W.lair, q) < 270))) continue;
       for (const q of both(p)) this.posts.push({ ...q, owner: null, by: null, t: 0 }); break;
     }
@@ -110,7 +114,7 @@ export class Game {
     for (const p of this.seated('frog', M.frog)) W.frog.push(p);
     i = 0; for (const p of this.seated('fence', M.fence)) {
       const n = i++, a = this.rand() * PI, dx = cos(a) * FENCE.half, dy = sin(a) * FENCE.half;
-      pair((fx, fy) => { this.fences.push({ x: fx, y: fy, a, i: n }); block(fx + dx, fy + dy, FENCE.pole, 'pole'); block(fx - dx, fy - dy, FENCE.pole, 'pole'); }, p.x, p.y);
+      images(p).forEach((f, k) => { const o = WORLD.four ? spin(dx, dy, k) : { x: dx, y: dy }; this.fences.push({ x: f.x, y: f.y, a: WORLD.four ? a - k * PI / 2 : a, i: n }); block(f.x + o.x, f.y + o.y, FENCE.pole, 'pole'); block(f.x - o.x, f.y - o.y, FENCE.pole, 'pole'); });
     }
     for (const k of ['robot', 'dragon', 'gnome', 'fairy']) for (const p of this.seated(k, M[k])) W[k].push(p);
   }
@@ -138,20 +142,20 @@ export class Game {
 
   // A free spot for something wild, on the player's half; the rival's half gets the same one mirrored. spare: where it goes if nothing fits.
   nestle(kind, spare) {
-    const M = MAPS[this.map], S = SETTLE[kind], [me, foe] = this.colonies, W = this.seats, dry = [landOf(this.map, false), landOf(this.map, true)], flip = p => ({ x: WORLD.w - p.x, y: WORLD.h - p.y });
+    const M = MAPS[this.map], S = SETTLE[kind], [me, ...foes] = this.homes, W = this.seats, dry = [landOf(this.map, false), landOf(this.map, true)], others = p => images(p).slice(1), flanks = images(FLANK); if (kind === 'lair' && WORLD.four) return { ...LAIR };
     // The ways armies march. Whatever bites everyone who passes stays off them.
-    const ways = S.road ? [[me, foe], [me, FLANK], [FLANK, foe], [me, flip(FLANK)], [flip(FLANK), foe]] : [];
-    const wild = [...W.beetle, ...W.pit, ...W.dragon, ...W.frog, ...W.robot, ...W.gnome, ...W.fairy, ...this.fences, ...this.vents].flatMap(q => [q, flip(q)]), snaps = this.snaps(), ponds = this.rocks.filter(k => k.kind === 'water');
+    const ways = !S.road ? [] : WORLD.four ? [...foes.map(f => [me, f]), [me, flanks[0]], [me, flanks[1]], [flanks[0], flanks[3]], [flanks[1], flanks[2]]] : [[me, foes[0]], [me, FLANK], [FLANK, foes[0]], [me, flanks[1]], [flanks[1], foes[0]]];
+    const wild = [...W.beetle, ...W.pit, ...W.dragon, ...W.frog, ...W.robot, ...W.gnome, ...W.fairy, ...this.fences, ...this.vents].flatMap(images), snaps = this.snaps(), ponds = this.rocks.filter(k => k.kind === 'water');
     for (let i = 0; i < 2500; i++) {
       let p, bank = null;
       if (kind === 'lair') { const t = (this.rand() - 0.5) * 2 * (M.mantis ? 170 : 360) * WORLD.s, u = (this.rand() - 0.5) * 220 * WORLD.s; p = { x: LAIR.x + 0.464 * t + 0.886 * u, y: LAIR.y + 0.886 * t - 0.464 * u }; }
       else if (kind === 'hole' && i < 1500) { const all = terrain(this.map).ice, [x, y, r] = all[floor(this.rand() * all.length)], a = this.rand() * PI * 2, d = sqrt(this.rand()) * (r - S.r - 14); p = { x: x + cos(a) * d, y: y + sin(a) * d }; }
       else if (kind === 'frog') { bank = ponds[floor(this.rand() * ponds.length)]; p = beside(bank, this.rand() * PI * 2); }
       else p = { x: 90 + this.rand() * (WORLD.w - 180), y: 90 + this.rand() * (WORLD.h - 180) };
-      const near = dist(p, me), far = dist(p, foe); if (near < S.home || far < S.home || (kind !== 'lair' && near > far) || (kind !== 'lair' && dist(p, flip(p)) < 260)) continue;
+      const near = dist(p, me), far = min(...foes.map(f => dist(p, f))); if (near < S.home || far < S.home || (kind !== 'lair' && near > far) || (kind !== 'lair' && others(p).some(q => dist(p, q) < 260))) continue;
       if (dry.some(G => [0, 1, 2, 3, 4, 5, 6, 7, 8].some(k => { const l = G[cellOf(p.x + (k ? cos(k * PI / 4) * S.r : 0), p.y + (k ? sin(k * PI / 4) * S.r : 0))]; return l === STREAM || (l === HIGH && !S.up); }))) continue;
-      if (this.rocks.some(k => k !== bank && dist(k, p) < k.r + S.r + S.gap) || this.foods.some(f => min(dist(f, p), dist(f, flip(p))) < f.r + S.food) || this.posts.some(q => dist(q, p) < S.post)) continue;
-      if (snaps.some(k => dist(k, p) < k.r + S.r + 60) || wild.some(q => dist(q, p) < S.apart) || (kind !== 'lair' && M.biscuit && min(dist(W.lair, p), dist(W.lair, flip(p))) < S.apart) || [FLANK, flip(FLANK)].some(q => dist(q, p) < S.r + 90)) continue;
+      if (this.rocks.some(k => k !== bank && dist(k, p) < k.r + S.r + S.gap) || this.foods.some(f => images(p).some(q => dist(f, q) < f.r + S.food)) || this.posts.some(q => dist(q, p) < S.post)) continue;
+      if (snaps.some(k => dist(k, p) < k.r + S.r + 60) || wild.some(q => dist(q, p) < S.apart) || (kind !== 'lair' && M.biscuit && images(p).some(q => dist(W.lair, q) < S.apart)) || flanks.some(q => dist(q, p) < S.r + 90)) continue;
       if (ways.some(([a, b]) => { const n = dist(a, b), t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (n * n), 0, 1); return hypot(a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y) < S.road; })) continue;
       return p;
     }
@@ -160,23 +164,22 @@ export class Game {
 
   // Guards stand beside the best food.
   guards() {
-    const M = MAPS[this.map], W = this.seats; for (const { x, y } of W.pit) { this.wild('antlion', x, y, 0, 0); this.wild('antlion', WORLD.w - x, WORLD.h - y, 0, 0); }
+    const M = MAPS[this.map], W = this.seats; const all = (type, p, dx = 0, dy = 0) => images(p).forEach((q, i) => { const o = spin(dx, dy, i); this.wild(type, q.x, q.y, o.x, o.y); }); for (const p of W.pit) all('antlion', p);
     this.spider = M.spider ? this.wild(M.moon ? 'alien' : M.mantis ? 'mantis' : 'spider', W.lair.x, W.lair.y, 0, -70) : null;
-    for (const { x, y } of W.frog) for (const p of [{ x, y }, { x: WORLD.w - x, y: WORLD.h - y }]) { const a = this.wild('frog', p.x, p.y, 0, 0); a.a = outward(this.pool(a), a); a.hopAt = FROG.stay + this.rand() * FROG.spread; }
-    for (const { x, y } of W.dragon) { this.wild('dragon', x, y, 60, 0); this.wild('dragon', WORLD.w - x, WORLD.h - y, -60, 0); }
-    for (const { x, y } of W.robot) { this.wild('robot', x, y, 60, 0); this.wild('robot', WORLD.w - x, WORLD.h - y, -60, 0); }
-    for (const k of ['gnome', 'fairy']) for (const { x, y } of W[k]) { this.wild(k, x, y, 0, 0); this.wild(k, WORLD.w - x, WORLD.h - y, 0, 0); }
-    const bug = M.moon ? 'xeno' : 'beetle'; for (const { x, y } of W.beetle) { this.wild(bug, x, y, -52, -30); this.wild(bug, WORLD.w - x, WORLD.h - y, 52, 30); }
+    for (const f of W.frog) for (const p of images(f)) { const a = this.wild('frog', p.x, p.y, 0, 0); a.a = outward(this.pool(a), a); a.hopAt = FROG.stay + this.rand() * FROG.spread; }
+    for (const k of ['dragon', 'robot']) for (const p of W[k]) all(k, p, 60);
+    for (const k of ['gnome', 'fairy']) for (const p of W[k]) all(k, p);
+    const bug = M.moon ? 'xeno' : 'beetle'; for (const p of W.beetle) all(bug, p, -52, -30);
   }
 
-  plant() { for (const [x, y, n] of plan(this.map).leaf || []) { this.addFood('leaf', x, y, n * LEAF.big); this.addFood('leaf', WORLD.w - x, WORLD.h - y, n * LEAF.big); } }
+  plant() { for (const [x, y, n] of plan(this.map).leaf || []) for (const q of images({ x, y })) this.addFood('leaf', q.x, q.y, n * LEAF.big); }
   addFood(kind, x, y, amount = FOODS[kind].amount) {
-    const f = { id: this.nextId++, isFood: true, kind, x, y, amount, max: amount, r: FOODS[kind].r, danger: [-99, -99], seed: this.rand(), born: this.time };
+    const f = { id: this.nextId++, isFood: true, kind, x, y, amount, max: amount, r: FOODS[kind].r, danger: [-99, -99, -99, -99], seed: this.rand(), born: this.time };
     this.foods.push(f); this.byId.set(f.id, f); return f;
   }
 
   spawn(type, team, x, y) {
-    const u = UNITS[type], hp = u.hp * (team < 2 ? (1 + AGE_HP * this.colonies[team].age) * KINDS[this.colonies[team].kind].hp * (1 + 0.12 * this.has(team, 'shell')) : 1);
+    const u = UNITS[type], hp = u.hp * (team < WILD ? (1 + AGE_HP * this.colonies[team].age) * KINDS[this.colonies[team].kind].hp * (1 + 0.12 * this.has(team, 'shell')) : 1);
     const a = { id: this.nextId++, type, team, x, y, ox: x, oy: y, r: u.r, a: this.rand() * PI * 2, hp, maxHp: hp, cd: 0,
       carry: 0, work: 0, target: null, seekT: this.rand() * 0.3, flee: 0, order: { kind: hand(type) ? 'gather' : 'guard', x, y }, moving: false, ready: 0, air: 0, block: 0, burst: false, step: this.rand() * 4, biteT: -9, hurtT: -9 };
     this.ants.push(a); this.byId.set(a.id, a); return a;
@@ -218,6 +221,13 @@ export class Game {
   knows(team, x, y) { return !!this.colonies[team].explored[floor(clamp(y, 0, WORLD.h - 1) / FOG_CELL) * WORLD.fw + floor(clamp(x, 0, WORLD.w - 1) / FOG_CELL)]; }
   guarded(p) { return this.vents.some(v => dist(p, v) < GAS.r + 12 && this.fumes(v)) || this.fences.some(f => dist(p, f) < FENCE.half + 25 && this.sparks(f)) || this.ants.some(a => a.lair && a.hp > 0 && dist(p, a.lair) < GUARD[a.type].near); }
 
+  // Every colony still in the match except one, and the closest of them to a spot.
+  foes(team) { return this.colonies.filter(c => c.id !== team && !c.dead); }
+  foe(team, p = this.colonies[team]) { let best = null, bd = 1e9; for (const c of this.foes(team)) { const d = dist(c, p); if (d < bd) { bd = d; best = c; } } return best || this.colonies.find(c => c.id !== team); }
+  // How far a spot is from the nearest colony, and how much further from the next one.
+  between(p) { const d = this.foes(WILD).map(c => dist(c, p)).sort((a, b) => a - b); return { near: d[0], off: d.length > 1 ? d[1] - d[0] : 0 }; }
+  // Which way a colony faces: toward the middle of the map, as 1 or -1 along each side.
+  ahead(c) { return WORLD.four ? { x: c.x < LAIR.x ? 1 : -1, y: c.y < LAIR.y ? 1 : -1 } : c.id ? { x: -1, y: 1 } : { x: 1, y: -1 }; }
   // The home nest and every finished new nest of a colony.
   bases(team) {
     if (this.baseT !== this.time) { this.baseT = this.time; this.baseL = this.colonies.map(c => [...(c.out ? [] : [c]), ...this.builds.filter(b => b.kind === 'nest' && b.team === c.id && b.done >= 1 && b.hp > 0)]); }
@@ -312,8 +322,8 @@ export class Game {
     const here = this.foods.filter(f => FOODS[f.kind].rich); if (new Set(here.map(f => f.born)).size >= TREAT.most) return;
     const kind = L[floor(this.rand() * L.length)], D = FOODS[kind], room = (D.bits ? 45 : 0) + D.r;
     for (let i = 0; i < 40; i++) {
-      const p = this.spot(), [a, b] = this.colonies.map(c => dist(c, p));
-      if (Math.abs(a - b) > TREAT.even * WORLD.s || this.guarded(p) || dist(p, LAIR) < 230 || this.fences.some(f => dist(f, p) < 125 + room) || this.land(p) === STREAM || (this.hot && this.footing()[cellOf(p.x, p.y)] === STREAM)) continue;
+      const p = this.spot();
+      if (this.between(p).off > TREAT.even * WORLD.s || this.guarded(p) || dist(p, LAIR) < 230 || this.fences.some(f => dist(f, p) < 125 + room) || this.land(p) === STREAM || (this.hot && this.footing()[cellOf(p.x, p.y)] === STREAM)) continue;
       if (this.rocks.some(k => dist(k, p) < k.r + room + 22) || this.snaps().some(k => dist(k, p) < k.r + room + 15) || [...this.pits(), ...this.posts, ...this.builds].some(k => dist(k, p) < (k.r || 60) + room + 25) || this.foods.some(f => dist(f, p) < f.r + room + 25)) continue;
       for (let n = 0; n < (D.bits || 1); n++) { const t = n / (D.bits || 1) * 6.28 + 0.5, q = D.bits ? 38 : 0; this.addFood(kind, p.x + cos(t) * q, p.y + sin(t) * q); }
       for (const c of this.colonies) this.uncover(c, p, 130);
@@ -340,7 +350,7 @@ export class Game {
   runSnaps() {
     for (const { k, r, air } of this.snaps()) {
       if (this.time < (k.ready || 0)) continue; const D = SNAP[k.kind]; let prey = null, bd = 1e9;
-      for (const a of this.ants) if (a.hp > 0 && (a.team < 2 || (air && a.type === 'wasp')) && a.order.kind !== 'dug' && (air || !this.inAir(a))) { const d = dist(a, k); if (d < r + a.r && d < bd) { bd = d; prey = a; } }
+      for (const a of this.ants) if (a.hp > 0 && (a.team < WILD || (air && a.type === 'wasp')) && a.order.kind !== 'dug' && (air || !this.inAir(a))) { const d = dist(a, k); if (d < r + a.r && d < bd) { bd = d; prey = a; } }
       if (!k.strike) { if (prey) k.strike = this.time + D.wind; continue; }
       if (this.time < k.strike) continue;
       k.strike = 0; k.bit = this.time; k.ready = this.time + (prey ? D.rest : D.miss); k.fed = !!prey; k.tx = prey ? prey.x : k.x + 30; k.ty = prey ? prey.y : k.y;
@@ -454,9 +464,9 @@ export class Game {
   }
   // Moves a frog to another free spot on the same bank, on its own half of the map.
   hopOn(a) {
-    const k = this.pool(a), w = outward(k, a), [m, f] = this.colonies, side = dist(a, m) < dist(a, f), S = SETTLE.frog;
+    const k = this.pool(a), w = outward(k, a), side = p => { const d = this.homes.map(h => dist(h, p)); return d.indexOf(min(...d)); }, S = SETTLE.frog;
     for (let i = 0; i < 12; i++) {
-      const p = beside(k, w + (this.rand() < 0.5 ? 1 : -1) * (70 + this.rand() * 90) / k.r); if (min(dist(p, m), dist(p, f)) < S.home || (dist(p, m) < dist(p, f)) !== side || p.x < 40 || p.y < 40 || p.x > WORLD.w - 40 || p.y > WORLD.h - 40 || this.land(p) === STREAM) continue;
+      const p = beside(k, w + (this.rand() < 0.5 ? 1 : -1) * (70 + this.rand() * 90) / k.r); if (this.homes.some(h => dist(p, h) < S.home) || side(p) !== side(a) || p.x < 40 || p.y < 40 || p.x > WORLD.w - 40 || p.y > WORLD.h - 40 || this.land(p) === STREAM) continue;
       if (this.rocks.some(q => q !== k && dist(q, p) < q.r + 30) || this.foods.some(q => dist(q, p) < q.r + 60) || this.builds.some(b => dist(b, p) < b.r + 40) || this.posts.some(q => dist(q, p) < 140) || this.ants.some(b => b.type === 'frog' && b !== a && dist(b, p) < 90)) continue;
       a.hop = { x: a.x, y: a.y, x2: p.x, y2: p.y, at: this.time }; a.a = atan2(p.y - a.y, p.x - a.x); a.lair = { ...p }; a.rest = { ...p }; this.emit('hop', a, {}); return true;
     }
@@ -469,7 +479,7 @@ export class Game {
     const L = this.webs.filter(w => w.fire); for (const a of this.ants) {
       if (a.hp <= 0 || a.order?.kind === 'dug' || (a.type === 'antlion' && this.buried(a))) continue;
       const w = !this.inAir(a) && L.find(w => w.team !== a.team && dist(w, a) < MOVES.web.r); if (w) { if (!(a.singed > this.time)) this.emit('singed', a, { team: a.team }); a.singed = this.time + 1; this.hurt(a, EMBER.web * dt, { type: 'web', team: w.team }); }
-      if (a.dusty > this.time && a.team < 2) this.hurt(a, EMBER.dust * dt, { type: 'embers', team: WILD });
+      if (a.dusty > this.time && a.team < WILD) this.hurt(a, EMBER.dust * dt, { type: 'embers', team: WILD });
     }
   }
   runGnome(a, dt) {
@@ -531,11 +541,11 @@ export class Game {
     const w = this.time * 0.55 + a.id; this.go(a, a.lair.x + cos(w) * 105, a.lair.y + sin(w) * 80, dt, 0.6); if (this.time - a.hurtT > 8) a.hp = min(a.maxHp, a.hp + 12 * dt);
   }
   exposed(p) {
-    const [a, b] = this.colonies.map(c => dist(c, p)); return a > TROUBLE.safe && b > TROUBLE.safe && Math.abs(a - b) < TROUBLE.off * WORLD.s && p.x > 40 && p.y > 40 && p.x < WORLD.w - 40 && p.y < WORLD.h - 40;
+    const { near, off } = this.between(p); return near > TROUBLE.safe && off < TROUBLE.off * WORLD.s && p.x > 40 && p.y > 40 && p.x < WORLD.w - 40 && p.y < WORLD.h - 40;
   }
   spot() { for (let i = 0; i < 60; i++) { const p = { x: 60 + this.rand() * (WORLD.w - 120), y: 60 + this.rand() * (WORLD.h - 120) }; if (this.exposed(p)) return p; } return { ...LAIR }; }
   // Whether trouble can touch an ant.
-  touchable(a) { return a.team < 2 && a.hp > 0 && a.order.kind !== 'dug'; }
+  touchable(a) { return a.team < WILD && a.hp > 0 && a.order.kind !== 'dug'; }
   runTrouble(dt) {
     const M = MAPS[this.map], T = this.trouble, kind = T ? T.kind : M.trouble[this.turns % M.trouble.length];
     if (!T && kind === 'snow' && this.melted) { /* the snowman is gone for good */ }
@@ -563,8 +573,8 @@ export class Game {
   endTrouble() { if (this.trouble?.isMan) this.byId.delete(this.trouble.id); this.trouble = null; this.troubleAt = this.time + TROUBLE.every + (this.rand() - 0.5) * 2 * TROUBLE.spread; }
   // The bug spray and the mower: both follow a straight lane, from T.a0 to T.b0, that shows before they come.
   lane(kind) {
-    const wide = kind === 'spray', w = 1.088 + (this.rand() - 0.5) * (wide ? 0.9 : 0.34), cx = cos(w), cy = sin(w), off = (this.rand() - 0.5) * (wide ? 460 : 240) * WORLD.s, at = d => ({ x: LAIR.x + cx * d + cy * off, y: LAIR.y + cy * d - cx * off });
-    const inside = q => (wide ? this.exposed(q) : q.x > 0 && q.y > 0 && q.x < WORLD.w && q.y < WORLD.h); let lo = 0, hi = 0; while (inside(at(lo - 20)) && lo > -1200 * WORLD.s) lo -= 20; while (inside(at(hi + 20)) && hi < 1200 * WORLD.s) hi += 20;
+    const wide = kind === 'spray', long = WORLD.four ? 2000 : 1200 * WORLD.s, w = WORLD.four ? this.rand() * PI * 2 : 1.088 + (this.rand() - 0.5) * (wide ? 0.9 : 0.34), cx = cos(w), cy = sin(w), off = (this.rand() - 0.5) * (wide ? 460 : 240) * WORLD.s, at = d => ({ x: LAIR.x + cx * d + cy * off, y: LAIR.y + cy * d - cx * off });
+    const inside = q => (wide ? this.exposed(q) : q.x > 0 && q.y > 0 && q.x < WORLD.w && q.y < WORLD.h); let lo = 0, hi = 0; while (inside(at(lo - 20)) && lo > -long) lo -= 20; while (inside(at(hi + 20)) && hi < long) hi += 20;
     if (!wide) { lo -= 170; hi += 170; } return this.rand() < 0.5 ? [at(lo), at(hi)] : [at(hi), at(lo)];
   }
   sweep(T, dt) {
@@ -587,26 +597,26 @@ export class Game {
     else if (kind === 'glass') T.until = this.time + TROUBLE.warn + GLASS.lasts;
     else if (kind === 'steps') {
       // One walk across the open ground, along a new line each time.
-      const s = this.rand() < 0.5 ? 1 : -1, off = (this.rand() - 0.5) * 420, w0 = 1.088 + (this.rand() - 0.5) * 0.8, cx = cos(w0), cy = sin(w0); T.a = atan2(cy * s, cx * s);
-      for (let n = floor(6 * WORLD.s), i = -n; i <= n; i++) { const w = i * STEPS.stride * s, side = off + (i % 2 ? 38 : -38), q = { x: LAIR.x + cx * w + cy * side, y: LAIR.y + cy * w - cx * side, foot: i % 2 ? 1 : -1 }; if (this.exposed(q)) T.left.push(q); }
+      const s = this.rand() < 0.5 ? 1 : -1, off = (this.rand() - 0.5) * 420, w0 = WORLD.four ? this.rand() * PI * 2 : 1.088 + (this.rand() - 0.5) * 0.8, cx = cos(w0), cy = sin(w0); T.a = atan2(cy * s, cx * s);
+      for (let n = WORLD.four ? 8 : floor(6 * WORLD.s), i = -n; i <= n; i++) { const w = i * STEPS.stride * s, side = off + (i % 2 ? 38 : -38), q = { x: LAIR.x + cx * w + cy * side, y: LAIR.y + cy * w - cx * side, foot: i % 2 ? 1 : -1 }; if (this.exposed(q)) T.left.push(q); }
       Object.assign(T, { x: T.left[0].x, y: T.left[0].y });
     } else if (kind === 'bird') { const s = floor(this.rand() * 2); T.left = Array.from({ length: BIRD.dives }, (_, i) => i + s); }
-    else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : kind === 'meteor' ? METEOR.count : BURST.count }, (_, i) => i); if (kind === 'snow') { let q; for (let i = 0; i < 30; i++) { const x = (640 + this.rand() * 620) * WORLD.s, y = 150 + this.rand() * 120; q = this.rand() < 0.5 ? { x, y } : { x: WORLD.w - x, y: WORLD.h - y + 60 }; q.y = min(q.y, WORLD.h - 70); if (this.rocks.every(k => dist(k, q) > k.r + 70)) break; } Object.assign(T, q, { isMan: true, id: this.nextId++, team: WILD, r: 38, hp: SNOW.hp, maxHp: SNOW.hp, hurtT: -99, leaves: this.time + SNOW.stays }); this.byId.set(T.id, T); } }
+    else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : kind === 'meteor' ? METEOR.count : BURST.count }, (_, i) => i); if (kind === 'snow') { let q; for (let i = 0; i < 30; i++) { const x = ((WORLD.four ? 1090 : 640) + this.rand() * 620) * WORLD.s, y = 150 + this.rand() * 120; q = WORLD.four ? images({ x, y })[floor(this.rand() * 4)] : this.rand() < 0.5 ? { x, y } : { x: WORLD.w - x, y: WORLD.h - y + 60 }; q.y = min(q.y, WORLD.h - 70); if (this.rocks.every(k => dist(k, q) > k.r + 70)) break; } Object.assign(T, q, { isMan: true, id: this.nextId++, team: WILD, r: 38, hp: SNOW.hp, maxHp: SNOW.hp, hurtT: -99, leaves: this.time + SNOW.stays }); this.byId.set(T.id, T); } }
     this.emit('trouble', T, { what: kind });
   }
   // The next footstep, snowball or burst. Snowballs and bursts look for ants of each colony in turn.
   // The nearest ant that has come too close to the snowman.
   guard(T) { let best = null, bd = SNOW.sees; for (const a of this.ants) if (this.touchable(a) && !this.hidden(a)) { const d = dist(a, T); if (d < bd) { bd = d; best = a; } } return best; }
   drop(T) {
-    const D = { steps: STEPS, snow: SNOW, burst: BURST, bird: BIRD, meteor: METEOR }[T.kind], q = T.left.shift(); let p = q;
+    const D = { steps: STEPS, snow: SNOW, burst: BURST, bird: BIRD, meteor: METEOR }[T.kind], q = T.left.shift(), L = this.foes(WILD), whose = L[q % L.length]?.id; let p = q;
     if (T.kind === 'bird') {
       // It goes for the thickest crowd in the open, of each colony in turn.
       const open = this.ants.filter(a => this.touchable(a) && this.exposed(a) && !this.covered(a)); let bs = 0; p = null;
-      for (const a of open) { const n = open.filter(b => dist(a, b) < BIRD.crowd).length + (a.team === q % 2 ? 100 : 0); if (n > bs) { bs = n; p = a; } }
+      for (const a of open) { const n = open.filter(b => dist(a, b) < BIRD.crowd).length + (a.team === whose ? 100 : 0); if (n > bs) { bs = n; p = a; } }
       for (let i = 0; i < 20 && (!p || this.covered(p)); i++) p = this.spot(); T.x = p.x; T.y = p.y;
     } else if (T.isMan && this.guard(T)) { const a = this.guard(T); p = { x: a.x + (this.rand() - 0.5) * 50, y: a.y + (this.rand() - 0.5) * 50 }; }
     else if (T.kind !== 'steps') {
-      const near = this.rand() < 0.75 ? this.ants.filter(a => a.team === q % 2 && this.touchable(a) && this.exposed(a)) : []; p = this.spot();
+      const near = this.rand() < 0.75 ? this.ants.filter(a => a.team === whose && this.touchable(a) && this.exposed(a)) : []; p = this.spot();
       if (near.length) { const a = near[floor(this.rand() * near.length)], t = { x: a.x + (this.rand() - 0.5) * 70, y: a.y + (this.rand() - 0.5) * 70 }; if (this.exposed(t)) p = t; }
     }
     this.marks.push({ kind: { steps: 'stomp', snow: 'snowball', burst: 'burst', bird: 'bird', meteor: 'meteor' }[T.kind], x: p.x, y: p.y, r: D.r, from: this.time, at: this.time + D.lead, until: this.time + D.lead + D.shows, a: T.a, foot: p.foot, sx: T.x, sy: T.y });
@@ -642,9 +652,9 @@ export class Game {
   }
   runRains(dt) {
     for (const r of this.rains) if ((r.t -= dt) <= 0) {
-      r.t = 0.5; const by = { type: 'spitter', team: r.team }, foe = this.colonies[1 - r.team], hit = POWERS.rain.dps * 0.5;
+      r.t = 0.5; const by = { type: 'spitter', team: r.team }, hit = POWERS.rain.dps * 0.5;
       for (const a of this.ants) if (a.team !== r.team && a.hp > 0 && dist(a, r) < POWERS.rain.r + a.r) this.hurt(a, hit, by);
-      if (dist(foe, r) < POWERS.rain.r) this.hurt(foe, hit * 3, by);
+      for (const foe of this.foes(r.team)) if (dist(foe, r) < POWERS.rain.r) this.hurt(foe, hit * 3, by);
     }
     this.rains = this.rains.filter(r => r.until > this.time);
   }
@@ -678,7 +688,7 @@ export class Game {
     if (x < 25 || y < 25 || x > WORLD.w - 25 || y > WORLD.h - 25 || !this.knows(team, x, y)) return 'Pick a place your ants have seen';
     if (kind === 'hole' && dist(p, c) < TUNNEL.min) return 'Too close to home to need a tunnel';
     if (this.posts.some(q => dist(q, p) < b.r + 34)) return 'Something is in the way';
-    if (dist(p, this.colonies[1 - team]) < (kind === 'hole' ? TUNNEL.fromFoe : BUILD.fromFoe)) return 'Too close to the enemy nest';
+    if (this.foes(team).some(f => dist(p, f) < (kind === 'hole' ? TUNNEL.fromFoe : BUILD.fromFoe))) return 'Too close to the enemy nest';
     if (dist(p, c) < BUILD.fromNest + b.r) return 'Too close to your nest';
     if (kind === 'nest' && [c, ...this.builds.filter(q => q.kind === 'nest' && q.team === team)].some(q => dist(q, p) < HOUSE.fromNest)) return 'Too close to another nest. Spread out';
     if (this.rocks.some(k => dist(k, p) < k.r + b.r * 0.6) || this.foods.some(f => dist(f, p) < f.r + b.r + 8) || this.builds.some(q => dist(q, p) < (q.kind === 'wall' && kind === 'wall' ? BUILD.gap - 3 : q.r + b.r))) return 'Something is in the way';
@@ -717,7 +727,7 @@ export class Game {
   }
   // Every open tunnel of a colony, as pairs of ends.
   tunnels(team) {
-    if (this.tunT !== this.time) { this.tunT = this.time; this.tunL = [0, 1].map(n => this.builds.filter(b => b.kind === 'hole' && b.team === n && b.home && b.done >= 1 && b.hp > 0 && this.byId.has(b.pair)).map(b => [b, this.byId.get(b.pair)])); }
+    if (this.tunT !== this.time) { this.tunT = this.time; this.tunL = this.colonies.map(({ id: n }) => this.builds.filter(b => b.kind === 'hole' && b.team === n && b.home && b.done >= 1 && b.hp > 0 && this.byId.has(b.pair)).map(b => [b, this.byId.get(b.pair)])); }
     return this.tunL[team];
   }
   // The end of a tunnel to walk to when that beats walking the d that is left, with the end it leads to.
@@ -786,17 +796,17 @@ export class Game {
     return best;
   }
   // A firefly shows its colony whoever hides near it.
-  lit(p, team) { return (p.order?.kind === 'dug' && this.ants.some(a => a.team === team && a.hp > 0 && UNITS[a.type].aggro && dist(a, p) < DUG.spot)) || team < 2 && this.ants.some(a => a.type === 'firefly' && a.team === team && a.hp > 0 && dist(a, p) < 220); }
+  lit(p, team) { return (p.order?.kind === 'dug' && this.ants.some(a => a.team === team && a.hp > 0 && UNITS[a.type].aggro && dist(a, p) < DUG.spot)) || team < WILD && this.ants.some(a => a.type === 'firefly' && a.team === team && a.hp > 0 && dist(a, p) < 220); }
   // True when a can't get at t, because t flies too high for it. Spitters always can, and so can other fliers.
   beyond(a, t) { return t.air > this.time ? a.type !== 'spitter' : t.type === 'bomber' && a.type !== 'spitter' && !UNITS[a.type]?.flies && !(a.air > this.time); }
   // Acid that is on its way down, and the puddles it leaves.
   runAcid(dt) {
     for (const d of this.drops) if (this.time >= d.at) {
       const by = { type: 'spitter', team: d.team }, near = b => b.team !== d.team && b.hp > 0 && dist(b, d) < ACID.r + b.r; d.dead = true; this.emit('acid', d, { team: d.team });
-      for (const b of this.ants) if (near(b) && !this.inAir(b) && b.order?.kind !== 'dug' && !(b.type === 'antlion' && this.buried(b))) { if (b.team < 2) this.warnAcid(b); this.hurt(b, d.dmg, by); }
+      for (const b of this.ants) if (near(b) && !this.inAir(b) && b.order?.kind !== 'dug' && !(b.type === 'antlion' && this.buried(b))) { if (b.team < WILD) this.warnAcid(b); this.hurt(b, d.dmg, by); }
       for (const b of this.builds) if (near(b)) this.hurt(b, d.dmg, by);
       for (const k of this.beasts()) if (k.hp > 0 && dist(k, d) < ACID.r + k.r) this.hurt(k, d.dmg, by);
-      const c = this.colonies[1 - d.team]; if (!c.out && dist(c, d) < ACID.r + c.r) this.hurt(c, d.dmg, by);
+      for (const c of this.foes(d.team)) if (!c.out && dist(c, d) < ACID.r + c.r) this.hurt(c, d.dmg, by);
       this.puddles.push({ x: d.x, y: d.y, team: d.team, from: this.time, until: this.time + ACID.lasts });
     }
     this.drops = this.drops.filter(d => !d.dead); this.puddles = this.puddles.filter(p => p.until > this.time);
@@ -835,7 +845,7 @@ export class Game {
       }
       if (goal.dig) { if (goal.dig === 'up') { if (a.order.kind === 'dug') this.emerge(a); } else if (this.canDig(a) && a.order.kind !== 'dug') { a.order = { kind: 'dug', x: a.x, y: a.y, at: this.time }; this.emit('burrow', a, { team }); } return; }
       if (a.order.kind === 'dug') this.emit('burrow', a, { team });
-      if (goal.retreat) { const s = spots[i], h = this.base(team, a); a.order = { kind: 'retreat', x: h.x + s.x + (team ? -80 : 80), y: h.y + s.y + (team ? 60 : -60) }; }
+      if (goal.retreat) { const s = spots[i], h = this.base(team, a), f = this.ahead(home); a.order = { kind: 'retreat', x: h.x + s.x + f.x * 80, y: h.y + s.y + f.y * 60 }; }
       else if (goal.foodId && hand(a.type)) a.order = { kind: 'gather', foodId: goal.foodId, told: true };
       else if (goal.gather) { if (hand(a.type)) a.order = { kind: 'gather' }; }
       else if (goal.buildId) { if (a.type === 'worker') a.order = { kind: 'build', id: goal.buildId }; }
@@ -873,8 +883,8 @@ export class Game {
     if (MAPS[this.map].showers && this.time >= this.wetAt) { this.wet = this.time + SHOWER.lasts; this.wetAt = this.time + SHOWER.every; this.emit('shower', LAIR, {}); }
     if (MAPS[this.map].wasps && !((this.raining() || this.dark) && this.raidT <= RAID.warn && !this.raidFrom)) this.runRaid(dt);
     if (MAPS[this.map].centipede && this.time >= this.crawlAt) {
-      this.crawlAt = this.time + CROSSING.every; const x = (700 + this.rand() * 1000) * WORLD.s, up = this.rand() < 0.5, a = this.spawn('centipede', WILD, x, up ? 12 : WORLD.h - 12);
-      a.a = up ? PI / 2 : -PI / 2; a.exit = { x: (700 + this.rand() * 1000) * WORLD.s, y: up ? WORLD.h - 10 : 10 }; a.stay = CROSSING.stay; a.tail = Array.from({ length: 10 }, () => [a.x, a.y]); this.emit('centipede', a, {});
+      this.crawlAt = this.time + CROSSING.every; const west = WORLD.four ? 900 : 700, x = (west + this.rand() * 1000) * WORLD.s, up = this.rand() < 0.5, a = this.spawn('centipede', WILD, x, up ? 12 : WORLD.h - 12);
+      a.a = up ? PI / 2 : -PI / 2; a.exit = { x: (west + this.rand() * 1000) * WORLD.s, y: up ? WORLD.h - 10 : 10 }; a.stay = CROSSING.stay; a.tail = Array.from({ length: 10 }, () => [a.x, a.y]); this.emit('centipede', a, {});
     }
     if (MAPS[this.map].trouble) this.runTrouble(dt);
     this.runGas(); this.runFences(); this.runLeapers(); this.runDrift(dt); this.flow(dt); this.runTreats(dt); this.runSnaps();
@@ -882,7 +892,7 @@ export class Game {
     if (floor(this.time / EVERY) > floor((this.time - dt) / EVERY)) for (const c of this.colonies) c.stats.line.push(this.ants.reduce((s, a) => s + (a.team === c.id && !hand(a.type) ? UNITS[a.type].cost || 0 : 0), 0));
     this.runRains(dt); this.runBuilds(dt); this.runTraps(dt); this.runPosts(dt); this.webs = this.webs.filter(w => w.until > this.time); this.runAcid(dt); if (this.hot) this.smoulder(dt);
     const dark = this.night() > 0.5; if (dark !== !!this.dark) { this.dark = dark; this.emit(dark ? 'night' : 'dawn', LAIR, {}); }
-    this.load = new Map(); this.cutters = [0, 0]; this.hands = [0, 0];
+    this.load = new Map(); this.cutters = [0, 0, 0, 0]; this.hands = [0, 0, 0, 0];
     for (const a of this.ants) if (a.type === 'worker' && a.order.kind === 'gather') { this.hands[a.team]++; const id = a.order.foodId; if (id) { this.load.set(id, (this.load.get(id) || 0) + 1); if (this.byId.has(id) && leafy(this.byId.get(id))) this.cutters[a.team]++; } }
     for (const a of this.ants) if (a.hp > 0) this.think(a, dt);
     this.fly(dt);
@@ -896,24 +906,24 @@ export class Game {
   runRaid(dt) {
     this.raidT -= dt;
     if (!this.raidFrom && this.raidT <= RAID.warn) {
-      const x = this.rand() < 0.5 ? 10 : (200 + this.rand() * 500) * WORLD.s, y = x === 10 ? (700 + this.rand() * 700) * WORLD.s : WORLD.h - 10;
-      this.raidFrom = [{ x, y }, { x: WORLD.w - x, y: WORLD.h - y }];
-      for (const c of this.colonies) this.emit('wasps', this.raidFrom[c.id], { team: c.id });
+      const x = this.rand() < 0.5 ? 10 : (200 + this.rand() * 500) * WORLD.s, y = x === 10 ? ((WORLD.four ? WORLD.h - 900 : 700) + this.rand() * 700) * WORLD.s : WORLD.h - 10;
+      this.raidFrom = images({ x, y });
+      for (const c of this.foes(WILD)) this.emit('wasps', this.raidFrom[c.seat], { team: c.id });
     }
     if (this.raidT > 0) return;
     const n = min(RAID.max, RAID.size + this.raids++);
-    for (const c of this.colonies) for (let i = 0; i < n; i++) {
-      const p = this.raidFrom[c.id], a = this.spawn('wasp', WILD, clamp(p.x + (i % 3 - 1) * 26, 8, WORLD.w - 8), clamp(p.y + (i % 2 * 2 - 1) * 20, 8, WORLD.h - 8));
+    for (const c of this.foes(WILD)) for (let i = 0; i < n; i++) {
+      const p = this.raidFrom[c.seat], a = this.spawn('wasp', WILD, clamp(p.x + (i % 3 - 1) * 26, 8, WORLD.w - 8), clamp(p.y + (i % 2 * 2 - 1) * 20, 8, WORLD.h - 8));
       a.prey = c.id; a.exit = p; a.stay = RAID.stay;
     }
     this.raidFrom = null; this.raidT = RAID.every;
   }
   runPosts(dt) {
     for (const p of this.posts) {
-      const here = [0, 0]; for (const a of this.ants) if (a.team < 2 && a.hp > 0 && UNITS[a.type].aggro && dist(a, p) < POST.r) here[a.team]++;
-      const side = here[0] && !here[1] ? 0 : here[1] && !here[0] ? 1 : null;
+      const here = [0, 0, 0, 0]; for (const a of this.ants) if (a.team < WILD && a.hp > 0 && UNITS[a.type].aggro && dist(a, p) < POST.r) here[a.team]++;
+      const total = here[0] + here[1] + here[2] + here[3], lone = total ? here.indexOf(total) : -1, side = lone < 0 ? null : lone;
       if (side !== null && side !== p.owner) { if (p.by !== side) { p.by = side; p.t = 0; } if ((p.t += dt) >= POST.take) { const was = p.owner; p.owner = side; p.t = 0; this.emit('post', p, { team: side, was }); } }
-      else if (!here[0] && !here[1] || side === p.owner) p.t = max(0, p.t - dt);
+      else if (!total || side === p.owner) p.t = max(0, p.t - dt);
       if (p.owner !== null) { const c = this.colonies[p.owner], n = POST.pay * c.gather * dt; c.food += n; c.stats.gathered += n; }
     }
   }
@@ -955,9 +965,9 @@ export class Game {
   }
   // Whether a queen can found her nest at p. Returns '' or a reason.
   canSettle(team, p) {
-    if (this.haven(team, p)) return ''; const foe = this.colonies[1 - team];
+    if (this.haven(team, p)) return '';
     if (p.x < 110 || p.y < 110 || p.x > WORLD.w - 110 || p.y > WORLD.h - 110) return 'Too close to the edge';
-    if (!foe.out && dist(foe, p) < EXILE.fromFoe) return 'Too close to the enemy nest';
+    if (this.foes(team).some(f => !f.out && dist(f, p) < EXILE.fromFoe)) return 'Too close to the enemy nest';
     if ([STREAM, FROZEN].includes(landOf(this.map, this.hot)[cellOf(p.x, p.y)])) return 'The ground here is no good for a nest';
     if (this.rocks.some(k => dist(k, p) < k.r + 62) || this.foods.some(f => dist(f, p) < f.r + 50) || this.posts.some(q => dist(q, p) < 110) || this.builds.some(b => dist(b, p) < b.r + 60) || this.pits().some(q => dist(q, p) < q.r + 60)) return 'Not enough room here. Move her to open ground';
     return '';
@@ -971,6 +981,7 @@ export class Game {
     c.out = false; c.hurtT = -99; c.trail.fill(0); a.gone = true; this.baseT = this.houseT = -1; this.emit('settled', c, { team: c.id });
   }
   runNest(c, dt) {
+    if (c.dead) return;
     const site = c.dig && this.house(c.id, c.dig.key); if (site && site.done < 1) { const k = min(0.99, c.dig.t / c.dig.total); site.hp = min(site.maxHp, site.hp + site.maxHp * 0.85 * (k - site.done)); site.done = k; }
     if (c.dig && (c.dig.t += dt) >= c.dig.total) {
       const k = c.dig.key; c.dig = null;
@@ -988,9 +999,9 @@ export class Game {
     for (let i = min(homes.length, c.queue.length) - 1; i >= 0; i--) {
       const q = c.queue[i], h = homes[i]; if ((q.t += dt / this.hatchTime(c.id, q.type)) < 1) continue;
       c.queue.splice(i, 1); c.stats.hatched++;
-      const an = (c.id ? PI : 0) + (this.rand() - 0.5) * 2.2, a = this.spawn(q.type, c.id, h.x + cos(an) * 52, h.y + sin(an) * 52);
+      const to = this.ahead(c), an = (WORLD.four ? atan2(to.y, to.x) : c.id ? PI : 0) + (this.rand() - 0.5) * 2.2, a = this.spawn(q.type, c.id, h.x + cos(an) * 52, h.y + sin(an) * 52);
       if (!hand(q.type)) {
-        const p = c.rally || { x: c.x + (c.id ? -120 : 120), y: c.y + (c.id ? 80 : -80) }, s = spiral(14)[floor(this.rand() * 14)];
+        const p = c.rally || { x: c.x + to.x * 120, y: c.y + to.y * 80 }, s = spiral(14)[floor(this.rand() * 14)];
         const f = this.free(p.x + s.x, p.y + s.y, a.r); a.order = { kind: 'move', ...f, path: [] };
       }
       else if (c.workRally) { const w = c.workRally, f = w.foodId && this.byId.get(w.foodId); if (f && f.amount > 0) a.order = { kind: 'gather', foodId: f.id, told: true }; else if (!w.foodId) a.order = { kind: 'move', ...this.free(w.x, w.y, a.r), path: [] }; }
@@ -1046,7 +1057,7 @@ export class Game {
   // Which of these fighters should drop their fight and go. Everyone near an enemy does, with those beside them,
   // unless the spot itself is among enemies: that is an order to fight there.
   parting(team, list, goal) {
-    const foes = this.ants.filter(b => b.team !== team && b.hp > 0 && !this.unseen(b, team) && !(b.type === 'antlion' && this.buried(b))), base = this.colonies[1 - team], solid = this.builds.filter(b => b.team !== team && b.hp > 0 && this.spots(team, b)); if (!base.out && this.knows(team, base.x, base.y)) solid.push(base);
+    const foes = this.ants.filter(b => b.team !== team && b.hp > 0 && !this.unseen(b, team) && !(b.type === 'antlion' && this.buried(b))), solid = this.builds.filter(b => b.team !== team && b.hp > 0 && this.spots(team, b)); solid.push(...this.foes(team).filter(c => !c.out && this.knows(team, c.x, c.y)));
     if (goal.x == null || [...foes, ...solid].some(b => dist(b, goal) < PART.near + b.r)) return null;
     const busy = list.filter(a => !hand(a.type) && (a.target || [...foes, ...solid].some(b => dist(a, b) < UNITS[a.type].aggro + b.r + 70)));
     return new Set(list.filter(a => !hand(a.type) && busy.some(b => dist(a, b) < PART.together)));
@@ -1116,8 +1127,7 @@ export class Game {
       if (a.type === 'popper' && t && !this.worthy(a, t)) t = null;
       // Spitters go for bombers first, since hardly anyone else can.
       const high = a.type === 'spitter' && this.ants.find(b => b.type === 'bomber' && b.team !== a.team && b.hp > 0 && dist(a, b) < u.aggro && !this.unseen(b, a.team)); if (high) { a.target = high; return this.engage(a, high, dt); }
-      const foe = this.colonies[1 - a.team];
-      if (!t && !foe.out && dist(a, foe) < eye + 60) t = foe;
+      if (!t) for (const foe of this.foes(a.team)) if (!foe.out && dist(a, foe) < eye + 60) t = foe;
       t ||= this.nearTower(a, eye, true);
       if (t && (!a.target || a.target.isNest || a.target.isBuild || dist(a, t) < dist(a, a.target) - 12)) a.target = t;
     }
@@ -1139,10 +1149,10 @@ export class Game {
   }
   reach(a) {
     const u = UNITS[a.type];
-    return a.type === 'spitter' && a.team < 2 && this.colonies[a.team].chambers.acid > 1 ? u.range * 1.3 : u.range;
+    return a.type === 'spitter' && a.team < WILD && this.colonies[a.team].chambers.acid > 1 ? u.range * 1.3 : u.range;
   }
   bite(a) {
-    const u = UNITS[a.type], k = a.team < 2 && this.colonies[a.team].fx.frenzy > this.time ? FRENZY.dmg : 1, j = a.team < 2 ? (1 + 0.12 * this.has(a.team, 'jaws')) * (1 + STUDY.attack * this.colonies[a.team].research.attack) : 1;
+    const u = UNITS[a.type], k = a.team < WILD && this.colonies[a.team].fx.frenzy > this.time ? FRENZY.dmg : 1, j = a.team < WILD ? (1 + 0.12 * this.has(a.team, 'jaws')) * (1 + STUDY.attack * this.colonies[a.team].research.attack) : 1;
     const s = a.pounce > this.time ? DUG.bite : 1; a.pounce = 0;
     return s * k * j * (a.type === 'soldier' || a.type === 'major' ? u.dmg * (1 + 0.25 * max(0, this.colonies[a.team].chambers.den - 1)) : u.dmg);
   }
@@ -1159,7 +1169,7 @@ export class Game {
     for (const b of [...this.ants]) if (b.team !== a.team && b.hp > 0 && !this.inAir(b) && !this.dug(b) && !(b.type === 'antlion' && this.buried(b))) harm(b, b.r);
     for (const b of [...this.builds]) if (b.team !== a.team && b.hp > 0) harm(b, b.r, siege);
     for (const k of this.beasts()) harm(k, k.r); if (this.trouble?.isMan) harm(this.trouble, this.trouble.r);
-    const c = this.colonies[1 - a.team]; if (!c.out) harm(c, c.r, siege);
+    for (const c of this.foes(a.team)) if (!c.out) harm(c, c.r, siege);
   }
   engage(a, t, dt) {
     if (a.type === 'popper') { if (dist(a, t) - a.r - t.r > BOOM.near) this.go(a, t.x, t.y, dt); else this.prime(a); return; }
@@ -1174,8 +1184,8 @@ export class Game {
     if (a.type === 'spitter') this.shots.push({ x: a.x, y: a.y, ox: a.x, oy: a.y, t, dmg: this.bite(a) * this.edge(a, t), by: a, team: a.team, burst: a.burst }), a.burst = false;
     else {
       const hit = this.bite(a) * this.edge(a, t) * (t.isNest || t.isBuild ? UNITS[a.type].siege || 1 : 1), ant = !t.isNest && !t.isBuild; this.hurt(t, hit, a);
-      if (ant && a.team < 2 && this.colonies[a.team].research.venom) { t.sick = this.time + STUDY.sick; t.sickBy = a.team; }
-      if (ant && t.team < 2 && this.colonies[t.team].research.thorns) this.hurt(a, hit * STUDY.thorns, { type: 'thorns', team: t.team });
+      if (ant && a.team < WILD && this.colonies[a.team].research.venom) { t.sick = this.time + STUDY.sick; t.sickBy = a.team; }
+      if (ant && t.team < WILD && this.colonies[t.team].research.thorns) this.hurt(a, hit * STUDY.thorns, { type: 'thorns', team: t.team });
       this.emit('bite', { x: (a.x + t.x) / 2, y: (a.y + t.y) / 2 }, { big: !!a.lair || !!a.tail || a.r > 19 });
     }
   }
@@ -1207,7 +1217,7 @@ export class Game {
       let best = null, bs = 1e9;
       for (let i = 0; i < 14; i++) {
         const p = { x: 40 + this.rand() * (WORLD.w - 80), y: 40 + this.rand() * (WORLD.h - 80) };
-        const s = dist(a, p) + (this.knows(a.team, p.x, p.y) ? 900 : 0) + (this.guarded(p) ? 3000 : 0) + (dist(p, this.colonies[1 - a.team]) < 420 ? 2000 : 0);
+        const s = dist(a, p) + (this.knows(a.team, p.x, p.y) ? 900 : 0) + (this.guarded(p) ? 3000 : 0) + (this.foes(a.team).some(f => dist(p, f) < 420) ? 2000 : 0);
         if (s < bs) { bs = s; best = p; }
       }
       o.scout = this.free(best.x, best.y, a.r);
@@ -1237,10 +1247,10 @@ export class Game {
     return f;
   }
   nearFood(a, home, leaf) {
-    let best = null, bs = 1e9;
+    let best = null, bs = 1e9; const rivals = this.foes(a.team);
     for (const f of this.foods) {
       if (leafy(f) !== leaf || f.amount <= (f.kind === 'leaf' ? LEAF.worth : 0) || !this.knows(a.team, f.x, f.y) || this.guarded(f) || this.time - f.danger[a.team] < 18) continue;
-      if (dist(f, this.colonies[1 - a.team]) < 330 || dist(f, this.base(1 - a.team, f)) < 230) continue;
+      if (rivals.some(c => dist(f, c) < 330 || dist(f, this.base(c.id, f)) < 230)) continue;
       const s = dist(this.base(a.team, f), f) + dist(a, f) * 0.4 + (this.load?.get(f.id) || 0) * 14; if (s < bs) { bs = s; best = f; }
     }
     if (best && this.load) this.load.set(best.id, (this.load.get(best.id) || 0) + 1);
@@ -1249,7 +1259,7 @@ export class Game {
 
   runWild(a, dt) {
     const { chase } = GUARD[a.type];
-    if (a.type === 'antlion') for (const b of this.ants) if (b.team < 2 && b.hp > 0 && !this.inAir(b)) { const d = dist(a, b); if (d < PIT.r && d > 14) { b.x += (a.x - b.x) / d * PIT.pull * dt; b.y += (a.y - b.y) / d * PIT.pull * dt; } }
+    if (a.type === 'antlion') for (const b of this.ants) if (b.team < WILD && b.hp > 0 && !this.inAir(b)) { const d = dist(a, b); if (d < PIT.r && d > 14) { b.x += (a.x - b.x) / d * PIT.pull * dt; b.y += (a.y - b.y) / d * PIT.pull * dt; } }
     if (a.target && (a.target.hp <= 0 || dist(a.target, a.lair) > chase)) a.target = null;
     if (a.seekT <= 0) { a.seekT = 0.3; const t = this.nearest(a, WILD, UNITS[a.type].aggro, true); if (t && dist(t, a.lair) < chase - 30) a.target = t; }
     if (BLINK.rest[a.type] && this.blink(a)) return;
@@ -1293,7 +1303,7 @@ export class Game {
       const D = BUILDS[b.kind]; if (!D?.trap || b.done < 1 || b.hp <= 0) continue; b.cd -= dt; const on = [];
       if (b.kind === 'net') this.soak(b, dt);
       for (const a of this.ants) {
-        if (a.team === b.team || a.hp <= 0) continue; const d = dist(a, b); if (!b.seen && a.team < 2 && d < (a.type === 'firefly' ? NOTICE.firefly : NOTICE.ant)) b.seen = true;
+        if (a.team === b.team || a.hp <= 0) continue; const d = dist(a, b); if (!b.seen && a.team < WILD && d < (a.type === 'firefly' ? NOTICE.firefly : NOTICE.ant)) b.seen = true;
         if (b.kind !== 'net' && d < b.r + a.r * 0.4 && !this.inAir(a) && a.order.kind !== 'dug' && a.type !== 'antlion') on.push(a);
       }
       if (!on.length) continue; const by = { type: 'thorns', team: b.team }, near = R => this.ants.filter(a => a.team !== b.team && a.hp > 0 && !this.inAir(a) && a.order.kind !== 'dug' && dist(a, b) < R + a.r); let used = 0;
@@ -1301,7 +1311,7 @@ export class Game {
       else if (b.kind === 'sap') { for (const a of on) if (!(a.gummed > this.time)) { a.stuck = this.time + D.hold; a.gummed = this.time + D.again; used += b.maxHp / D.uses; if (used >= b.hp) break; } }
       else if (b.kind === 'twig') { if (b.cd > 0) continue; b.cd = D.rearm; b.sprung = this.time; used = b.maxHp / D.uses; for (const a of near(D.blast)) { const d = dist(a, b) || 1, p = this.free(a.x + (a.x - b.x) / d * D.fling, a.y + (a.y - b.y) / d * D.fling, a.r); if (a.type !== 'queen' && !a.tail && !a.lair) { a.x = p.x; a.y = p.y; } a.daze = max(a.daze || 0, this.time + 0.8); this.hurt(a, D.dmg, by); } this.emit('twig', b, {}); }
       else { used = b.hp; for (const a of near(D.cloud)) { a.sick = this.time + D.sick; a.sickBy = b.team; this.hurt(a, 3, by); } this.emit('spores', b, {}); }
-      if (used && !b.sprang) { b.sprang = true; if (on.some(a => a.team < 2)) this.emit('trapped', b, { team: b.team, what: b.kind }); }
+      if (used && !b.sprang) { b.sprang = true; if (on.some(a => a.team < WILD)) this.emit('trapped', b, { team: b.team, what: b.kind }); }
       if (used && (b.hp -= used) <= 0) { b.hp = 0; this.emit('worn', b, { team: b.team, what: b.kind }); }
     }
   }
@@ -1312,7 +1322,7 @@ export class Game {
     const walks = this.hot && !a.tail && !this.inAir(a); if (walks) { const p = this.dry(tx, ty); tx = p.x; ty = p.y; }
     let dx = tx - a.x, dy = ty - a.y; const d = hypot(dx, dy);
     if (d < 3 || d < stop + a.r || a.stuck > this.time || a.iced > this.time) return d;
-    let via = null; if (a.team < 2 && d > 320 && !this.inAir(a) && this.tunnels(a.team).length && (via = this.shortcut(a, tx, ty, d))) {
+    let via = null; if (a.team < WILD && d > 320 && !this.inAir(a) && this.tunnels(a.team).length && (via = this.shortcut(a, tx, ty, d))) {
       const [p, q] = via; if (dist(a, p) < p.r + a.r) { this.emit('burrow', p, { team: a.team }); a.x = a.ox = q.x + (tx > q.x ? 1 : -1) * (q.r + a.r); a.y = a.oy = q.y + (this.rand() - 0.5) * 30; this.emit('burrow', q, { team: a.team }); return d; }
       dx = p.x - a.x; dy = p.y - a.y;
     }
@@ -1334,8 +1344,8 @@ export class Game {
       const n = hypot(dx, dy) || 1; dx /= n; dy /= n;
     }
     let v = UNITS[a.type].speed * mul;
-    if (a.team < 2) { const c = this.colonies[a.team]; v *= KINDS[c.kind].speed * (1 + STUDY.legs * c.research.legs) * (1 + 0.08 * this.has(a.team, 'feet')); if (a.type !== 'worker' && c.fx.frenzy > this.time) v *= FRENZY.speed; }
-    if (a.team < 2) { const tr = this.colonies[a.team].trail[floor(a.y / TRAIL_CELL) * WORLD.tw + floor(a.x / TRAIL_CELL)]; v *= 1 + 0.25 * min(1, tr * 2); }
+    if (a.team < WILD) { const c = this.colonies[a.team]; v *= KINDS[c.kind].speed * (1 + STUDY.legs * c.research.legs) * (1 + 0.08 * this.has(a.team, 'feet')); if (a.type !== 'worker' && c.fx.frenzy > this.time) v *= FRENZY.speed; }
+    if (a.team < WILD) { const tr = this.colonies[a.team].trail[floor(a.y / TRAIL_CELL) * WORLD.tw + floor(a.x / TRAIL_CELL)]; v *= 1 + 0.25 * min(1, tr * 2); }
     if (!this.inAir(a) && !a.lair && !a.tail) { const l = this.land(a); if (l === STREAM) v *= this.hot ? 1 : this.raining() ? TERRAIN.flood : TERRAIN.wade; else if (l === SLOPE) v *= TERRAIN.slope; if (this.pits().some(p => dist(p, a) < p.r)) v *= PIT.slow; }
     if (MAPS[this.map].moon && !this.inAir(a)) v *= MOON.speed;
     if (!this.inAir(a)) for (const w of this.webs) if (w.team !== a.team && dist(w, a) < MOVES.web.r) { v *= MOVES.web.slow; break; }
@@ -1380,7 +1390,7 @@ export class Game {
     }
     // Enemy walls and towers stop fighters, who then turn on whatever is in their way.
     for (const b of this.builds) if (!BUILDS[b.kind]?.trap) for (const a of L) {
-      if (a.team === b.team || this.climber(a) || a.team > 1 || !UNITS[a.type].aggro || this.inAir(a)) continue;
+      if (a.team === b.team || this.climber(a) || a.team >= WILD || !UNITS[a.type].aggro || this.inAir(a)) continue;
       const dx = a.x - b.x, dy = a.y - b.y, R = b.r + a.r; if (dx > R || dx < -R || dy > R || dy < -R) continue;
       const d = hypot(dx, dy) || 1; if (d >= R) continue;
       a.x = b.x + dx / d * R; a.y = b.y + dy / d * R; if (!a.block && a.moving && cos(a.a) * dx + sin(a.a) * dy < -d * 0.35) a.block = b.id;
@@ -1415,7 +1425,7 @@ export class Game {
     if (t.hp <= 0) return;
     if (t.type === 'worker' && this.colonies[t.team].fx.alarm > this.time && dist(t, this.base(t.team, t)) < 75) return; // safe inside
     const armor = UNITS[t.type]?.armor; if (armor && by?.type !== 'spitter') dmg *= armor;
-    if (t.team < 2 && !t.isBuild) dmg *= 1 - STUDY.armor * this.colonies[t.team].research.armor;
+    if (t.team < WILD && !t.isBuild) dmg *= 1 - STUDY.armor * this.colonies[t.team].research.armor;
     t.hp -= dmg; t.hurtT = this.time; t.nap = 0;
     if (t.isMan) {
       if (t.hp > 0) return; this.melted = true; this.endTrouble(); this.marks = this.marks.filter(m => m.hit); const p = this.free(t.x, t.y, 28);
@@ -1433,11 +1443,11 @@ export class Game {
       this.addFood('greens', t.x, t.y); this.emit('wildDead', t, { by: by && (by.isNest ? by.id : by.team), type: 'flytrap' }); return;
     }
     const team = t.isNest ? t.id : t.team;
-    if (team < 2) {
+    if (team < WILD) {
       const c = this.colonies[team];
       if (by && this.time - c.alertT > 12) { c.alertT = this.time; this.emit('alarm', t, { team, nest: !!t.isNest, built: t.isBuild && t.kind }); }
     }
-    if (t.isNest) { t.low = min(t.low, max(0, t.hp) / t.maxHp); if (t.hp <= 0) { if (t.fled) { t.hp = 0; this.winner = 1 - t.id; this.emit('fall', t, { team: t.id }); } else this.breakOut(t); } return; }
+    if (t.isNest) { t.low = min(t.low, max(0, t.hp) / t.maxHp); if (t.hp <= 0) { if (t.fled) { t.hp = 0; this.fall(t, by); } else this.breakOut(t); } return; }
     if (t.house && t.hp <= 0) {
       // A chamber falls one level at a time, and with the last level the building goes too.
       const c = this.colonies[team], k = t.kind, left = t.done < 1 ? 0 : --c.chambers[k];
@@ -1450,13 +1460,24 @@ export class Game {
       t.flee = 2.5; const f = this.byId.get(t.order.foodId); if (f) f.danger[t.team] = this.time;
     } else if (UNITS[t.type].aggro && !t.target && t.order.kind !== 'retreat' && t.order.kind !== 'attack' && !t.order.leave && by?.id !== undefined) t.target = by;
     if (t.hp <= 0) {
-      if (team < 2) this.colonies[team].stats.lost++;
-      const k = by && (by.isNest ? by.id : by.team); if (k < 2) { const s = this.colonies[k].stats; s.kills++; if (by.order) { s.by[by.type] = (s.by[by.type] || 0) + 1; by.kills = (by.kills || 0) + 1; if (!(s.best?.kills >= by.kills)) s.best = { type: by.type, kills: by.kills }; } }
+      if (team < WILD) this.colonies[team].stats.lost++;
+      const k = by && (by.isNest ? by.id : by.team); if (k < WILD) { const s = this.colonies[k].stats; s.kills++; if (by.order) { s.by[by.type] = (s.by[by.type] || 0) + 1; by.kills = (by.kills || 0) + 1; if (!(s.best?.kills >= by.kills)) s.best = { type: by.type, kills: by.kills }; } }
       if (t.type === 'popper') this.blow(t, BOOM.early); else this.emit({ gnome: 'shatter', fairy: 'poof' }[t.type] || 'die', t, { team: t.team, type: t.type, a: t.a });
-      if (t.type === 'queen') { const c = this.colonies[team]; c.x = t.x; c.y = t.y; this.winner = 1 - team; this.emit('fall', c, { team }); }
+      if (t.type === 'queen') { const c = this.colonies[team]; c.x = t.x; c.y = t.y; this.fall(c, by); }
       if (t.type === 'wasp') { const p = this.free(t.x, t.y, 16); this.addFood('wasp', p.x, p.y); }
       if (t.lair || t.tail) { this.addFood(GUARD[t.type].drop, t.x, t.y); this.emit('wildDead', t, { by: k, type: t.type }); }
     }
+  }
+  // A colony is finished. The match ends when that is the player's, or when only one is left. Otherwise its ants scatter, and its stores are there for the others.
+  fall(c, by) {
+    c.dead = true; this.fell = c.id; const left = this.foes(WILD), k = by && (by.isNest ? by.id : by.team), army = q => this.ants.reduce((s, a) => s + (a.team === q.id ? UNITS[a.type].cost || 0 : 0), 0);
+    if (c.id === PLAYER || left.length < 2) this.winner = (left.find(q => q.id === k) || left.sort((a, b) => army(b) - army(a))[0]).id;
+    this.emit('fall', c, { team: c.id, by: k, left: left.length }); if (this.winner !== null) return;
+    Object.assign(c, { hp: 0, out: true, dig: null, study: null, queue: [], rally: null, workRally: null }); c.trail.fill(0); this.baseT = this.houseT = this.tunT = -1;
+    for (const a of this.ants) if (a.team === c.id) { a.gone = true; if (a.hp > 0 && a.type !== 'queen') this.emit('scatter', a, { team: a.team, type: a.type, a: a.a }); }
+    for (const b of this.builds) if (b.team === c.id) b.hp = 0;
+    for (const p of this.posts) { if (p.owner === c.id) p.owner = null; if (p.by === c.id) { p.by = null; p.t = 0; } }
+    for (const [kind, dx, dy] of RUIN) { const p = this.free(c.x + dx, c.y + dy, 20); this.addFood(kind, p.x, p.y); }
   }
   bury() {
     if (this.builds.some(b => b.hp <= 0)) { for (const b of this.builds) if (b.hp <= 0) this.byId.delete(b.id); this.builds = this.builds.filter(b => b.hp > 0); }
@@ -1468,19 +1489,19 @@ export class Game {
 
   // Fresh food falls in mirrored pairs, so late games stay supplied and fair.
   dropFood() {
-    if (this.foods.filter(f => f.kind !== 'wasp' && f.kind !== 'leaf' && f.line === undefined && !FOODS[f.kind].rich).length > 15 * WORLD.s * WORLD.s) return;
+    if (this.foods.filter(f => f.kind !== 'wasp' && f.kind !== 'leaf' && f.line === undefined && !FOODS[f.kind].rich).length > 15 * WORLD.area) return;
     for (let i = 0; i < 40; i++) {
       const x = 80 + this.rand() * (WORLD.w - 160), y = 80 + this.rand() * (WORLD.h - 160), p = { x, y };
       if (this.colonies.some(c => dist(c, p) < 260) || dist(p, LAIR) < 260 || this.guarded(p)) continue;
-      if (this.land(p) === STREAM || this.rocks.some(k => dist(k, p) < k.r + 50) || this.posts.some(q => dist(q, p) < 90) || this.foods.some(f => dist(f, p) < 130) || this.builds.some(b => dist(b, p) < 70 || dist(b, { x: WORLD.w - x, y: WORLD.h - y }) < 70)) continue;
+      if (this.land(p) === STREAM || this.rocks.some(k => dist(k, p) < k.r + 50) || this.posts.some(q => dist(q, p) < 90) || this.foods.some(f => dist(f, p) < 130) || this.builds.some(b => dist(b, p) < 70 || images(p).some(q => dist(b, q) < 70))) continue;
       const k = this.rand() < 0.55 ? 'seeds' : 'berry';
-      this.addFood(k, x, y); this.addFood(k, WORLD.w - x, WORLD.h - y); return;
+      for (const q of images(p)) this.addFood(k, q.x, q.y); return;
     }
   }
 
   see() {
     for (const c of this.colonies) {
-      const dim = 1 - this.night() * (1 - NIGHT.sight); c.visible.fill(0); if (!c.out) this.light(c, c.x, c.y, NEST.sight * (0.5 + dim / 2));
+      const dim = 1 - this.night() * (1 - NIGHT.sight); c.visible.fill(0); if (c.dead) continue; if (!c.out) this.light(c, c.x, c.y, NEST.sight * (0.5 + dim / 2));
       for (const a of this.ants) if (a.team === c.id) this.light(c, a.x, a.y, UNITS[a.type].sight * (a.type === 'firefly' ? 1 : dim) * (this.high(a) ? TERRAIN.sight : 1));
       for (const b of this.builds) if (b.team === c.id && b.done >= 1) this.light(c, b.x, b.y, (BUILDS[b.kind]?.sight || 90) * (0.5 + dim / 2) * (this.high(b) ? TERRAIN.sight : 1));
       for (const p of this.posts) if (p.owner === c.id) this.light(c, p.x, p.y, POST.sight);
@@ -1497,18 +1518,19 @@ export class Game {
   // Plain data only. Ants choose their targets again after loading, which takes a moment.
   save() {
     const { map, size, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted } = this;
-    return { map, size, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted, rand: this.rand.state(), spider: this.spider?.id,
+    return { wild: WILD, map, size, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted, rand: this.rand.state(), spider: this.spider?.id,
       ants: this.ants.map(a => ({ ...a, target: null })), rocks: this.rocks,
       colonies: this.colonies.map(c => ({ ...c, visible: 0, trail: 0, explored: [...c.explored].join('') })) };
   }
   static load(d) {
     if (d.troubleAt === undefined) d = { ...d, trouble: null, marks: [], troubleAt: d.time + TROUBLE.every }; // saved before there was trouble
-    const g = new Game({ map: d.map, size: d.size, kinds: d.colonies.map(c => c.kind) }), { rand, spider, colonies, ...rest } = d;
+    if (!d.wild) for (const k of [...d.ants, ...d.rocks, ...d.webs, ...(d.drops || []), ...(d.puddles || []), ...(d.trouble ? [d.trouble] : [])]) { if (k.team === 2) k.team = WILD; if (k.sickBy === 2) k.sickBy = WILD; } // saved when wild things were side 2
+    const g = new Game({ map: d.map, size: d.size, kinds: d.colonies.map(c => c.kind) }), { rand, spider, colonies, wild, ...rest } = d;
     if (d.driftAt === undefined && g.snaps().length && !rest.rocks.some(k => SNAP[k.kind])) delete rest.rocks; // saved before there were any
     for (const k of ['driftAt', 'treatAt', 'turns', 'jumps', 'jumpAt', 'drops', 'puddles', 'fences']) if (rest[k] === undefined) delete rest[k];
     if (!rest.vents) rest.vents = (MAPS[d.map].gas || []).flatMap(([x, y], i) => [{ x, y, i }, { x: WORLD.w - x, y: WORLD.h - y, i }]); // saved when vents had fixed places
     Object.assign(g, rest); g.snapL = null; g.rand.set(rand); g.shots = []; g.events = [];
-    g.colonies.forEach((c, i) => { const { visible, trail, explored, ...own } = colonies[i]; own.research = { ...c.research, ...own.research }; own.stats = { ...c.stats, ...own.stats }; Object.assign(c, own); c.explored = Uint8Array.from(explored, Number); });
+    g.colonies.forEach((c, i) => { const { visible, trail, explored, ...own } = colonies[i]; own.seat ??= i; own.research = { ...c.research, ...own.research }; own.stats = { ...c.stats, ...own.stats }; Object.assign(c, own); c.explored = Uint8Array.from(explored, Number); });
     if (!g.foods.some(f => f.kind === 'leaf')) g.plant(); // a match saved before there were leaves
     g.byId = new Map([...g.ants, ...g.foods, ...g.builds].map(e => [e.id, e])); g.sprout(); if (g.trouble?.isMan) g.byId.set(g.trouble.id, g.trouble); g.spider = g.byId.get(spider) || { hp: 0 }; g.baseT = g.houseT = g.pitT = g.tunT = -1; g.see(); return g;
   }

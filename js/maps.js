@@ -13,6 +13,13 @@
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
 import { WORLD } from './config.js';
 
+// Every spot that matches p on the other sides of the map: turned half round for two colonies, or a quarter at a time for four. p itself comes first.
+export function images(p) {
+  const { x, y } = p, { w, h } = WORLD; return WORLD.four ? [p, { x: y, y: w - x }, { x: w - x, y: h - y }, { x: h - y, y: x }] : [p, { x: w - x, y: h - y }];
+}
+// The same turn for a step dx, dy.
+export const spin = (dx, dy, i) => (!i ? { x: dx, y: dy } : !WORLD.four || i === 2 ? { x: -dx, y: -dy } : i === 1 ? { x: dy, y: -dx } : { x: -dy, y: dx });
+
 const HOME = [[560, 1060, 'seeds'], [590, 1400, 'berry'], [170, 1010, 'seeds']];
 const SAND = { base: '#dba45c', light: '255,214,140', dark: '176,108,52', grit: ['#c58a45', '#efc583', '#b3753a', '#f7d9a2', '#a56a38'], litter: 'leaves', grass: 46 };
 
@@ -117,7 +124,7 @@ export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetab
 // A map's lists at the size being played. On a large one, what stands near a nest keeps its distance from it, and everything else spreads out.
 const plans = {};
 export function plan(name) {
-  const M = MAPS[name], s = WORLD.s, key = WORLD.size + name; if (s === 1) return M; if (plans[key]) return plans[key];
+  const M = MAPS[name], s = WORLD.s, key = WORLD.size + name; if (plans[key]) return plans[key]; if (WORLD.four) return plans[key] = quarter(M); if (s === 1) return M;
   const far = ([x, y, ...rest]) => [x * s, y * s, ...rest], grown = by => ([x, y, r, ...rest]) => [x * s, y * s, r * by, ...rest];
   const near = ([x, y, ...rest]) => { const dx = x - 360, dy = y - 1240, t = Math.max(0, Math.min(1, (Math.hypot(dx, dy) - 330) / 270)), k = 1 + (s - 1) * t * t * (3 - 2 * t); return [360 * s + dx * k, 1240 * s + dy * k, ...rest]; };
   const P = { ...M }, all = (keys, how) => { for (const k of keys) if (M[k]) P[k] = M[k].map(how); };
@@ -125,12 +132,23 @@ export function plan(name) {
   P.block = M.block.map(b => { const q = near(b); if (b[3] === 'water') q[2] *= 1.25; return q; }); if (M.centre) P.centre = [M.centre[0] * 1.3, M.centre[1]];
   return plans[key] = P;
 }
-const turned = list => list.map(([x, y, ...rest]) => [WORLD.w - x, WORLD.h - y, ...rest]);
+// The same map for four: each colony gets one half of it, and the four halves lie around the middle like the sails of a windmill, all turned the same way.
+// What stood past the middle line moves with the middle, and makes room if it lands on something of a neighbour's.
+function quarter(M) {
+  const c = WORLD.w / 2, mid = ([x, y, ...rest]) => [x - 1200 + c, y - 800 + c, ...rest], side = p => (p[0] >= 1200 ? mid(p) : [p[0], p[1] + WORLD.h - 1600, ...p.slice(2)]), P = { ...M };
+  for (const k of ['food', 'leaf', 'snap', 'pit', 'gas', 'dragon', 'frog', 'fence', 'robot', 'gnome', 'fairy', 'beetle', 'hill', 'ford', 'ice', 'block']) if (M[k]) P[k] = M[k].map(side);
+  if (M.more) P.more = M.more.map(l => l.map(side));
+  if (M.stream) { const a = mid(M.stream[0]), rest = M.stream.slice(1).map(side), b = rest[0]; P.stream = [a, [a[0] + (b[0] - a[0]) * 0.22, a[1] + (b[1] - a[1]) * 0.36], [a[0] + (b[0] - a[0]) * 0.62, a[1] + (b[1] - a[1]) * 0.7], ...rest]; }
+  const kept = [], clear = (r, gap) => ([x, y, own]) => { const R = r || own, L = images({ x, y }); if (L.some((q, i) => kept.some(k => Math.hypot(k.x - q.x, k.y - q.y) < k.r + R + gap) || (i && Math.hypot(q.x - x, q.y - y) < R * 2 + gap))) return false; kept.push(...L.map(q => ({ ...q, r: R }))); return true; };
+  if (M.centre) kept.push({ x: c, y: c, r: M.centre[0] });
+  P.block = P.block.filter(clear(0, 50)); P.food = P.food.filter(clear(28, 40)); if (P.leaf) P.leaf = P.leaf.filter(clear(30, 20)); return P;
+}
+const turned = list => images({ x: 0, y: 0 }).slice(1).map((_, i) => list.map(([x, y, ...rest]) => { const q = images({ x, y })[i + 1]; return [q.x, q.y, ...rest]; }));
 // The full terrain of a map: both halves of the hills and crossings, and each stream as a smooth line of points.
 const done = {};
 export function terrain(name) {
   const key = WORLD.size + name; if (done[key]) return done[key];
-  const M = plan(name), both = l => (l || []).flatMap(p => (p[0] === WORLD.w / 2 && p[1] === WORLD.h / 2 ? [p] : [p, ...turned([p])])), streams = [];
+  const M = plan(name), both = l => (l || []).flatMap(p => (p[0] === WORLD.w / 2 && p[1] === WORLD.h / 2 ? [p] : [p, ...turned([p]).flat()])), streams = [];
   // more: side branches of the main stream.
   for (const P of M.stream ? [M.stream, ...(M.more || [])] : []) {
     const line = [];
@@ -138,7 +156,7 @@ export function terrain(name) {
       const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
       for (let k = 0; k < 10; k++) { const t = k / 10, f = n => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); line.push([f(0), f(1)]); }
     }
-    line.push(P[P.length - 1]); streams.push(line, turned(line));
+    line.push(P[P.length - 1]); streams.push(line, ...turned(line));
   }
   return done[key] = { hills: both(M.hill), fords: both(M.ford), ice: both(M.ice), streams };
 }

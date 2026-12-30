@@ -1,13 +1,19 @@
 // Every balance number lives here, so tuning never means digging through the simulation.
-// The battlefield being played. It comes in two sizes: resize() in sim.js switches it. s: how much longer each side is than on a small map.
-export const SIZES = { small: 1, large: 1.4 };
-export const WORLD = { w: 2400, h: 1600, size: 'small', s: 1 };
+// The battlefield being played: resize() in sim.js switches its size. s: how much longer each side is than on a small map.
+// With three or four colonies it is a square instead, with a corner for each. four: whether it is. area: how much ground there is, counted in small maps.
+export const SIZES = { small: 1, large: 1.4, four: 1 };
+export const WORLD = { w: 2400, h: 1600, size: 'small', s: 1, four: false, area: 1 };
+export const SQUARE = 2800;
 export const STEP = 1 / 30;
 export const FOG_CELL = 40;
 export const TRAIL_CELL = 30;
 export const PLAYER = 0;
 export const RIVAL = 1;
-export const WILD = 2;
+export const WILD = 4; // colonies are 0 to 3
+// When a colony falls while others fight on, its stores lie around the ruin. A rival choosing whom to attack weighs how far off each colony is, how strong,
+// and how many others are marching on it already, with some whim.
+export const RUIN = [['berry', 0, -62], ['seeds', -60, 34], ['seeds', 60, 34]];
+export const PICK = { far: 1, strong: 0.7, crowded: 0.8, whim: 0.7 };
 
 export const UNITS = {
   worker:  { name: 'Worker',  hp: 22,  dmg: 3,  cd: 0.8, range: 6,   speed: 66, r: 7,  sight: 170, aggro: 0,   cost: 10, hatch: 4.5, carry: 5 },
