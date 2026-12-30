@@ -4,6 +4,7 @@
 // ice: [x, y, radius] of slippery ground. weather: what a shower is, snow or lava instead of rain. On a lava map the streams burn.
 // trouble: what now and then strikes the middle ground: a magnifying glass, footsteps, snowballs or lava bursts.
 // birds: a bird takes turns with that trouble.
+// treats: what sometimes drops in the middle ground.
 // snap: [x, y] of a flytrap, or on the ice of a hole with a fish in it.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
@@ -19,6 +20,7 @@ export const MAPS = {
     food: [...HOME, [920, 900, 'seeds'], [400, 540, 'berry'], [720, 300, 'seeds'], [1420, 1450, 'seeds']],
     leaf: [[530, 910, 260], [820, 1210, 320], [1320, 1100, 700]],
     snap: [[637, 850], [1197, 505]],
+    treats: ['candy', 'cookie'],
     beetle: [[960, 1380]],
   },
   step: {
@@ -36,6 +38,7 @@ export const MAPS = {
     food: [...HOME, [860, 850, 'seeds'], [420, 560, 'berry'], [700, 280, 'seeds']],
     leaf: [[480, 970, 260], [760, 1300, 320], [1330, 1090, 700]],
     snap: [[843, 1071], [1149, 592]],
+    treats: ['strawb', 'honey'],
     beetle: [[980, 1400]],
   },
   pond: {
@@ -46,6 +49,7 @@ export const MAPS = {
     food: [...HOME, [900, 1180, 'seeds'], [420, 520, 'berry'], [880, 600, 'seeds'], [1250, 1440, 'berry']],
     leaf: [[530, 910, 260], [760, 1230, 320], [1330, 1090, 700]],
     snap: [[660, 900], [983, 579]],
+    treats: ['chip', 'candy'],
     beetle: [[1180, 1160]],
   },
   roses: {
@@ -56,6 +60,7 @@ export const MAPS = {
     food: [...HOME, [860, 1010, 'seeds'], [800, 620, 'berry'], [250, 760, 'seeds'], [1270, 1410, 'berry']],
     leaf: [[530, 910, 260], [770, 1240, 320], [1330, 1090, 700]],
     snap: [[1155, 425]],
+    treats: ['honey', 'strawb'],
     beetle: [[1000, 1400]],
   },
   stump: {
@@ -67,6 +72,7 @@ export const MAPS = {
     food: [...HOME, [880, 1100, 'seeds'], [400, 500, 'berry'], [860, 640, 'berry'], [1240, 1400, 'seeds']],
     leaf: [[530, 910, 260], [760, 1230, 320], [1330, 1090, 700]],
     snap: [[616, 842], [1016, 615]],
+    treats: ['acorn', 'cookie'],
     beetle: [[1150, 1120]],
   },
   lawn: {
@@ -77,6 +83,7 @@ export const MAPS = {
     food: [...HOME, [920, 900, 'seeds'], [420, 500, 'berry'], [700, 260, 'seeds'], [1420, 1440, 'seeds']],
     leaf: [[530, 910, 260], [760, 1230, 320], [1270, 1030, 700]],
     snap: [[577, 810], [1080, 673]],
+    treats: ['popcorn', 'candy'],
     beetle: [[940, 1420]],
   },
   ice: {
@@ -86,6 +93,7 @@ export const MAPS = {
     food: [...HOME, [860, 960, 'seeds'], [420, 510, 'berry'], [700, 260, 'seeds'], [1230, 1230, 'berry']],
     leaf: [[530, 910, 260], [740, 1300, 320], [1330, 1090, 700]],
     snap: [[690, 960], [1086, 718], [902, 1400]],
+    treats: ['icepop', 'cookie'],
     beetle: [[1040, 1300]],
   },
   lava: {
@@ -94,6 +102,7 @@ export const MAPS = {
     block: [[760, 1010, 66, 'magma'], [620, 690, 58, 'basalt'], [950, 560, 64, 'basalt'], [850, 1270, 50, 'basalt'], [250, 760, 45, 'basalt'], [900, 270, 58, 'magma'], [1260, 1150, 52, 'basalt']],
     food: [...HOME, [920, 1120, 'seeds'], [420, 520, 'berry'], [770, 520, 'seeds'], [1250, 1400, 'berry'], [1180, 1010, 'berry']],
     leaf: [[530, 910, 260], [740, 1230, 320], [1300, 1040, 700]],
+    treats: ['chestnut', 'mallow'],
     beetle: [[940, 1430]],
   },
 };

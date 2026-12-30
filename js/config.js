@@ -16,6 +16,7 @@ export const UNITS = {
   bee:      { name: 'Bumblebee',    hp: 60,  dmg: 0,  cd: 1,   range: 6,  speed: 92, r: 12, sight: 200, aggro: 0,   cost: 90,  hatch: 10, needsAge: 1, ally: true, max: 3, carry: 16, flies: true, does: 'Flies straight to food and carries three times what a worker can. It needs no orders' },
   fly:      { name: 'Fly',          hp: 14,  dmg: 0,  cd: 1,   range: 6,  speed: 124, r: 7, sight: 150, aggro: 0,   cost: 20,  hatch: 4,  needsAge: 1, ally: true, max: 6, carry: 4, flies: true, does: 'Cheap and nearly twice as fast as a worker, but one bite kills it. It finds food by itself' },
   firefly:  { name: 'Firefly',      hp: 45,  dmg: 0,  cd: 1,   range: 6,  speed: 80, r: 10, sight: 330, aggro: 0,   cost: 60,  hatch: 8,  needsAge: 1, ally: true, max: 3, flies: true, does: 'Sees far, even at night, and lights up hidden enemies nearby. Send it along with your army' },
+  flutter:  { name: 'Butterfly',    hp: 45,  dmg: 0,  cd: 1,   range: 6,  speed: 88, r: 13, sight: 220, aggro: 0,   cost: 120, hatch: 13, needsAge: 1, ally: true, max: 2, flies: true, does: 'Drops sleeping powder where you choose. Enemies there nod off until they are bitten' },
   ladybug:  { name: 'Ladybug',      hp: 150, dmg: 0,  cd: 1,   range: 6,  speed: 60, r: 14, sight: 180, aggro: 0,   cost: 110, hatch: 12, needsAge: 1, ally: true, max: 2, armor: 0.7, does: 'Heals hurt ants around it. Keep it just behind your fighters' },
   rhino:    { name: 'Rhino beetle', hp: 460, dmg: 17, cd: 1.2, range: 8,  speed: 47, r: 20, sight: 180, aggro: 150, cost: 170, hatch: 18, needsAge: 1, ally: true, max: 3, armor: 0.6, siege: 2, does: 'An armored wall on legs. Hits walls, towers and nests twice as hard' },
   weaver:   { name: 'Web spider',   hp: 230, dmg: 13, cd: 0.8, range: 8,  speed: 64, r: 18, sight: 200, aggro: 165, cost: 150, hatch: 16, needsAge: 1, ally: true, max: 2, does: 'Throws webs that slow every enemy caught in them, on its own or when you press Web' },
@@ -60,7 +61,7 @@ export const POWERS = {
 };
 export const FRENZY = { speed: 1.35, dmg: 1.25 };
 
-// Things workers can build. Your own ants climb over them, and enemy workers slip past, but enemy fighters must break through.
+// Things workers can build. Your own ants climb over walls, and enemy workers slip past, but enemy fighters must break through. Nobody on foot crosses a tower.
 export const BUILDS = {
   wall:  { name: 'Wall',  age: 0, cost: 0, leaf: 10, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
   tower: { name: 'Tower', age: 1, cost: 0, leaf: 80, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
@@ -80,7 +81,7 @@ export const HOUSE = { far: 186, perLevel: 140, mend: 6, fromNest: 400 };
 export const BUILD = { gap: 29, fromFoe: 440, fromNest: 95, repair: 22 };
 
 // Hills: slow to climb, but ants on top see further and hit harder than anyone below. Streams: slow to wade.
-export const TERRAIN = { slope: 0.75, high: 1.2, sight: 1.35, wade: 0.55, flood: 0.38, stream: 27 };
+export const TERRAIN = { slope: 0.75, high: 1.2, sight: 1.35, wade: 0.55, flood: 0.38, stream: 27, current: 13, rush: 20 };
 // Showers fall on the whole map. Scent washes away, streams swell and nothing can fly.
 export const SHOWER = { first: 170, every: 165, lasts: 30, wash: 9 };
 // Hot ground: damage a second to anything standing in lava, and how long before an eruption the ground shakes. ICE: speed, grip and glide.
@@ -110,6 +111,7 @@ export const MOVES = {
   fly:   { name: 'Fly',        by: 'soldier', cool: 45, lasts: 10, speed: 1.7, research: 'wings', does: 'Soldiers fly over anything for 10 seconds, and only acid can hit them. They land to fight' },
   burst: { name: 'Acid burst', by: 'spitter', cool: 18, r: 48, does: 'Each spitter\'s next shot splashes everyone near its target' },
   web:   { name: 'Web',        by: 'weaver',  cool: 20, lasts: 14, r: 92, slow: 0.4, does: 'Covers the ground in a sticky web that slows enemies for 14 seconds' },
+  powder: { name: 'Sleep powder', by: 'flutter', cool: 26, lasts: 6, r: 78, rest: 8, does: 'The butterfly drops sleeping powder on a spot you pick. Enemies there sleep for 6 seconds, and a bite wakes them' },
   slam:  { name: 'Slam',       by: 'major',   cool: 20, r: 80, dmg: 32, does: 'Majors hit every enemy around them and knock them back' },
   hide:  { name: 'Hide',       by: 'any',     cool: 45, lasts: 12, research: 'cloak', does: 'Ants vanish for 12 seconds. Nothing can see or attack them, until they bite' },
 };
@@ -118,8 +120,8 @@ export const MOVES = {
 export const KINDS = {
   black:   { name: 'black ants', adj: 'black', hp: 1, speed: 1, cost: 1, nest: 1, note: 'All-rounders' },
   red:     { name: 'red ants', adj: 'red', hp: 1, speed: 1, cost: 1, nest: 1, note: 'All-rounders' },
-  termite: { name: 'termites', adj: 'termite', hp: 1.3, speed: 0.85, cost: 1.12, nest: 1.25, note: 'Slow but tough' },
-  fire:    { name: 'fire ants', adj: 'fire ant', hp: 0.78, speed: 1.12, cost: 0.76, nest: 0.9, cap: 1.25, wave: 1.35, note: 'Cheap, fast, weak' },
+  termite: { name: 'termites', adj: 'termite', hp: 1.3, speed: 0.85, cost: 1.06, nest: 1.25, note: 'Slow but tough' },
+  fire:    { name: 'fire ants', adj: 'fire ant', hp: 0.78, speed: 1.12, cost: 0.88, nest: 0.9, cap: 1.15, wave: 1.35, note: 'Cheap, fast, weak' },
 };
 
 // Wild insects guard a spot. armor is the share of a bite that gets through; acid ignores it.
@@ -158,12 +160,26 @@ export const BIRD = { dives: 3, gap: 6.5, r: 58, lead: 2.4, dmg: 120, shows: 2.4
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
 // Food and leaves that float down each stream, in mirrored pairs. They catch on the stony crossings for a while, then drift on.
 export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seeds: 70, berry: 90, raft: 90 } };
+// When a treat lands in the middle ground, about as far from one nest as the other.
+export const TREAT = { first: 130, every: 105, spread: 25, most: 2, even: 240 };
 // Things that never move but snatch an ant that comes within reach. wind: the warning. rest: how long a meal lasts. miss: the wait after an empty snap.
 export const SNAP = {
   hole:    { body: 34, reach: 80, wind: 0.65, rest: 10, miss: 2.5, dmg: 95 },
-  flytrap: { body: 20, reach: 64, wind: 0.75, rest: 14, miss: 2.5, dmg: 95 },
+  flytrap: { body: 20, reach: 64, wind: 0.75, rest: 14, miss: 2.5, dmg: 95, hp: 460 }, // fighters can bring a flytrap down, though not a fish
 };
 export const FOODS = {
+  greens:  { name: 'Flytrap leaves', amount: 180, r: 26 },
+  // Treats. rich: how much more each load is worth. melt: food lost each second. bits: how many pieces it lands in.
+  candy:    { name: 'Gummy candy', amount: 130, r: 24, rich: 3, dot: '#ff4f9a' },
+  cookie:   { name: 'Cookie', amount: 420, r: 36, rich: 1.5, dot: '#d99a4e' },
+  strawb:   { name: 'Strawberry', amount: 300, r: 32, rich: 2, dot: '#f0324a' },
+  honey:    { name: 'Drop of honey', amount: 140, r: 26, rich: 3, dot: '#ffb21c' },
+  chip:     { name: 'Potato chip', amount: 280, r: 34, rich: 2, dot: '#ffd95a' },
+  acorn:    { name: 'Acorn', amount: 420, r: 30, rich: 1.5, dot: '#a8692c' },
+  popcorn:  { name: 'Popcorn', amount: 75, r: 17, rich: 2, bits: 4, dot: '#fff3c9' },
+  icepop:   { name: 'Ice pop', amount: 420, r: 34, rich: 2, melt: 2, dot: '#ff7a4a' },
+  chestnut: { name: 'Roasted chestnut', amount: 360, r: 28, rich: 1.5, dot: '#7a3b1e' },
+  mallow:   { name: 'Toasted marshmallow', amount: 200, r: 27, rich: 2.5, dot: '#fff0dc' },
   raft:    { name: 'Floating leaf', amount: 90, r: 22 },
   leaf:    { name: 'Leafy plant', amount: 260, r: 30 },
   seeds:   { name: 'Seeds', amount: 200, r: 26 },
@@ -183,6 +199,6 @@ export const LEVELS = {
   easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0, allies: { bee: 1, fly: 1 } },
   medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
   normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1, fly: 2 } },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1, fly: 2 } },
-  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1, fly: 4 } },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1, fly: 2, flutter: 1 } },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1, fly: 4, flutter: 2 } },
 };

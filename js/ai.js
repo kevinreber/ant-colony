@@ -1,6 +1,7 @@
 // The rival colony. It plays by the player's rules through the same orders;
 // only LEVELS.gather in config.js bends them, and the menu says so.
-import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, HOUSE, KINDS } from './config.js';
+import { WORLD, MOVES, FOODS, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, HOUSE, KINDS } from './config.js';
+import { hand } from './sim.js';
 
 export const FLANK = { x: 660, y: 420 };
 
@@ -10,7 +11,7 @@ export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team, waves: 0 });
   }
-  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; if (this.game.colonies[this.team].out) this.exile(); else { this.grow(); this.study(); } this.fight(); this.queen(); this.tricks(); this.dodge(); } }
+  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; if (this.game.colonies[this.team].out) this.exile(); else { this.grow(); this.study(); } this.fight(); this.queen(); this.tricks(); this.dodge(); this.snack(); } }
   save() { const { t, wave, waveSize, sent, lane, waves, prize, squad, postAt, refuge } = this; return { t, wave, waveSize, sent, lane, waves, prize, squad, postAt, refuge }; }
 
   // The next chamber worth digging, or null.
@@ -71,7 +72,7 @@ export class RivalAI {
   settle() {
     const g = this.game, me = this.team, c = g.colonies[me], foe = g.colonies[1 - me], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); let best = null, bs = 250;
     for (const f of g.foods) {
-      const d = far(f, c); if (f.line !== undefined || d < HOUSE.fromNest || d > 1000 || far(f, foe) < d + 80 || !g.knows(me, f.x, f.y) || g.guarded(f)) continue;
+      const d = far(f, c); if (f.line !== undefined || FOODS[f.kind].rich || d < HOUSE.fromNest || d > 1000 || far(f, foe) < d + 80 || !g.knows(me, f.x, f.y) || g.guarded(f)) continue;
       let s = -d * 0.4; for (const q of g.foods) if (far(q, f) < 330 && far(q, c) > 330 && !g.guarded(q)) s += q.amount;
       if (s <= bs) continue;
       for (let i = 0; i < 8; i++) { const an = Math.atan2(c.y - f.y, c.x - f.x) + [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 3.1][i], p = { x: f.x + Math.cos(an) * (f.r + 62), y: f.y + Math.sin(an) * (f.r + 62) }; if (!g.canBuild(me, 'nest', p.x, p.y)) { best = p; bs = s; break; } }
@@ -83,10 +84,22 @@ export class RivalAI {
     const g = this.game; if (this.level.study < 4 || (!g.trouble && !g.marks.length)) return;
     for (const a of g.ants) if (a.team === this.team && UNITS[a.type].aggro && !a.target && a.order.kind !== 'settle') { const out = g.peril(a); if (out) g.command(this.team, [a.id], out); }
   }
+  // Send a few workers after a treat, once for each.
+  snack() {
+    const g = this.game, f = g.foods.find(q => FOODS[q.kind].rich && q.born !== this.ate && g.knows(this.team, q.x, q.y) && !g.guarded(q)); if (!f || g.time - f.born > 60) return; this.ate = f.born;
+    const w = g.ants.filter(a => a.team === this.team && a.type === 'worker' && a.order.kind === 'gather' && !a.carry).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y)).slice(0, this.level.study >= 4 ? 5 : 2);
+    if (w.length) g.command(this.team, w.map(a => a.id), { x: f.x, y: f.y, foodId: f.id });
+  }
   // Special moves in the thick of a fight.
   tricks() {
     if (this.level.study < 4) return; const g = this.game, me = this.team, on = g.ants.filter(a => a.team === me && a.ready <= g.time && (a.target || a.block || a.order.kind === 'attack'));
     const of = t => on.filter(a => a.type === t).map(a => a.id);
+    // A butterfly puts the thickest crowd nearby to sleep.
+    for (const a of g.ants) if (a.team === me && a.type === 'flutter' && !(a.ready > g.time) && a.order.kind !== 'powder') {
+      const near = g.ants.filter(b => b.team === 1 - me && !hand(b.type) && g.canSee(me, b.x, b.y) && !g.unseen(b, me) && Math.hypot(a.x - b.x, a.y - b.y) < 420); let best = null, bn = 3;
+      for (const b of near) { const n = near.filter(q => Math.hypot(q.x - b.x, q.y - b.y) < MOVES.powder.r).length; if (n > bn) { bn = n; best = b; } }
+      if (best) g.powder(me, [a.id], best);
+    }
     if (g.colonies[me].research.wings) { const stuck = on.filter(a => a.type === 'soldier' && a.block).map(a => a.id); if (stuck.length) g.move(me, 'fly', stuck); }
     if (g.colonies[me].research.cloak) { const foe = g.colonies[1 - me], near = this.wave.filter(i => { const a = g.byId.get(i); return a && Math.hypot(a.x - foe.x, a.y - foe.y) < 520; }); if (near.length > 4 && near.length > this.wave.length / 2) g.move(me, 'hide', near); }
     if (of('spitter').length) g.move(me, 'burst', of('spitter')); if (of('major').length) g.move(me, 'slam', of('major'));

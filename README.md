@@ -34,7 +34,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, slower and tougher termites, or fire ants that swarm.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
-- From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
+- From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
 - Aphid farms pay food to whoever holds the ground around them.
 - Research poison bites or thorny shells, but not both.
 - Night falls every few minutes and shortens everyone's sight. Fireflies light it up and reveal hidden ants.
@@ -44,11 +44,12 @@ npm run build      # pack everything into dist/ant-colony.html
 - In a single battle you choose your own kind of ant as well as your rival's: black, red or fire ants, or termites.
 - Team colors, on the battle screen and in the pause menu, paint each side in one bold color so you can always tell who is who.
 - On the meadow, vegetable patch and great lawn a bird circles now and then, and dives at crowds in the open. Digging in or standing beside a rock keeps ants safe.
+- Now and then a treat lands midway between the nests: candy, cookies, strawberries, honey, popcorn and more, depending on the map. Each load is worth up to triple.
 - Food and leaves float down the streams and catch on the stony crossings for a while.
-- Flytraps in the gardens, and fish under holes in the ice, snatch a bug that comes too close, then rest while they eat. Workers go around them.
+- Flytraps in the gardens, and fish under holes in the ice, snatch a bug that comes too close, then rest while they eat. Workers go around them, and fighters can destroy a flytrap.
 - Every few minutes trouble strikes the middle ground: a magnifying glass in the sunny gardens, footsteps at the pond and the stump, snowballs on the ice and lava bursts on the volcano. It never reaches either home nest, and ants that are dug in are safe.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
-- Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
+- Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down and carry them along, except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - On the ice field, ants run faster but slide, and it snows instead of raining.
 - On the volcano, lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - You only see what your ants see.

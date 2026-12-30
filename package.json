@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.js",
-    "test": "node --test",
+    "test": "node scripts/check.js",
     "balance": "node scripts/balance.js",
     "build": "node scripts/build.js"
   }
