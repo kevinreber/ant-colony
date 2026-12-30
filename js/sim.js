@@ -63,11 +63,11 @@ export const hand = type => type === 'worker' || type === 'bee' || type === 'fly
 const leafy = f => f.kind === 'leaf' || f.kind === 'raft';
 
 export class Game {
-  constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', size = 'small', traits = {} } = {}) {
+  constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', size = 'small', traits = {}, foeTraits = {} } = {}) {
     this.size = size; this.fit(); this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.map = map; this.hot = MAPS[map].weather === 'lava'; this.crawlAt = CROSSING.first; this.wetAt = SHOWER.first; this.wet = 0; this.ants = []; this.foods = []; this.rocks = []; this.builds = []; this.shots = []; this.rains = []; this.webs = []; this.drops = []; this.puddles = []; this.posts = []; this.events = [];
     this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.treatAt = TREAT.first; this.trouble = null; this.jumps = []; this.jumpAt = LEAPER.first; this.vents = []; this.fences = []; this.turns = 0; this.troubleAt = TROUBLE.first; this.marks = [];
-    this.colonies = [this.makeColony(PLAYER, 360 * WORLD.s, 1240 * WORLD.s, gather[0], kinds[0], traits), this.makeColony(RIVAL, WORLD.w - 360 * WORLD.s, WORLD.h - 1240 * WORLD.s, gather[1], kinds[1], {})];
+    this.colonies = [this.makeColony(PLAYER, 360 * WORLD.s, 1240 * WORLD.s, gather[0], kinds[0], traits), this.makeColony(RIVAL, WORLD.w - 360 * WORLD.s, WORLD.h - 1240 * WORLD.s, gather[1], kinds[1], foeTraits)];
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6 + 3 * this.has(c.id, 'brood'); i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
     this.guards(); this.see();

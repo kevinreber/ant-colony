@@ -83,6 +83,8 @@ export function mapPreview(c, game, mine, theirs) {
 }
 export const teamDot = (kind, colour) => (colour ? TEAMS[colour] : SKINS[kind]).dot;
 export function antPortrait(c, kind) { const g = c.getContext('2d'); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
+// The same soldier at any size and place in a picture, facing left if flip is set.
+export function antAt(g, kind, x, y, size, flip) { g.save(); g.translate(x, y); g.scale(flip ? -size : size, size); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
 // pose: how far the body is raised off its feet, in the spider's own frame, and how much it is climbing, crouching or stretched out in the air.
 // A fire-breathing dragonfly, facing right. draw: how far it has drawn breath, from 0 to 1.
 function paintDragon(g, a, t, draw = 0) {

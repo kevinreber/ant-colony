@@ -6,7 +6,7 @@
 
 A real-time strategy game for the browser. Feed your nest, dig chambers, raise an army and destroy the rival red colony.
 
-Play a campaign across eight gardens, or a single battle against a rival of your choice. The first garden teaches the controls as you go.
+Play a campaign across eight gardens, a single battle against a rival of your choice, or the daily challenge. The first garden teaches the controls as you go.
 
 ## Run it
 
@@ -17,6 +17,7 @@ npm start          # play at http://localhost:5173
 npm test           # simulation tests
 npm run balance    # computer-against-computer matches, to check tuning
 npm run balance 6 garden 5   # one campaign garden, counted from 0
+npm run balance 7 daily 1    # seven daily challenges, from number 1
 npm run build      # pack everything into dist/ant-colony.html
 ```
 
@@ -67,6 +68,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - You only see what your ants see.
 - Creatures, traps, gas vents and aphid farms settle somewhere new each match. They come in fair pairs, one for each side, and never close to a home nest.
 - A spider or a mantis guards the biggest meal, midway between the nests on most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
+- The daily challenge gives everyone the same map, colonies and special rule each day, on the small map. It gets harder toward Saturday. The result comes with a picture and a link that dares a friend to beat your time. Results stay in the player's own browser.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.
 
 ## Where things are
@@ -76,6 +78,8 @@ npm run build      # pack everything into dist/ant-colony.html
 | `js/config.js` | Every balance number |
 | `js/maps.js` | The battlefields. Each lists half a map, and the other half is mirrored |
 | `js/campaign.js` | The gardens, traits and stars |
+| `js/daily.js` | The daily challenge: what each day brings, days in a row, and the link to share |
+| `js/postcard.js` | The picture of a daily result |
 | `js/title.js` | The staged battles behind the title screen |
 | `js/logo.js` | The brass logo, and the ants that carry it in |
 | `js/coach.js` | The lessons in the first garden |

@@ -8,6 +8,7 @@ import { RivalAI } from '../js/ai.js';
 import { FLANK, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
 import { offer, starsFor } from '../js/campaign.js';
+import { challenge, setup, open, dayOf, streak, better, asked, message, TWISTS } from '../js/daily.js';
 import { SCENES, LASTS, stage, feed } from '../js/title.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
 
@@ -578,4 +579,28 @@ test('exploding ants burst in a crowd, on buildings and on command, and early at
 test('research makes exploding ants reach further', () => {
   const hit = lv => { const [g, c] = ready(); g.ants = []; g.foods = []; g.snapL = []; g.builds = []; c.research.blast = lv; const p = g.spawn('popper', 0, 600, 896), foes = [100, 135, 158, 190].map(d => { const a = g.spawn('soldier', 1, 600 + d, 896); a.order = { kind: 'hold', x: a.x, y: a.y }; a.hp = a.maxHp = 500; return a; }); g.move(0, 'boom', [p.id]); run(g, 0.8); return foes.filter(a => a.hp < 500).length; };
   assert.deepEqual([0, 1, 2].map(hit), [1, 2, 3]); const [g, c] = ready(); c.age = 0; assert.match(g.learn(0, 'blast'), /mound/); c.age = 1; assert.equal(g.learn(0, 'blast'), '');
+});
+
+test('everyone gets the same daily challenge, and it changes every day', () => {
+  assert.equal(dayOf(new Date(2026, 11, 30, 0, 1)), 1); assert.equal(dayOf(new Date(2026, 11, 30, 23, 59)), 1); assert.equal(dayOf(new Date(2027, 0, 1)), 3);
+  assert.equal(dayOf(new Date(2027, 6, 1, 0, 30)) - dayOf(new Date(2027, 5, 30, 23, 30)), 1);
+  for (let n = 1; n < 400; n++) {
+    const a = challenge(n), b = challenge(n + 1); assert.deepEqual(a, challenge(n));
+    assert.notEqual(a.map, b.map); assert.notEqual(a.twist, b.twist); assert.notEqual(a.own, a.foe); assert.ok(MAPS[a.map] && TWISTS[a.twist] && a.par);
+  }
+});
+
+test('the rule of the day holds for both colonies', () => {
+  const play = twist => { const C = { ...challenge(1), twist, own: 'black', foe: 'red' }; return open(new Game(setup(C)), C); };
+  const places = g => JSON.stringify([g.rocks, g.foods, g.ants.map(a => [a.x, a.y])]); assert.equal(places(play('feet')), places(play('feet')));
+  for (const k of Object.keys(TWISTS)) { const [a, b] = play(k).colonies; assert.deepEqual([a.traits, a.food, a.leaves], [b.traits, b.food, b.leaves]); }
+  const g = play('brood'); assert.equal(g.count(0), 15); assert.equal(g.count(1), 15);
+});
+
+test('daily results: days in a row, the best try and the link to share', () => {
+  const won = { day: true }; assert.equal(streak({ 3: won, 4: won, 5: won }, 5), 3); assert.equal(streak({ 3: won, 4: won }, 5), 2); assert.equal(streak({ 3: won, 5: {} }, 5), 0);
+  const w = t => ({ won: true, time: t }), l = t => ({ won: false, time: t }); assert.ok(better(w(900), l(1000)) && better(w(500), w(600)) && better(l(600), l(500)) && !better(l(900), w(1000)) && better(l(1), undefined));
+  const text = message(challenge(2), { won: true, time: 754.6, stars: [true, true, false], try: 2 }); assert.match(text, /12:34 on try 2/);
+  assert.deepEqual(asked(new URL(text.match(/https:\S+/)[0]).search, 2), { n: 2, t: 754 });
+  assert.equal(asked('?x=1', 5), null); assert.deepEqual(asked('?daily', 5), { n: 5, t: 0 }); assert.deepEqual(asked('?daily=99&t=<b>', 5), { n: 5, t: 0 }); assert.equal(asked('?daily=6', 5).n, 6);
 });
