@@ -14,6 +14,7 @@ export const UNITS = {
   major:   { name: 'Major',   hp: 260, dmg: 20, cd: 1,   range: 9,   speed: 46, r: 15, sight: 190, aggro: 150, cost: 110, hatch: 15, needsAge: 2 },
   // Allies: other bugs a grown colony can recruit. max is how many it can keep at once. An aggro of 0 means it never fights.
   bee:      { name: 'Bumblebee',    hp: 60,  dmg: 0,  cd: 1,   range: 6,  speed: 92, r: 12, sight: 200, aggro: 0,   cost: 90,  hatch: 10, needsAge: 1, ally: true, max: 3, carry: 16, flies: true, does: 'Flies straight to food and carries three times what a worker can. It needs no orders' },
+  fly:      { name: 'Fly',          hp: 14,  dmg: 0,  cd: 1,   range: 6,  speed: 124, r: 7, sight: 150, aggro: 0,   cost: 20,  hatch: 4,  needsAge: 1, ally: true, max: 6, carry: 4, flies: true, does: 'Cheap and nearly twice as fast as a worker, but one bite kills it. It finds food by itself' },
   firefly:  { name: 'Firefly',      hp: 45,  dmg: 0,  cd: 1,   range: 6,  speed: 80, r: 10, sight: 330, aggro: 0,   cost: 60,  hatch: 8,  needsAge: 1, ally: true, max: 3, flies: true, does: 'Sees far, even at night, and lights up hidden enemies nearby. Send it along with your army' },
   ladybug:  { name: 'Ladybug',      hp: 150, dmg: 0,  cd: 1,   range: 6,  speed: 60, r: 14, sight: 180, aggro: 0,   cost: 110, hatch: 12, needsAge: 1, ally: true, max: 2, armor: 0.7, does: 'Heals hurt ants around it. Keep it just behind your fighters' },
   rhino:    { name: 'Rhino beetle', hp: 460, dmg: 17, cd: 1.2, range: 8,  speed: 47, r: 20, sight: 180, aggro: 150, cost: 170, hatch: 18, needsAge: 1, ally: true, max: 3, armor: 0.6, siege: 2, does: 'An armored wall on legs. Hits walls, towers and nests twice as hard' },
@@ -153,7 +154,15 @@ export const GLASS = { lasts: 26, r: 32, speed: 40, dps: 30, crowd: 90 };
 export const STEPS = { r: 72, lead: 2.3, gap: 1.5, stride: 165, dmg: 110, shows: 4 };
 export const SNOW = { balls: 13, gap: 1.5, r: 54, lead: 1.9, dmg: 14, chill: 4, slow: 0.5, shows: 3 };
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
+// Food and leaves that float down each stream, in mirrored pairs. They catch on the stony crossings for a while, then drift on.
+export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seeds: 70, berry: 90, raft: 90 } };
+// Things that never move but snatch an ant that comes within reach. wind: the warning. rest: how long a meal lasts. miss: the wait after an empty snap.
+export const SNAP = {
+  hole:    { body: 34, reach: 80, wind: 0.65, rest: 10, miss: 2.5, dmg: 95 },
+  flytrap: { body: 20, reach: 64, wind: 0.75, rest: 14, miss: 2.5, dmg: 95 },
+};
 export const FOODS = {
+  raft:    { name: 'Floating leaf', amount: 90, r: 22 },
   leaf:    { name: 'Leafy plant', amount: 260, r: 30 },
   seeds:   { name: 'Seeds', amount: 200, r: 26 },
   berry:   { name: 'Berry', amount: 360, r: 30 },
@@ -169,9 +178,9 @@ export const FOODS = {
 // menu: shown when picking a single battle. The rest are steps used by the campaign.
 export const LEVELS = {
   first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0, nests: 0, allies: {} },
-  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0, allies: { bee: 1 } },
+  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0, allies: { bee: 1, fly: 1 } },
   medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
-  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1 } },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1 } },
-  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1 } },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1, fly: 2 } },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1, fly: 2 } },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1, fly: 4 } },
 };

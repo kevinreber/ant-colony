@@ -32,7 +32,7 @@ test('soldiers need a den, and a finished den unlocks them', () => {
 });
 
 test('ants walk around rocks to reach their goal', () => {
-  const g = new Game(), r = g.rocks[2], a = g.spawn('soldier', 0, r.x - 200, r.y + 1);
+  const g = new Game(); g.snapL = []; const r = g.rocks[2], a = g.spawn('soldier', 0, r.x - 200, r.y + 1);
   g.command(0, [a.id], { x: r.x + 200, y: r.y }); run(g, 14);
   assert.ok(Math.hypot(a.x - r.x - 200, a.y - r.y) < 25, `${a.x},${a.y}`);
 });
@@ -211,7 +211,7 @@ test('terrain is fair, dry where it must be, and changes sight, speed and damage
   const g = new Game({ map: 'meadow' }), up = g.spawn('soldier', 0, 430, 720), low = g.spawn('soldier', 1, 430, 860); assert.ok(g.high(up)); assert.ok(g.edge(up, low) > 1); assert.equal(g.edge(low, up), 1);
 });
 test('a shower washes out trails, grounds fliers and passes', () => {
-  const [g, c] = ready(), s = g.spawn('soldier', 0, 600, 1300); c.research.wings = 1; run(g, 165); c.trail.fill(1); assert.ok(!g.raining()); assert.equal(g.move(0, 'fly', [s.id]), ''); g.command(0, [s.id], { x: 600, y: 200 });
+  const [g, c] = ready(); g.snapL = []; const s = g.spawn('soldier', 0, 600, 1300); c.research.wings = 1; run(g, 165); c.trail.fill(1); assert.ok(!g.raining()); assert.equal(g.move(0, 'fly', [s.id]), ''); g.command(0, [s.id], { x: 600, y: 200 });
   run(g, 6); assert.ok(g.raining()); assert.ok(!g.inAir(s)); s.ready = 0; assert.match(g.move(0, 'fly', [s.id]), /wet/); run(g, 6); assert.ok(c.trail[0] < 0.1); run(g, 26); assert.ok(!g.raining());
 });
 
@@ -320,4 +320,26 @@ test('the rival steps out from under a shadow, and trouble survives a save', () 
   g.marks = [{ kind: 'stomp', x: 1010, y: 500, r: 72, from: 0, at: 2.3, until: 6, a: 0, foot: 1 }]; assert.ok(g.peril(s)); run(g, 2.6, ai); assert.equal(s.hp, s.maxHp);
   g.troubleAt = 0; run(g, 7); assert.ok(g.trouble); const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.deepEqual(h.marks, JSON.parse(JSON.stringify(g.marks))); run(h, 5);
   const old = JSON.parse(JSON.stringify(g.save())); delete old.trouble; delete old.troubleAt; delete old.marks; const o = Game.load(old); assert.equal(o.trouble, null); assert.ok(o.troubleAt > o.time); run(o, 3);
+});
+
+test('food floats down the streams in fair pairs, stops at crossings, can be fetched and leaves the map', () => {
+  for (const map of ['meadow', 'pond', 'lawn']) {
+    const g = new Game({ map }); g.ants = []; g.troubleAt = g.crawlAt = 1e9; run(g, 41); const F = g.foods.filter(f => f.line !== undefined); assert.equal(F.length, 2, map); let rested = false;
+    for (let i = 0; i < 100; i++) { run(g, 1); if (F.some(f => f.wait > 0)) rested = true; const [a, b] = F; if (a.amount > 0) assert.ok(Math.hypot(a.x + b.x - 2400, a.y + b.y - 1600) < 1, map); } assert.ok(rested, map); assert.ok(F.every(f => !g.foods.includes(f)), `${map}: gone`);
+  }
+  const g = new Game({ map: 'pond' }), c = g.colonies[0]; g.troubleAt = 1e9; c.explored.fill(1); run(g, 48); const f = g.foods.find(q => q.line === 0), w = Array.from({ length: 4 }, (_, i) => g.spawn('worker', 0, f.x - 120, f.y + i * 9)), had = f.amount; g.command(0, w.map(a => a.id), { x: f.x, y: f.y, foodId: f.id }); run(g, 9); assert.ok(f.amount < had);
+  for (const map of ['step', 'lava', 'ice']) { const h = new Game({ map }); h.ants = []; run(h, 60); assert.ok(!h.foods.some(q => q.line !== undefined)); }
+});
+test('fish and flytraps snatch one ant at a time, then rest, and working ants go around', () => {
+  for (const [map, kind] of [['ice', 'hole'], ['meadow', 'flytrap']]) {
+    const g = new Game({ map }); g.ants = []; g.troubleAt = g.crawlAt = g.raidT = 1e9; const { k, r } = g.snaps()[0]; assert.equal(k.kind, kind); const put = (type, x, y = k.y) => { const a = g.spawn(type, 0, x, y); a.order = { kind: 'hold', x, y }; return a; };
+    const a = put('soldier', k.x - r + 5), b = put('soldier', k.x + r - 5); run(g, 0.4); assert.equal(g.ants.length, 2, 'there is a warning'); run(g, 5); assert.equal(g.ants.length, 1); run(g, 12); assert.equal(g.ants.length, 0);
+    k.ready = 0; const d = put('soldier', k.x - r + 5); d.order = { kind: 'dug', x: d.x, y: d.y, at: 0 }; run(g, 4); assert.equal(d.hp, d.maxHp); d.hp = 0;
+    const f = g.addFood('seeds', k.x + 190, k.y), w = g.spawn('worker', 0, k.x - 190, k.y); w.order = { kind: 'gather', foodId: f.id, told: true }; let near = 1e9; for (let i = 0; i < 240; i++) { g.step(STEP); near = Math.min(near, Math.hypot(w.x - k.x, w.y - k.y)); } assert.ok(w.hp === w.maxHp && near > r - 8, `${near}`);
+    const s = JSON.parse(JSON.stringify(g.save())); s.rocks = s.rocks.filter(q => q.kind !== kind); delete s.driftAt; const h = Game.load(s); assert.equal(h.snaps().length, g.snaps().length); run(h, 2);
+  }
+  for (const [map, M] of Object.entries(MAPS)) { const g = new Game({ map }); for (const { x, y, r } of g.snaps()) { assert.ok(g.colonies.every(c => Math.hypot(c.x - x, c.y - y) > 340), map); assert.ok(g.foods.every(f => Math.hypot(f.x - x, f.y - y) > r + f.r), `${map} food`); assert.ok(g.posts.every(p => Math.hypot(p.x - x, p.y - y) > r + 60), `${map} post`); } }
+});
+test('flies fetch food quickly by themselves', () => {
+  const g = new Game({ map: 'patch' }), c = g.colonies[0]; g.ants = []; c.age = 1; c.food = 200; assert.equal(g.hatch(0, 'fly'), ''); run(g, 6); assert.equal(g.count(0, 'fly'), 1); const had = c.stats.gathered; run(g, 25); assert.ok(c.stats.gathered >= had + 8);
 });

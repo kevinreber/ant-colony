@@ -71,7 +71,7 @@ export class RivalAI {
   settle() {
     const g = this.game, me = this.team, c = g.colonies[me], foe = g.colonies[1 - me], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); let best = null, bs = 250;
     for (const f of g.foods) {
-      const d = far(f, c); if (d < HOUSE.fromNest || d > 1000 || far(f, foe) < d + 80 || !g.knows(me, f.x, f.y) || g.guarded(f)) continue;
+      const d = far(f, c); if (f.line !== undefined || d < HOUSE.fromNest || d > 1000 || far(f, foe) < d + 80 || !g.knows(me, f.x, f.y) || g.guarded(f)) continue;
       let s = -d * 0.4; for (const q of g.foods) if (far(q, f) < 330 && far(q, c) > 330 && !g.guarded(q)) s += q.amount;
       if (s <= bs) continue;
       for (let i = 0; i < 8; i++) { const an = Math.atan2(c.y - f.y, c.x - f.x) + [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 3.1][i], p = { x: f.x + Math.cos(an) * (f.r + 62), y: f.y + Math.sin(an) * (f.r + 62) }; if (!g.canBuild(me, 'nest', p.x, p.y)) { best = p; bs = s; break; } }
