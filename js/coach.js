@@ -24,14 +24,18 @@ export class Coach {
   stop() { this.step = -1; this.box.hidden = true; this.light(null); }
   get on() { return this.step >= 0; }
   light(el) { if (el === this.lit) return; this.lit?.classList.remove('hint'); el?.classList.add('hint'); this.lit = el; }
-  update(game, touch) {
+  update(game, touch, phone = false, reach = q => document.querySelector(q)) {
     if (!this.on) return;
     while (LESSONS[this.step]?.done(game, this.seen)) { this.step++; this.seen.orders = 0; }
     const l = LESSONS[this.step]; if (!l) { this.stop(); return; }
-    const el = l.at ? document.querySelector(typeof l.at === 'function' ? l.at() : l.at) : null, text = l.say(touch), p = this.box.firstElementChild;
+    const el = l.at ? reach(typeof l.at === 'function' ? l.at() : l.at) : null, open = el?.dataset.sheet, text = l.say(touch) + (open ? ` Tap ${open === 'nest' ? 'Nest' : 'Powers'} below.` : ''), p = this.box.firstElementChild;
     this.light(el); if (p.textContent !== text) p.textContent = text;
     this.box.hidden = false;
     const w = this.box.offsetWidth, h = this.box.offsetHeight, r = el?.getBoundingClientRect(), mid = r ? r.left + r.width / 2 : innerWidth / 2;
+    if (phone) { // just above the buttons and whatever is open, pointing down at the one to press
+      const top = innerHeight - parseFloat(getComputedStyle(document.getElementById('squad')).height) - parseFloat(document.getElementById('app').style.getPropertyValue('--dock') || 0), low = r && r.top > innerHeight / 2 - 40, x = Math.max(8, Math.min(innerWidth - w - 8, (low ? mid : innerWidth / 2) - w / 2));
+      this.box.classList.toggle('free', !low); this.box.style.left = `${x}px`; this.box.style.top = `${top - h - 22}px`; this.box.style.setProperty('--tip', `${mid - x}px`); return;
+    }
     const nest = document.getElementById('nest').getBoundingClientRect().top, squad = document.getElementById('squad').offsetHeight + (document.getElementById('acts').offsetHeight || 0);
     const x = Math.max(8, Math.min(innerWidth - w - 8, mid - w / 2));
     this.box.classList.toggle('free', !r); this.box.style.left = `${x}px`; this.box.style.top = `${r ? Math.max(8, (r.top >= nest ? nest - squad - 14 : r.top) - h - 18) : innerWidth < 600 ? 56 : 118}px`; this.box.style.setProperty('--tip', `${mid - x}px`);
