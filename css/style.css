@@ -210,3 +210,21 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 .fields svg{width:44px;height:44px;justify-self:center}
 .levels.sizes{margin-top:9px}.sizes button{min-height:0;padding:6px 8px}
 .gfx [aria-pressed=true]:hover{background:#f0c465;color:#3a2203}
+/* the title screen: the menu to one side, and a battle in the rest */
+#veil:has(.title){place-items:center start;padding:24px clamp(20px,5.5vw,96px);background:linear-gradient(90deg,rgba(14,10,6,.94),rgba(14,10,6,.84) 30%,rgba(14,10,6,.3) 50%,transparent 64%)}
+#card.title{width:min(430px,100%);margin:auto 0;padding:0;background:none;border:0;box-shadow:none}
+.title .brand{font-size:clamp(44px,5vw,66px)!important;gap:14px;white-space:nowrap}
+#card .hook{font:800 clamp(25px,2.5vw,33px)/1.16 Alegreya,Georgia,serif;margin:20px 0 26px;text-wrap:balance}.hook em{font-style:normal;color:var(--brass)}
+.title .choices .main{padding:16px 24px 18px;box-shadow:0 8px 28px rgba(0,0,0,.45)}.title .choices .main b{font-size:34px}
+.more{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.more button{flex:1 1 auto;min-height:46px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:rgba(51,38,26,.85);font-weight:700}.more button:hover{background:var(--lift);border-color:var(--glow)}
+#card #where{position:absolute;right:28px;bottom:22px;margin:0;font:800 24px/1 Alegreya,Georgia,serif;text-shadow:0 1px 4px #000,0 0 14px #000;pointer-events:none}
+#stage:after{content:"";position:absolute;inset:0;background:#0e0a06;opacity:0;pointer-events:none;transition:opacity .4s}.menu.cut #stage:after{opacity:1}
+/* the battle setup: the map first, looks tucked away */
+.mapinfo{margin-top:12px;align-content:start}.setup .mapinfo{grid-template-columns:minmax(0,1fr);gap:10px}.setup{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.sizes{margin-top:10px}
+.custom{margin-top:14px;border:1px solid var(--line);border-radius:6px;background:rgba(21,16,11,.45)}.custom summary{display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 14px;cursor:pointer;list-style:none;border-radius:6px}.custom summary::-webkit-details-marker{display:none}.custom summary:focus-visible{outline:3px solid #fff;outline-offset:-3px}.custom summary:hover{background:var(--room)}.custom summary b{font:800 19px/1 Alegreya,Georgia,serif}.custom summary span{color:var(--dim);font-size:14px}.custom summary:after{content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--brass);border-width:0 2px 2px 0;transform:rotate(45deg)}.custom[open] summary:after{transform:rotate(-135deg)}
+.dress{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 28px;padding:0 14px 14px}
+@media(max-width:760px){.setup,.dress{grid-template-columns:minmax(0,1fr)}
+ #veil:has(.title){place-items:end center;padding:16px 20px 22px;background:linear-gradient(0deg,rgba(14,10,6,.96),rgba(14,10,6,.86) 46%,transparent 68%)}#card.title{margin:auto auto 0;width:min(480px,100%)}#card .hook{margin:10px 0 16px;font-size:24px}.title .brand{font-size:40px!important}#card #where{bottom:auto;top:18px;right:20px;font-size:20px}.title .plain{margin-top:12px!important}}
+@media(min-width:761px){.setup .fields button{grid-template-columns:minmax(0,1fr);gap:0;padding:0;overflow:hidden;font-size:15px;align-content:start;padding-bottom:7px;text-indent:10px}.setup .fields :is(canvas,svg){width:100%;height:68px;object-fit:cover;border-radius:0;margin-bottom:6px;background:#2c2116}.setup .fields svg{padding:8px 0}}
+.custom summary b{flex:none}
+@media(max-width:760px) and (max-height:720px){#veil:has(.title){background:linear-gradient(0deg,rgba(14,10,6,.96),rgba(14,10,6,.86) 62%,transparent 86%)}}

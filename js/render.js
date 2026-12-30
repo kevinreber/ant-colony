@@ -781,7 +781,7 @@ export function mapPicture(c, map) {
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
-    this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null;
+    this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null; this.film = false; // film: no health bars, for the title screen
   }
   // colours: null for the ants' natural looks, or the names of two team colours, yours first.
   dress(colours = this.colours) { this.colours = colours; this.game?.colonies.forEach((c, i) => { SKIN[i] = colours ? TEAMS[colours[i]] : SKINS[c.kind]; }); sprites.clear(); allySprites.clear(); this.trT = 0; }
@@ -1258,7 +1258,7 @@ export class Renderer {
     g.save(); g.translate(x, y - h); if (crouch) g.translate(sin(t * 60) * 0.8, 0); g.rotate(a.a); g.scale(k * (1 - 0.2 * Math.abs(pitch)), k); if (G.hot) { g.save(); g.globalAlpha *= 0.3 + 0.08 * sin(t * 7 + a.id); oval(g, -8, 0, 40 * z, 32 * z, '#ff7a14'); g.restore(); } dressed(G.map, () => { if (wild) paintSpider(g, a, t, pose); else ALLY.weaver(g, a, t, SKIN[a.team], pose); }); g.restore();
     if (climb > 0.3 && a.moving && this.rich && Math.random() < 0.12) this.puff(x + (Math.random() - 0.5) * a.r * 2, y - top * 0.4, 1, ['#e6d2ae', '#a98f68'], 26, 0.45);
   }
-  bar(x, y, w, v, team) { const g = this.g, h = w > 50 ? 8 : 4; g.fillStyle = 'rgba(30,14,6,.85)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); g.fillStyle = team === PLAYER ? (v > 0.35 ? '#9ddb3c' : '#ffd23c') : team === WILD ? '#d9a6e6' : '#ff5a3c'; g.fillRect(x - w / 2, y, w * max(0, v), h); }
+  bar(x, y, w, v, team) { if (this.film) return; const g = this.g, h = w > 50 ? 8 : 4; g.fillStyle = 'rgba(30,14,6,.85)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); g.fillStyle = team === PLAYER ? (v > 0.35 ? '#9ddb3c' : '#ffd23c') : team === WILD ? '#d9a6e6' : '#ff5a3c'; g.fillRect(x - w / 2, y, w * max(0, v), h); }
   nest(c, t) {
     const g = this.g, lv = Object.values(c.chambers).reduce((a, b) => a + b, 0), age = c.age, R = 62 + age * 25 + min(lv, 14) * 1.4, r = rng(9 + c.id), skin = SKIN[c.id];
     const twig = (a, d, L, col) => { const x = c.x + cos(a) * d, y = c.y + sin(a) * d * 0.87; g.lineCap = 'round'; g.lineWidth = 5; g.strokeStyle = 'rgba(70,34,10,.35)'; g.beginPath(); g.moveTo(x + 3, y + 5); g.lineTo(x + cos(a) * L + 3, y + sin(a) * L * 0.87 + 5); g.stroke(); g.strokeStyle = col; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + cos(a) * L, y + sin(a) * L * 0.87); g.stroke(); };

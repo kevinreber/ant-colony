@@ -8,6 +8,7 @@ import { RivalAI } from '../js/ai.js';
 import { FLANK, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
 import { offer, starsFor } from '../js/campaign.js';
+import { SCENES, LASTS, stage, feed } from '../js/title.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
 
 // npm test splits the tests over four processes, and each takes every fourth one.
@@ -555,4 +556,12 @@ test('the snowman can be destroyed, fights back, and then stays gone', () => {
   const g = new Game({ map: 'ice', seed: 4 }); g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); g.raidT = g.crawlAt = g.wetAt = g.treatAt = 1e9; g.time = 90; g.troubleAt = 0; run(g, 1); const T = g.trouble; assert.ok(T.isMan && g.byId.get(T.id) === T);
   const L = Array.from({ length: 10 }, (_, i) => { const p = g.free(T.x + 20 * i - 90, T.y + (T.y < 800 ? 230 : -230), 10); return g.spawn('soldier', 0, p.x, p.y); }); g.command(0, L.map(a => a.id), { targetId: T.id }); run(g, 9); assert.ok(L.some(a => a.hp < a.maxHp), 'he throws at them'); const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.trouble.hp, T.hp); run(h, 30);
   assert.ok(h.melted && !h.trouble && h.foods.some(f => f.kind === 'carrot')); assert.ok(h.ants.filter(a => !a.team).length >= 7); h.troubleAt = 0; run(h, 5); assert.equal(h.trouble, null); const q = Game.load(JSON.parse(JSON.stringify(h.save()))); q.troubleAt = 0; run(q, 5); assert.equal(q.trouble, null);
+});
+test('every battle behind the title screen stays busy, in the middle of its map', () => {
+  assert.ok(new Set(SCENES.map(s => s.map)).size === SCENES.length);
+  for (let n = 0; n < SCENES.length; n++) {
+    const g = stage(n), s = g.stage, near = team => g.ants.filter(a => a.team === team && a.type !== 'worker' && Math.hypot(a.x - s.x, a.y - s.y) < 420).length; let bites = 0;
+    for (let i = 0; i < LASTS / STEP; i++) { feed(g); g.step(STEP); bites += g.events.filter(e => e.kind === 'bite').length; g.events.length = 0; if (i % 40 === 0) for (const team of [0, 1]) assert.ok(near(team) >= 6, `${SCENES[n].map}: ${near(team)} of side ${team} left at ${(i * STEP).toFixed(0)}s`); }
+    assert.ok(bites > 100, `${SCENES[n].map}: ${bites} bites`); assert.equal(g.winner, null);
+  }
 });
