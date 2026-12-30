@@ -52,12 +52,13 @@ npm run build      # pack everything into dist/ant-colony.html
 - On the meadow, vegetable patch and great lawn a bird circles now and then, and dives at crowds in the open. Digging in or standing beside a rock keeps ants safe.
 - Now and then a treat lands midway between the nests: candy, cookies, strawberries, honey, popcorn and more, depending on the map. Each load is worth up to triple.
 - Food and leaves float down the streams and catch on the stony crossings for a while.
-- Flytraps in the gardens, and fish under holes in the ice, snatch a bug that comes too close, then rest while they eat. Workers go around them, and fighters can destroy a flytrap.
+- Flytraps in the gardens, and fish under holes in the ice, snatch a bug that comes too close, then rest while they eat. Workers go around them, and fighters can kill either one. Workers can also set a fish trap beside a pond or ice hole.
 - Every few minutes trouble strikes the middle ground: a magnifying glass in the meadow, bug spray in the vegetable patch, a mower on the great lawn, footsteps at the pond, snowballs on the ice, lava bursts on the volcano, and meteors or a flying saucer on the moon. It never reaches either home nest, and ants that are dug in are safe.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down and carry them along, except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - On the ice field, ants run faster but slide, and it snows instead of raining.
-- At the pond, fish leap at ants near the water's edge just after it ripples, and frogs on the bank catch bugs with their tongues.
+- At the pond, fish leap at ants near the water's edge just after it ripples, and frogs on the bank catch bugs with their tongues. Each pond has one fish, and killing or trapping it makes the water safe.
+- On the ice field a snowman turns up now and then to throw snowballs. Fighters can destroy him, and then he stays gone.
 - Garden gnomes in the vegetable patch and on the great lawn stand like statues until an ant comes close, then chase it and swing a shovel at a marked spot. Fairies in the meadow and at the pond shake dust over ants, which halves their speed for a few seconds.
 - On the volcano, spiders spin burning webs, fairies shake out embers that slow and burn, and a gnome's shovel leaves hot coals. On the ice, fairies freeze ants to the spot for a moment, and a gnome's shovel chills whoever it hits.
 - The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.

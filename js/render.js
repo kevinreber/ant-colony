@@ -149,9 +149,10 @@ function paintWasp(g, a, t, dead) {
 const paintWings = (g, t, id) => { const flap = 0.5 + sin(t * 60 + id) * 0.5; for (const s of [-1, 1]) for (const k of [0, 1]) { g.save(); g.rotate(s * (1.9 + flap * 0.4 + k * 0.4)); g.globalAlpha = 0.7; oval(g, 17 - k * 3, 0, 16 - k * 3, 5.2 - k, '#fdf9ec'); g.strokeStyle = '#a99a84'; g.lineWidth = 0.8; g.stroke(); g.restore(); } };
 // Walls and towers. A half-built one is lower, with loose crumbs around it.
 // Booby traps, flat on the ground. Thorns and sap shrink as they wear down.
-function paintTrap(g, b, t) {
+function paintTrap(g, b, t, water) {
   const skin = SKIN[b.team], r = rng(b.seed * 1e9), R = b.r, q = 0.35 + 0.65 * b.done, w = b.done < 1 ? 1 : 0.6 + 0.4 * b.hp / b.maxHp; g.save(); g.translate(b.x, b.y); g.scale(q, q); g.lineCap = 'round'; g.lineJoin = 'round';
-  if (b.kind === 'thorns') {
+  if (b.kind === 'net') paintNet(g, b, t, water);
+  else if (b.kind === 'thorns') {
     oval(g, 2, 5, R * w * 1.05, R * w * 0.9, 'rgba(60,30,10,.28)');
     for (let i = 0; i < 9; i++) {
       const a = i / 9 * TAU + r(), L = R * w, x0 = cos(a) * L, y0 = sin(a) * L * 0.86, x1 = cos(a + 2.1 + r()) * L, y1 = sin(a + 2.1 + r()) * L * 0.86, cx = (r() - 0.5) * L * 0.9, cy = (r() - 0.5) * L * 0.9;
@@ -182,9 +183,9 @@ function paintBuild(g, b, t) {
   const skin = SKIN[b.team], r = rng(b.seed * 1e9), q = 0.35 + 0.65 * b.done, R = b.r; g.save(); g.translate(b.x, b.y);
   if (b.done < 1) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; oval(g, cos(a) * (R + 6), sin(a) * (R + 4), 2.6, 2, '#8a5122'); }
   if (b.kind === 'wall') {
-    oval(g, 4, 7, R * 1.12, R * 0.95, 'rgba(70,34,10,.4)'); oval(g, 0, 2, R * 1.08, R * 0.95, '#8a5228'); oval(g, -1, -7 * q, R * 0.96, R * 0.8, '#b9763c'); oval(g, -3, -10 * q, R * 0.7, R * 0.52, '#d99a5a');
-    for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * R * 0.8; oval(g, cos(a) * d, sin(a) * d * 0.8 - 6 * q, 2 + r() * 2.6, 1.6 + r() * 2, ['#a59ba3', '#e6bd85', '#7d4b24', '#cfc6c9'][floor(r() * 4)]); }
-    oval(g, 0, -11 * q, 3.4, 2.6, skin.dot);
+    const z = R / 17; oval(g, 4 * z, 7 * z, R * 1.12, R * 0.95, 'rgba(70,34,10,.4)'); oval(g, 0, 2, R * 1.08, R * 0.95, '#8a5228'); oval(g, -1, -7 * q * z, R * 0.96, R * 0.8, '#b9763c'); oval(g, -3 * z, -10 * q * z, R * 0.7, R * 0.52, '#d99a5a');
+    for (let i = 0; i < 10 * z; i++) { const a = r() * TAU, d = r() * R * 0.8; oval(g, cos(a) * d, sin(a) * d * 0.8 - 6 * q * z, 2 + r() * 2.6, 1.6 + r() * 2, ['#a59ba3', '#e6bd85', '#7d4b24', '#cfc6c9'][floor(r() * 4)]); }
+    oval(g, 0, -11 * q * z, 3.4 * z, 2.6 * z, skin.dot);
   } else {
     const h = 58 * q; oval(g, 9, 9, R * 1.35, R * 0.95, 'rgba(70,34,10,.4)'); oval(g, 0, 4, R * 1.22, R * 0.86, '#8a5228');
     const cone = (l, w, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(-R * l, 5); g.quadraticCurveTo(-R * 0.62 * l, -h * 0.5, -R * 0.55 * l, -h); g.lineTo(R * 0.55 * w, -h); g.quadraticCurveTo(R * 0.62 * w, -h * 0.5, R * w, 5); g.quadraticCurveTo(0, 17, -R * l, 5); g.fill(); };
@@ -600,6 +601,14 @@ function paintFrog(g, a, t) {
   g.strokeStyle = '#234d1c'; g.lineWidth = 1.8; g.beginPath(); g.arc(14, 0, 13.4, -0.8, 0.8); g.stroke(); g.restore();
 }
 // The part of a fish hole or flytrap that moves.
+// A fish trap: a woven basket beside the water, with a line that twitches more as the fish comes closer.
+function paintNet(g, b, t, k) {
+  const q = min(1, (b.soak || 0) / BUILDS.net.soak), w = sin(t * (3 + q * 16)) * (1 + q * 3);
+  if (k && b.done >= 1) { const a = atan2(k.y - b.y, k.x - b.x), L = Math.hypot(k.x - b.x, k.y - b.y) - k.r * 0.8, x = cos(a) * L, y = sin(a) * L; g.strokeStyle = '#fff1cf'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(0, -14); g.quadraticCurveTo(x / 2, y / 2 - 16 + w, x, y); g.stroke(); oval(g, x, y + w * 0.6, 5.5, 5.5, '#fff'); oval(g, x, y - 1.5 + w * 0.6, 5.5, 3.6, '#e23a2a'); }
+  g.rotate(w * 0.012 * q); oval(g, 4, 12, 28, 13, 'rgba(60,30,10,.32)'); oval(g, 0, 5, 24, 17, '#7a4a26'); oval(g, 0, 3, 22, 14.5, '#c98544');
+  g.strokeStyle = '#8c5a2e'; g.lineWidth = 2; for (let i = -2; i < 3; i++) { g.beginPath(); g.moveTo(i * 8, -10 + Math.abs(i) * 2); g.lineTo(i * 7, 17 - Math.abs(i) * 2.5); g.stroke(); } for (const y of [1, 8]) { g.beginPath(); g.ellipse(0, y, 21, 9, 0, 0.1, Math.PI - 0.1); g.stroke(); }
+  oval(g, 0, -5, 17, 8.5, '#5b3216'); oval(g, 0, -4, 14, 6.4, '#2b140a'); g.strokeStyle = '#e0a867'; g.lineWidth = 3.4; g.beginPath(); g.moveTo(-17, -5); g.quadraticCurveTo(0, -36, 17, -5); g.stroke();
+}
 function paintSnap(g, k, t) {
   const D = SNAP[k.kind], since = t - (k.bit ?? -99), warn = k.strike ? 1 - max(0, k.strike - t) / D.wind : 0, an = atan2((k.ty ?? k.y) - k.y, (k.tx ?? k.x + 1) - k.x), far = Math.hypot((k.tx ?? k.x) - k.x, (k.ty ?? k.y) - k.y);
   g.save(); g.translate(k.x, k.y); g.setLineDash([8, 11]); g.lineWidth = 2 + warn * 2; g.strokeStyle = warn ? `rgba(255,60,30,${0.5 + 0.4 * warn})` : 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(0, 0, D.reach, 0, TAU); g.stroke(); g.setLineDash([]); g.lineCap = 'round';
@@ -724,6 +733,8 @@ function paintFood(g, f, raw) {
       oval(g, x + 1.5, y + 3, 7, 4.2, 'rgba(80,40,14,.4)', an); oval(g, x, y, 7, 4.2, '#5d8f2c', an); oval(g, x - 0.8, y - 1, 5, 2.4, '#a4cf4f', an); }
   } else if (f.kind === 'frog') { g.save(); g.scale(0.75 + 0.25 * left, 0.75 + 0.25 * left); g.rotate(f.seed * 6); paintFrog(g, { id: 0 }, 0); g.restore();
   } else if (f.kind === 'dragon') { g.save(); g.scale(0.7 + 0.3 * left, 0.7 + 0.3 * left); g.rotate(f.seed * 6); oval(g, -14, 7, 40, 12, 'rgba(50,20,10,.3)'); g.globalAlpha = 0.75; paintDragon(g, { id: 0 }, 0); g.restore();
+  } else if (f.kind === 'fish') { const z = 0.75 + 0.35 * left; g.rotate(f.seed * 6); g.scale(z, z); oval(g, 4, 8, 38, 14, 'rgba(50,30,12,.28)'); paintFish(g, 0, 0.2);
+  } else if (f.kind === 'carrot') { const z = 0.7 + 0.4 * left; g.rotate(-0.5 + f.seed); g.scale(z, z); oval(g, 3, 8, 32, 10, 'rgba(50,30,12,.28)'); g.fillStyle = '#ff8a2c'; g.beginPath(); g.moveTo(-18, -11); g.quadraticCurveTo(12, -11, 34, 2); g.quadraticCurveTo(10, 12, -18, 11); g.quadraticCurveTo(-25, 0, -18, -11); g.fill(); g.strokeStyle = '#c9601a'; g.lineWidth = 2; for (const x of [-10, 0, 10]) { g.beginPath(); g.moveTo(x, -8 + x * 0.2); g.lineTo(x + 2, -1); g.stroke(); } for (const a of [2.6, 3.14, 3.7]) { g.save(); g.translate(-18, 0); g.rotate(a); leafShape(g, 0, 20, 5, '#5d9a35', '#355f1c'); g.restore(); }
   } else if (f.kind === 'greens') { g.scale(0.6 + 0.4 * left, 0.6 + 0.4 * left); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.1 + f.seed * 6); oval(g, 14, 5, 15, 7, 'rgba(50,30,12,.25)'); leafShape(g, 1, 28, 8, i % 2 ? '#5d9a35' : '#78b544', '#355f1c'); g.restore(); } oval(g, 0, 0, 9, 7, '#e2445c'); oval(g, -1, -2, 5, 3, '#ff8a9c');
   } else if (f.kind === 'raft') { g.rotate(f.seed * 6); const S = 0.65 + 0.35 * left; g.scale(S, S); oval(g, 3, 6, 34, 14, 'rgba(20,50,60,.3)'); leafShape(g, -36, 36, 15, '#6cc04a', '#2f6d1e');
   } else if (f.kind === 'leaf') {
@@ -968,7 +979,9 @@ export class Renderer {
       else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry && a.carryKind === 'leaf') { g.save(); g.translate(x + cos(a.a) * 5, y + sin(a.a) * 5 - 5); oval(g, 2, 8, 11, 5, 'rgba(50,28,10,.22)'); g.rotate(a.a + 0.5 + Math.sin(t * 9 + a.id) * 0.09); leafShape(g, -12, 16, 8, '#63bb44', '#2f6d1e'); g.restore(); } else if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || FOODS[a.carryKind]?.dot || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
       g.globalAlpha = 1;
     }
-    for (const { k } of G.snaps()) if (on(k) && (k.isTrap ? G.knows(PLAYER, k.x, k.y) || !this.fogOn : this.shown(k.x, k.y))) { if (k.isTrap) BLOCKS.flytrap(g, k); if (this.shown(k.x, k.y)) { paintSnap(g, k, t); if (k.isTrap && (this.bars || k.hp < k.maxHp || ui.hover === k)) this.bar(k.x, k.y - 46, 54, k.hp / k.maxHp, WILD); } }
+    for (const { k } of G.snaps()) if (on(k) && (k.isTrap ? G.knows(PLAYER, k.x, k.y) || !this.fogOn : this.shown(k.x, k.y))) { if (k.kind === 'flytrap') BLOCKS.flytrap(g, k); if (this.shown(k.x, k.y)) { paintSnap(g, k, t); if (this.bars || k.hp < k.maxHp || ui.hover === k) this.bar(k.x, k.y - 46, 54, k.hp / k.maxHp, WILD); } }
+    // The fish in each pond: a shape under the water that thrashes when it is bitten.
+    for (const k of G.beasts()) if (k.kind === 'water') { const q = G.fishAt(k); if (!on(k) || !this.shown(q.x, q.y)) continue; const mad = t - (k.hurtT ?? -99) < 0.7, big = k.r > 150 ? 1.25 : 0.95; g.save(); g.translate(q.x, q.y); g.rotate((k.swim || 0) + Math.PI / 2 + (mad ? sin(t * 30) * 0.4 : 0)); g.scale(big, big); g.globalAlpha = mad ? 0.95 : 0.62; paintFish(g, mad ? 0.6 : 0, sin(t * (mad ? 26 : 5)) * 0.35); g.restore(); g.globalAlpha = 1; if (mad && this.rich && Math.random() < 0.4) this.puff(q.x, q.y, 2, ['#fff', '#cfeaf8'], 80, 0.4); if (this.bars || k.hp < k.maxHp || ui.hover === k) this.bar(q.x, q.y - 40, 60, k.hp / k.maxHp, WILD); }
     this.spirits(on);
     // Wasps fly above everything, with their shadow well below them
     for (const a of G.ants) if (UNITS[a.type].flies && on(a) && (!a.team || this.shown(a.x, a.y)) && !(a.team && G.unseen(a, 0))) {
@@ -1118,7 +1131,7 @@ export class Renderer {
     const g = this.g, c = this.game.colonies[b.team];
     if (b.house) { paintHouse(g, b, c.chambers[b.kind], t); return; }
     if (b.kind === 'hole') { this.hole(b, t); return; }
-    if (BUILDS[b.kind].trap) { paintTrap(g, b, t); return; }
+    if (BUILDS[b.kind].trap) { paintTrap(g, b, t, b.kind === 'net' && this.game.fishy(b, 120)); return; }
     if (b.kind !== 'nest') { paintBuild(g, b, t); return; }
     const k = 0.45 + 0.55 * b.done; g.save(); g.translate(b.x, b.y); g.scale(k, k); g.translate(-b.x, -b.y);
     this.nest({ id: b.team, kind: c.kind, x: b.x, y: b.y, age: 0, chambers: {}, hp: b.done < 1 ? 0 : 1 }, t); g.restore();
@@ -1198,7 +1211,7 @@ export class Renderer {
       if (m.kind === 'stomp') { const up = q < 1 ? max(0, (1 - q) * 4) : max(0, (t - m.at - 0.55) * 2.6); if (up < 1) paintShoe(g, m, up); }
       if (m.kind === 'snowball' && q < 1) { const x = m.sx + 40 + (m.x - m.sx - 40) * q, y = m.sy - 60 + (m.y - m.sy + 60) * q - sin(q * Math.PI) * 190; oval(g, x + 3, y + 3, 17, 16, '#a9c6dc'); oval(g, x, y, 16, 15, '#fff'); }
     }
-    if (T?.kind === 'snow') { const last = this.game.marks.filter(m => !m.hit).at(-1), since = last ? t - last.from : 9; paintSnowman(g, T, t, since < 0.5 ? 1.2 - since * 5 : -1.2); }
+    if (T?.kind === 'snow') { const last = this.game.marks.filter(m => !m.hit).at(-1), since = last ? t - last.from : 9; g.save(); if (t - T.hurtT < 0.25) g.translate(sin(t * 60) * 3, 0); paintSnowman(g, T, t, since < 0.5 ? 1.2 - since * 5 : -1.2); g.restore(); if (T.isMan) this.bar(T.x, T.y - 152, 80, T.hp / T.maxHp, WILD); }
   }
   // Night: a dark blue wash with holes cut around everything that gives light. Painted small and stretched.
   dusk(t) {

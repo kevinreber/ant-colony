@@ -69,6 +69,11 @@ export class RivalAI {
       const kind = ['thorns', 'sap', 'twig', 'puffball'][Math.floor(g.rand() * (c.age ? 4 : 2))], an = Math.atan2(WORLD.h / 2 - c.y, WORLD.w / 2 - c.x) + (g.rand() - 0.5) * 1.5, d = 250 + g.rand() * 190;
       if (!g.build(me, kind, [{ x: c.x + Math.cos(an) * d, y: c.y + Math.sin(an) * d }], hands)) return;
     }
+    // A fish on our side of the map is a nuisance and a meal, so set a basket for it.
+    if ((this.level.traps || 0) > 1 && g.time > 210 && !g.lack(me, g.price(BUILDS.net)) && c.leaves >= 45 + keep && !mine.some(b => b.kind === 'net')) {
+      const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), k = g.beasts().filter(k => k.kind !== 'flytrap' && far(k, c) < far(k, g.colonies[1 - me]) + 60 && g.knows(me, k.x, k.y)).sort((a, b) => far(a, c) - far(b, c))[0], p = k && g.netSpot(me, k);
+      if (p && !g.build(me, 'net', [p], hands)) return;
+    }
     const nests = mine.filter(b => b.kind === 'nest').length, site = c.age > 0 && g.time > 300 + 240 * nests && nests < (this.level.nests || 0) && !g.lack(me, g.price(BUILDS.nest)) && this.settle();
     if (site && !g.build(me, 'nest', [site], hands)) return;
     const hurt = mine.find(b => b.done < 1 ? !b.house : b.hp < b.maxHp * 0.7); if (hurt && !g.ants.some(a => a.team === me && a.order.kind === 'build')) g.command(me, hands, { buildId: hurt.id });

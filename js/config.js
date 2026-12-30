@@ -73,7 +73,7 @@ export const FRENZY = { speed: 1.35, dmg: 1.25 };
 
 // Things workers can build. Your own ants climb over walls, and enemy workers slip past, but enemy fighters must break through. Nobody on foot crosses a tower.
 export const BUILDS = {
-  wall:  { name: 'Wall',  age: 0, cost: 0, leaf: 10, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
+  wall:  { name: 'Wall',  age: 0, cost: 0, leaf: 15, time: 7,  hp: 500, r: 30, max: 40, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
   tower: { name: 'Tower', age: 1, cost: 0, leaf: 80, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
   nest:  { name: 'New nest', age: 1, cost: 0, leaf: 180, time: 55, hp: 1300, r: 38, max: 2, sight: 270, room: 15, reach: 95, dmg: 10, does: 'A second home. Workers drop food here, one more egg hatches at a time, and it holds 15 more ants' },
   // Booby traps lie flat, so anyone can walk over them, and the other side cannot see them until it is almost on top of them.
@@ -81,6 +81,8 @@ export const BUILDS = {
   sap:      { name: 'Sticky sap',   trap: true, age: 0, cost: 15, leaf: 15, time: 6, hp: 120, r: 32, max: 4, hold: 3, again: 8, uses: 10, does: 'Glues enemies to the spot for 3 seconds. Good for ten catches' },
   twig:     { name: 'Twig snapper', trap: true, age: 1, cost: 0,  leaf: 40, time: 9, hp: 180, r: 22, max: 4, dmg: 24, blast: 66, fling: 72, rearm: 12, uses: 6, does: 'A bent twig that whips enemies away when they step on it, then bends back. Good for six snaps' },
   puffball: { name: 'Puffball',     trap: true, age: 1, cost: 20, leaf: 20, time: 7, hp: 50,  r: 20, max: 4, cloud: 92, sick: 8, does: 'A mushroom that pops once, poisoning every enemy around it for 8 seconds' },
+  // near: how far past the edge of the water it may stand. soak: seconds until the fish takes the bait.
+  net:      { name: 'Fish trap', trap: true, age: 0, cost: 15, leaf: 45, time: 10, hp: 200, r: 24, max: 3, near: 112, soak: 18, does: 'A baited basket. Set it beside a pond or an ice hole, and 18 seconds later it catches the fish for good. You get the fish as food' },
   hole:  { name: 'Worm tunnel', age: 1, cost: 180, time: 16, hp: 420, r: 23, max: 4, sight: 170, does: 'An earthworm digs a tunnel from your nest to a spot you pick. Your ants take it by themselves whenever it is quicker' },
 };
 // How close an enemy ant, or its firefly, must come to notice a trap.
@@ -97,7 +99,7 @@ export const HOUSES = {
   larder:  { at: -2.2, r: 34, hp: 520 },
 };
 export const HOUSE = { far: 186, perLevel: 140, mend: 6, fromNest: 400 };
-export const BUILD = { gap: 29, fromFoe: 440, fromNest: 95, repair: 22 };
+export const BUILD = { gap: 52, fromFoe: 440, fromNest: 95, repair: 22 };
 
 // Hills: slow to climb, but ants on top see further and hit harder than anyone below. Streams: slow to wade.
 export const TERRAIN = { slope: 0.75, high: 1.2, sight: 1.35, wade: 0.55, flood: 0.38, stream: 27, current: 13, rush: 20 };
@@ -183,7 +185,8 @@ export const PART = { near: 90, together: 500, wary: 80, lasts: 12, leash: 140 }
 export const TROUBLE = { first: 260, every: 170, spread: 50, safe: 520, off: 620, warn: 5 };
 export const GLASS = { lasts: 26, r: 32, speed: 40, dps: 30, crowd: 90 };
 export const STEPS = { r: 72, lead: 2.3, gap: 1.5, stride: 165, dmg: 110, shows: 4 };
-export const SNOW = { balls: 13, gap: 1.5, r: 54, lead: 1.9, dmg: 14, chill: 4, slow: 0.5, shows: 3 };
+// The snowman can be destroyed. stays: seconds before he leaves, longer while he is under attack. sees: how close an ant must come for him to aim at it.
+export const SNOW = { hp: 620, stays: 85, sees: 270, balls: 13, gap: 1.5, r: 54, lead: 1.9, dmg: 14, chill: 4, slow: 0.5, shows: 3 };
 // A bird circles, then dives a few times. takes: how many bugs one dive catches. cover: how close to a rock or pot is safe.
 export const BIRD = { dives: 3, gap: 6.5, r: 58, lead: 2.4, dmg: 120, shows: 2.4, takes: 3, cover: 34, crowd: 80 };
 // The volcano's own dangers. GAS: each vent hisses, then fumes, then rests, in turns. FIRE: a dragonfly draws breath, then breathes a cone of flame.
@@ -195,7 +198,7 @@ export const FIRE = { wind: 0.8, lasts: 1.1, rest: 5, reach: 140, wide: 0.34, dp
 export const LEAPER = { first: 95, every: 13, spread: 5, warn: 1.7, air: 1.35, near: 105, side: 160, bite: 34, r: 30, most: 5 };
 // The pond. FISH: circles below, then arcs out over the bank at an ant near the edge. bank: how near. out: how far past the edge it reaches.
 // FROG: sits on the bank and flicks its tongue at one bug within reach, then swallows. It hops along the bank now and then, and when it is hurt.
-export const FISH = { first: 70, every: 14, spread: 5, warn: 1.4, air: 1.1, bank: 52, out: 34, bite: 75, r: 26, most: 1 };
+export const FISH = { hp: 420, big: 760, first: 70, every: 14, spread: 5, warn: 1.4, air: 1.1, bank: 52, out: 34, bite: 75, r: 26, most: 1 };
 export const FROG = { reach: 130, wind: 0.75, lick: 0.45, rest: 7, miss: 2, dmg: 90, stay: 20, spread: 8, flee: 6, hop: 0.6 };
 // SPRAY: a can of bug spray crosses the patch along a marked lane, and the clouds it leaves hang around. MOWER: runs from edge to edge along a marked strip.
 export const SPRAY = { speed: 115, r: 78, step: 52, hangs: 6.5, dps: 9, sick: 2.5 };
@@ -239,10 +242,12 @@ export const SETTLE = {
   dragon: { home: 620, r: 40, gap: 0, food: 150, post: 200, apart: 260, up: true },
 };
 export const SNAP = {
-  hole:    { body: 34, reach: 80, wind: 0.65, rest: 10, miss: 2.5, dmg: 95 },
-  flytrap: { body: 20, reach: 64, wind: 0.75, rest: 14, miss: 2.5, dmg: 95, hp: 460 }, // fighters can bring a flytrap down, though not a fish
+  hole:    { body: 34, reach: 80, wind: 0.65, rest: 10, miss: 2.5, dmg: 95, hp: 440 },
+  flytrap: { body: 20, reach: 64, wind: 0.75, rest: 14, miss: 2.5, dmg: 95, hp: 460 }, // fighters can kill both
 };
 export const FOODS = {
+  fish:    { name: 'Fish', amount: 420, r: 34, rich: 1.5, dot: '#f4a95a' },
+  carrot:  { name: 'Snowman\'s carrot', amount: 340, r: 28, rich: 2, dot: '#ff8a2c' },
   greens:  { name: 'Flytrap leaves', amount: 180, r: 26 },
   // Treats. rich: how much more each load is worth. melt: food lost each second. bits: how many pieces it lands in.
   candy:    { name: 'Gummy candy', amount: 130, r: 24, rich: 3, dot: '#ff4f9a' },

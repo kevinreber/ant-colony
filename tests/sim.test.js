@@ -154,12 +154,12 @@ test('traits stack and the campaign offers three different ones', () => {
 
 const ready = () => { const g = new Game(), c = g.colonies[0]; g.foods = g.foods.filter(f => f.kind !== 'leaf'); c.food = c.leaves = 5000; c.chambers.den = 1; c.age = 2; c.explored.fill(1); return [g, c]; };
 test('workers build walls that stop enemy fighters but not their own', () => {
-  const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), line = Array.from({ length: 9 }, (_, i) => ({ x: 480, y: 780 + i * 29 }));
-  assert.match(g.build(0, 'wall', [{ x: c.x, y: c.y }], ids), /nest/); assert.equal(g.build(0, 'wall', line, ids), ''); assert.equal(g.builds.length, 9); assert.equal(c.leaves, 5000 - 90); assert.equal(c.food, 5000);
+  const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), line = Array.from({ length: 5 }, (_, i) => ({ x: 480, y: 780 + i * 52 }));
+  assert.match(g.build(0, 'wall', [{ x: c.x, y: c.y }], ids), /nest/); assert.equal(g.build(0, 'wall', line, ids), ''); assert.equal(g.builds.length, 5); assert.equal(c.leaves, 5000 - 75); assert.equal(c.food, 5000);
   run(g, 60); assert.ok(g.builds.every(b => b.done === 1 && b.hp === b.maxHp)); assert.ok(g.ants.filter(a => !a.team && a.type === 'worker').every(a => a.order.kind === 'gather'));
   const own = g.spawn('soldier', 0, 440, 896); g.command(0, [own.id], { x: 560, y: 896 }); run(g, 3); assert.ok(own.x > 520, 'own ants climb over'); own.hp = 0;
   const foe = g.spawn('soldier', 1, 560, 880); foe.order = { kind: 'move', x: 300, y: 880, path: [] }; foe.hp = foe.maxHp = 1e6;
-  run(g, 2.5); assert.ok(foe.x > 480 + 17, 'the enemy is held outside');
+  run(g, 2.5); assert.ok(foe.x > 480 + 30, 'the enemy is held outside');
 });
 test('towers shoot, patrols go back and forth, and holding ants never chase', () => {
   const [g] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id); assert.equal(g.build(0, 'tower', [{ x: 520, y: 950 }], ids), ''); run(g, 25); assert.equal(g.builds[0].done, 1);
@@ -347,7 +347,7 @@ test('trouble strikes only the middle ground, hurts both sides and spares nests 
     g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); const lot = [];
     for (const [x, y, team] of [[900, 420, 0], [1500, 1180, 1], [1000, 700, 0], [1400, 900, 1], [1100, 1000, 0], [1300, 600, 1]]) for (let i = 0; i < 9; i++) { const a = g.spawn('soldier', team, x + i % 3 * 22, y + Math.floor(i / 3) * 22); a.order = { kind: 'hold', x: a.x, y: a.y }; a.hp = a.maxHp = 1e5; lot.push(a); }
     const low = lot[0]; low.order = { kind: 'dug', x: low.x, y: low.y, at: -9 }; g.raidT = g.crawlAt = g.wetAt = 1e9; const nests = g.colonies.map(c => c.hp);
-    g.time = 90; g.troubleAt = 0; const hurt = new Set(); let seen = 0, stray = 0; for (let i = 0; i < 40 * 30; i++) { g.step(STEP); if (g.trouble?.kind === 'glass' && !g.exposed(g.trouble)) stray++; for (const a of lot) if (a.hp < 1e5) hurt.add(a.id); for (const m of g.marks) { seen++; if (m.kind === 'mown' ? g.colonies.some(c => Math.hypot(c.x - m.x, c.y - m.y) < 600) : !g.exposed(m)) stray++; } if (g.trouble) seen++; }
+    g.time = 90; g.troubleAt = 0; const hurt = new Set(); let seen = 0, stray = 0; for (let i = 0; i < (map === 'ice' ? 130 : 40) * 30; i++) { g.step(STEP); if (g.trouble?.kind === 'glass' && !g.exposed(g.trouble)) stray++; for (const a of lot) if (a.hp < 1e5) hurt.add(a.id); for (const m of g.marks) { seen++; if (m.kind === 'mown' ? g.colonies.some(c => Math.hypot(c.x - m.x, c.y - m.y) < 600) : !g.exposed(m)) stray++; } if (g.trouble) seen++; }
     assert.ok(seen > 0 && stray === 0, map); assert.equal(g.trouble, null, `${map}: it ends`); assert.ok(g.troubleAt > g.time); assert.deepEqual(g.colonies.map(c => c.hp), nests);
     assert.ok(hurt.size > 1, `${map}: ants are hurt`); assert.equal(low.hp, 1e5, map);
   }
@@ -452,7 +452,7 @@ test('fighters can destroy a flytrap for good, and it leaves food', () => {
   const g = new Game({ map: 'patch' }); g.ants = []; g.troubleAt = g.crawlAt = g.raidT = g.treatAt = 1e9; const n = g.snaps().length, { k } = g.snaps()[0], L = Array.from({ length: 9 }, (_, i) => g.spawn('soldier', 0, k.x - 130, k.y + i * 12 - 50)); assert.ok(k.isTrap && g.byId.get(k.id) === k);
   g.command(0, L.map(a => a.id), { targetId: k.id }); run(g, 4); assert.ok(k.hp < k.maxHp); const h = Game.load(JSON.parse(JSON.stringify(g.save()))), q = h.byId.get(k.id); assert.ok(q && q.hp === k.hp && h.rocks.includes(q)); h.rand.set(1); run(h, 40);
   assert.equal(h.snaps().length, n - 1); assert.ok(!h.byId.has(k.id) && h.foods.some(f => f.kind === 'greens')); assert.ok(h.ants.filter(a => a.team === 0).length >= 4);
-  const s = JSON.parse(JSON.stringify(h.save())); assert.equal(Game.load(s).snaps().length, n - 1); assert.ok(new Game({ map: 'ice' }).snaps().every(s => !s.k.isTrap));
+  const s = JSON.parse(JSON.stringify(h.save())); assert.equal(Game.load(s).snaps().length, n - 1);
 });
 
 test('a stream carries wading ants along, faster in the rain, but not those in the air or on a crossing', () => {
@@ -537,4 +537,22 @@ test('a large map is about twice the ground, just as fair, with more to find, an
   // Two sizes can be open at once, such as a preview beside a match.
   const big = new Game({ map: 'lava', size: 'large' }), little = new Game({ map: 'lava' }); assert.equal(WORLD.w, 2400); run(big, 1); assert.equal(WORLD.w, 3360); const h = Game.load(JSON.parse(JSON.stringify(big.save()))); assert.equal(h.size, 'large'); run(h, 1); run(little, 1); assert.equal(WORLD.w, 2400);
   const old = JSON.parse(JSON.stringify(little.save())); delete old.size; run(Game.load(old), 1); assert.equal(WORLD.w, 2400);
+});
+
+test('fish can be killed or trapped for good, in ice holes and ponds, and they leave food', () => {
+  for (const [map, kind] of [['ice', 'hole'], ['pond', 'water']]) {
+    const calm = g => { g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); g.troubleAt = g.crawlAt = g.raidT = g.treatAt = g.dropT = 1e9; return g; };
+    let g = calm(new Game({ map })), k = g.beasts().find(q => q.kind === kind), n = g.beasts().length; const L = Array.from({ length: 12 }, (_, i) => { const p = g.free(k.x - k.r - 90 - i % 3 * 16, k.y + Math.floor(i / 3) * 16, 10); return g.spawn('soldier', 0, p.x, p.y); });
+    g.command(0, L.map(a => a.id), { targetId: k.id }); run(g, 5); assert.ok(k.hp < k.maxHp, map); const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.byId.get(k.id).hp, k.hp); run(h, 40);
+    assert.equal(h.beasts().length, n - 1, map); const f = h.foods.find(q => q.kind === 'fish'); assert.ok(f && h.rocks.every(r => Math.hypot(r.x - f.x, r.y - f.y) > r.r + 10), map); assert.ok(h.ants.length >= 7, `${map}: ${h.ants.length} left`);
+    const q = h.rocks.find(r => r.empty); assert.equal(q.kind, kind); const w = h.spawn('soldier', 0, q.x - q.r - 14, q.y); w.order = { kind: 'hold', x: w.x, y: w.y }; h.jumpAt = 0; run(h, 20); assert.equal(w.hp, w.maxHp, 'safe now'); assert.equal(Game.load(JSON.parse(JSON.stringify(h.save()))).beasts().length, n - 1);
+    // The basket
+    g = calm(new Game({ map })); const c = g.colonies[0]; c.leaves = 200; c.food = 200; c.explored.fill(1); k = g.beasts().filter(q => q.kind === kind).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0]; assert.match(g.canBuild(0, 'net', c.x + 180, c.y), /beside a pond/);
+    const p = g.netSpot(0, k), hands = [0, 1, 2].map(i => g.spawn('worker', 0, c.x + 60, c.y + i * 20)); assert.equal(g.build(0, 'net', [p], hands.map(a => a.id)), ''); run(g, 60); assert.ok(k.empty, `${map}: caught`); assert.ok(hands.every(a => a.hp > 0), `${map}: the workers are safe`); assert.ok(!g.builds.some(b => b.kind === 'net') && g.foods.some(q => q.kind === 'fish'));
+  }
+});
+test('the snowman can be destroyed, fights back, and then stays gone', () => {
+  const g = new Game({ map: 'ice', seed: 4 }); g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); g.raidT = g.crawlAt = g.wetAt = g.treatAt = 1e9; g.time = 90; g.troubleAt = 0; run(g, 1); const T = g.trouble; assert.ok(T.isMan && g.byId.get(T.id) === T);
+  const L = Array.from({ length: 10 }, (_, i) => { const p = g.free(T.x + 20 * i - 90, T.y + (T.y < 800 ? 230 : -230), 10); return g.spawn('soldier', 0, p.x, p.y); }); g.command(0, L.map(a => a.id), { targetId: T.id }); run(g, 9); assert.ok(L.some(a => a.hp < a.maxHp), 'he throws at them'); const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.trouble.hp, T.hp); run(h, 30);
+  assert.ok(h.melted && !h.trouble && h.foods.some(f => f.kind === 'carrot')); assert.ok(h.ants.filter(a => !a.team).length >= 7); h.troubleAt = 0; run(h, 5); assert.equal(h.trouble, null); const q = Game.load(JSON.parse(JSON.stringify(h.save()))); q.troubleAt = 0; run(q, 5); assert.equal(q.trouble, null);
 });
