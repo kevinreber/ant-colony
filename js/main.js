@@ -80,7 +80,7 @@ function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
 }
 const picks = () => `<div class="picks">${offer(campaign.stars.length - 1).map(k => `<button data-trait="${k}"><b>${TRAITS[k].name}</b>${TRAITS[k].does}</button>`).join('')}</div>`;
 const choose = () => card(`<h1>Your colony adapts</h1><p>Choose one trait to keep for the rest of the campaign.</p>${picks()}`);
-const graphics = () => `<h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Sharper ground, drifting shade</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
+const graphics = () => `<h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Shadows, swaying grass, golden light</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
 function menu() {
   if (mode !== 'play' || game.winner !== null) return; paused = true; showPause(); hideTip();
   card(`<h1>Paused</h1><div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${graphics()}`); showGfx();

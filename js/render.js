@@ -110,6 +110,11 @@ function paintBuild(g, b, t) {
 const paintWild = (g, a, t) => (a.type === 'beetle' ? paintBeetle : paintSpider)(g, a, t);
 
 // ---------- still scenery ----------
+// The sun sits top left, so everything tall throws a shadow down and to the right that fades with distance.
+function cast(g, x, y, r, tall, dark = 0.34) {
+  const an = 0.72, L = r * (1 + tall * 1.5); g.save(); g.translate(x, y); g.rotate(an); const k = g.createLinearGradient(0, 0, L, 0); k.addColorStop(0, `rgba(52,26,30,${dark})`); k.addColorStop(0.55, `rgba(52,26,30,${dark * 0.8})`); k.addColorStop(1, 'rgba(52,26,30,0)');
+  g.fillStyle = k; g.beginPath(); g.moveTo(0, -r * 0.98); g.quadraticCurveTo(L * 0.8, -r * 0.9, L, 0); g.quadraticCurveTo(L * 0.8, r * 0.9, 0, r * 0.98); g.closePath(); g.fill(); g.restore();
+}
 // Hills and streams. Everything still about them is painted here once.
 const trace = (g, line) => { g.beginPath(); line.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); };
 function paintLand(g, map, theme) {
@@ -117,7 +122,7 @@ function paintLand(g, map, theme) {
   for (const [w, col] of [[74, `rgba(${theme.dark},.55)`], [64, '#8a7440'], [55, '#3b8ea3'], [40, '#2f7f94'], [18, '#2a6f8c']]) for (const l of streams) { trace(g, l); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
   for (const l of streams) for (const [x, y] of l) for (const s of [-1, 1]) if (r() < 0.8) { const q = 4 + r() * 7, a = r() * 9, px = x + s * (29 + r() * 6), py = y + a; oval(g, px + 1, py + 3, q, q * 0.7, 'rgba(50,34,14,.4)'); oval(g, px, py, q, q * 0.7, ['#a59a92', '#c4bab0', '#8b827e'][floor(r() * 3)]); }
   for (const [x, y, R] of fords) if (streams.length) {
-    const k = g.createRadialGradient(x, y, R * 0.6, x, y, R * 1.05); k.addColorStop(0, theme.base); k.addColorStop(1, 'rgba(0,0,0,0)'); oval(g, x, y, R * 0.86, R * 0.8, theme.base); g.fillStyle = k; g.beginPath(); g.arc(x, y, R * 1.05, 0, TAU); g.fill();
+    const k = g.createRadialGradient(x, y, R * 0.6, x, y, R * 1.05); k.addColorStop(0, theme.base); k.addColorStop(1, `rgba(${theme.light},0)`); oval(g, x, y, R * 0.86, R * 0.8, theme.base); g.fillStyle = k; g.beginPath(); g.arc(x, y, R * 1.05, 0, TAU); g.fill();
     for (let i = 0; i < R / 3; i++) { const a = r() * TAU, d = Math.sqrt(r()) * R * 0.85, q = 4 + r() * 8; oval(g, x + cos(a) * d + 1.5, y + sin(a) * d + 3, q, q * 0.75, 'rgba(60,40,16,.35)'); oval(g, x + cos(a) * d, y + sin(a) * d, q, q * 0.75, ['#cfc4b6', '#b5a99d', '#e2d8c8'][floor(r() * 3)]); }
   }
   for (const [x, y, R] of hills) {
@@ -159,9 +164,11 @@ function paintGround(rocks, scale, theme, map) {
   }
   // grass, thick along the edges
   const tuft = (x, y, n, h) => { for (let i = 0; i < n; i++) { const an = -Math.PI / 2 + (r() - 0.5) * 2.4, L = h * (0.6 + r() * 0.7), bx = x + (r() - 0.5) * 14, ex = bx + cos(an) * L, ey = y + sin(an) * L; g.beginPath(); g.moveTo(bx - 3, y); g.quadraticCurveTo(bx + cos(an) * L * 0.3 - 2, y - L * 0.6, ex, ey); g.quadraticCurveTo(bx + cos(an) * L * 0.4 + 3, y - L * 0.5, bx + 3, y); g.fillStyle = ['#5c8a2e', '#77a63a', '#3f6d24', '#93bd4c'][floor(r() * 4)]; g.fill(); } };
-  for (let i = 0; i < theme.grass; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; oval(g, x + 4, y + 2, 17, 6, 'rgba(70,40,12,.3)'); tuft(x, y, 7, 26); }
+  const wet = terrain(map).streams.flat();
+  for (let i = 0; i < theme.grass; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (wet.some(p => Math.hypot(p[0] - x, p[1] - y) < 42)) continue; oval(g, x + 4, y + 2, 17, 6, 'rgba(70,40,12,.3)'); tuft(x, y, 7, 26); }
   for (let x = 0; x < WORLD.w; x += 17) { tuft(x, 8 + r() * 14, 4, 20); tuft(x, WORLD.h + 4, 5, 42); }
   for (let y = 0; y < WORLD.h; y += 24) { tuft(4, y, 4, 30); tuft(WORLD.w - 4, y, 4, 30); }
+  for (const k of rocks) if (k.kind !== 'water') cast(g, k.x, k.y, k.r, k.kind === 'cabbage' ? 0.55 : k.kind === 'stump' ? 0.4 : 0.9);
   for (const k of rocks) (BLOCKS[k.kind] || paintRock)(g, k);
   return c;
 }
@@ -250,7 +257,7 @@ export function mapPicture(c, map) {
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
-    this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = [];
+    this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = [];
   }
   start(game) { this.game = game; game.colonies.forEach((c, i) => { SKIN[i] = SKINS[c.kind]; }); sprites.clear(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
   paintAll() { this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map); this.shade ||= paintShade(); }
@@ -266,12 +273,53 @@ export class Renderer {
   }
   toWorld(sx, sy) { return { x: (sx - this.w / 2) / this.cam.z + this.cam.x, y: (sy - this.h / 2) / this.cam.z + this.cam.y }; }
   toScreen(x, y) { return { x: (x - this.cam.x) * this.cam.z + this.w / 2, y: (y - this.cam.y) * this.cam.z + this.h / 2 }; }
+  // ---------- things that only move for show, on High ----------
+  // Grass that leans with the wind, in the same places every time for a map.
+  grass(t, on) {
+    if (this.blades?.map !== this.game.map) {
+      const r = rng(613), list = [], M = MAPS[this.game.map]; const petals = M.theme.litter === 'petals';
+      for (let i = 0; i < 190; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (terrain(this.game.map).streams.some(l => l.some(p => Math.hypot(p[0] - x, p[1] - y) < 44)) || this.game.rocks.some(k => Math.hypot(k.x - x, k.y - y) < k.r + 14) || this.game.colonies.some(c => Math.hypot(c.x - x, c.y - y) < 150)) continue; list.push({ x, y, s: 0.7 + r() * 0.8, k: r() * 9, f: r() < (petals ? 0.4 : 0.14) ? ['#ffffff', '#ffd23c', '#ff8fb0'][floor(r() * 3)] : null }); }
+      this.blades = { map: this.game.map, list };
+    }
+    const g = this.g; g.lineCap = 'round';
+    const near = this.blades.list.filter(on); for (const b of near) oval(g, b.x + 6, b.y + 3, 14 * b.s, 5 * b.s, 'rgba(60,34,14,.26)');
+    for (const [c, col] of ['#5c8a2c', '#7fae3c', '#a3cc55'].entries()) { g.strokeStyle = col; g.lineWidth = 2.6 - c * 0.4; g.beginPath(); for (const b of near) for (let i = c; i < 8; i += 3) { const lean = sin(t * 1.3 + b.x * 0.008 + b.k + i * 0.3) * 4 + (i - 3.5) * 4, h = (17 + (i * 7 % 11)) * b.s, x = b.x + (i - 3.5) * 2; g.moveTo(x, b.y); g.quadraticCurveTo(x + lean * 0.2, b.y - h * 0.6, x + lean * b.s, b.y - h); } g.stroke(); }
+    for (const b of near) if (b.f) { const x = b.x + sin(t * 1.3 + b.x * 0.008 + b.k) * 4 * b.s, y = b.y - 27 * b.s; for (let p = 0; p < 5; p++) oval(g, x + cos(p * 1.257) * 3.6, y + sin(p * 1.257) * 3.2, 2.8, 2.4, b.f); oval(g, x, y, 2.1, 1.9, b.f === '#ffd23c' ? '#c9791a' : '#ffc21a'); }
+  }
+  // Butterflies wander over the view and hide from the rain.
+  flutter(t, dt) {
+    this.flies ||= [0, 1, 2].map(i => ({ x: 500 + i * 640, y: 500 + i * 260, a: i * 2, col: [['#f28a2e', '#3a2016'], ['#7fc4f0', '#23486e'], ['#fff3c4', '#c98a3a']][i], k: i * 7 }));
+    const g = this.g; for (const b of this.flies) {
+      const dry = 1 - (this.wetness || 0); b.a += sin(t * 0.7 + b.k) * dt * 1.6 + sin(t * 2.9 + b.k * 2) * dt * 2; b.x += cos(b.a) * 62 * dt; b.y += sin(b.a) * 62 * dt; if (b.x < 60 || b.x > WORLD.w - 60 || b.y < 60 || b.y > WORLD.h - 60) b.a = Math.atan2(WORLD.h / 2 - b.y, WORLD.w / 2 - b.x);
+      if (dry < 0.05 || !this.shown(b.x, b.y)) continue; const open = 0.35 + 0.65 * Math.abs(sin(t * 9 + b.k)), up = 42 + sin(t * 3 + b.k) * 7;
+      g.globalAlpha = 0.24 * dry; oval(g, b.x + 24, b.y + 20, 13 * open, 8, '#2b170c', b.a); g.globalAlpha = dry; g.save(); g.translate(b.x, b.y - up); g.rotate(b.a);
+      for (const s of [-1, 1]) { g.save(); g.scale(1, s * open); oval(g, 3, 9, 9, 9, b.col[1], 0.5); oval(g, 3, 9, 7, 7.2, b.col[0], 0.5); oval(g, -7, 7, 7, 6.4, b.col[1]); oval(g, -7, 7, 5.2, 4.8, b.col[0]); oval(g, 6, 12, 1.8, 1.8, '#fff'); g.restore(); }
+      oval(g, 0, 0, 9, 1.8, '#2b170c'); g.restore(); g.globalAlpha = 1;
+    }
+  }
+  // Light over the finished view: darker corners always, and a low golden sun as a match goes on.
+  glow() {
+    const late = Math.round(max(0, min(1, (this.game.time - 240) / 600)) * (1 - (this.wetness || 0)) * 30) / 30;
+    if (this.glowAt !== late) {
+      // Painted small and stretched, because full-size gradients are slow.
+      this.glowAt = late; const c = this.glowC ||= make(96, 60), q = c.getContext('2d'); q.clearRect(0, 0, 96, 60);
+      const k = q.createLinearGradient(0, 0, 96, 60); k.addColorStop(0, `rgba(255,186,84,${0.27 * late})`); k.addColorStop(0.5, `rgba(255,140,70,${0.1 * late})`); k.addColorStop(1, `rgba(92,40,96,${0.24 * late})`); q.fillStyle = k; q.fillRect(0, 0, 96, 60);
+      const v = q.createRadialGradient(48, 30, 27, 48, 30, 66); v.addColorStop(0, 'rgba(36,16,10,0)'); v.addColorStop(1, 'rgba(36,16,10,.34)'); q.fillStyle = v; q.fillRect(0, 0, 96, 60);
+    }
+    const g = this.g; g.save(); g.setTransform(this.d, 0, 0, this.d, 0, 0); g.drawImage(this.glowC, 0, 0, this.w, this.h); g.restore();
+  }
+  // Cracks and smoke on a nest or tower that has taken a beating.
+  worn(x, y, r, v, seed, t) {
+    if (v > 0.7) return; const g = this.g, q = rng(seed * 997 + 5), n = v > 0.4 ? 3 : 6; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < n; i++) { let a = q() * TAU, px = x + cos(a) * r * 0.42, py = y + sin(a) * r * 0.36; g.beginPath(); g.moveTo(px, py); for (let k = 0; k < 4; k++) { a += (q() - 0.5) * 1.3; px += cos(a) * r * 0.14; py += sin(a) * r * 0.12; g.lineTo(px, py); } g.strokeStyle = '#2b140a'; g.lineWidth = max(1.6, r * 0.035); g.stroke(); }
+    if (v < 0.4 && this.rich && Math.random() < 0.25) this.bits.push({ x: x + (Math.random() - 0.5) * r * 0.7, y: y - r * 0.2, vx: 9, vy: -46, t: 0, life: 1.7, c: ['#5b463c', '#86736a', '#ff9a4a'][floor(Math.random() * 3)], r: 2.5 + Math.random() * 5 });
+  }
   shown(x, y) { return !this.fogOn || this.game.canSee(PLAYER, x, y); }
 
   puff(x, y, n, cols, v = 40, life = 0.5) { if (this.bits.length > 500) return; for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = v * (0.3 + Math.random()); this.bits.push({ x, y, vx: cos(a) * s, vy: sin(a) * s, t: 0, life: life * (0.6 + Math.random() * 0.7), c: cols[floor(Math.random() * cols.length)], r: 1 + Math.random() * 2 }); } }
   event(e) {
     if (!this.shown(e.x, e.y) && e.kind !== 'fall') return;
-    if (e.kind === 'bite') this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25);
+    if (e.kind === 'bite') { this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25); if (this.nips.length < 60) this.nips.push({ x: e.x, y: e.y, a: Math.random() * TAU, t: 0, r: e.big ? 17 : 9 }); }
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
     if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? (e.type === 'wasp' ? 14 : 40) : 9, e.type === 'wasp' ? ['#ffc21a', '#2a1a10', '#fdf6e4'] : e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 9, vx: 0, vy: 0 }); }
     if (e.kind === 'build') this.puff(e.x, e.y, 3, ['#c58a45', '#8a5a30'], 40, 0.4);
@@ -318,10 +366,11 @@ export class Renderer {
     const vx0 = cam.x - this.w / 2 / cam.z - 60, vx1 = cam.x + this.w / 2 / cam.z + 60, vy0 = cam.y - this.h / 2 / cam.z - 60, vy1 = cam.y + this.h / 2 / cam.z + 60;
     const on = p => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1;
     g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.water(t); this.trails(dt);
-    for (const c of G.colonies) if (on(c)) this.nest(c, t);
+    if (this.rich) this.grass(t, on);
+    for (const c of G.colonies) if (on(c)) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) { g.globalAlpha = min(1, (b.life - b.t) / 3) * 0.75; this.ant(b.body.type, b.body.team, b.x, b.y, b.body.a, 0, true); g.globalAlpha = 1; }
-    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) paintBuild(g, b, t);
+    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (this.rich && b.kind === 'tower') cast(g, b.x, b.y, b.r * 0.9, 1.6 * b.done, 0.36); paintBuild(g, b, t); if (b.done >= 1) this.worn(b.x, b.y - (b.kind === 'tower' ? 26 : 5), b.r * 1.1, b.hp / b.maxHp, b.id, t); }
     // Glow under rallied fighters, and a pulse around a nest on alarm
     for (const a of G.ants) if (a.team < 2 && a.type !== 'worker' && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
     for (const c of G.colonies) if (c.fx.alarm > t && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -339,6 +388,9 @@ export class Renderer {
       const dip = t - a.biteT < 0.25 ? sin((t - a.biteT) / 0.25 * Math.PI) * 14 : 0, x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 20 + sin(t * 5 + a.id) * 3 - dip;
       g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); g.scale(1.15, 1.15); paintWasp(g, a, t); g.restore();
     }
+    // Dust behind marching fighters, and a flash where a bite lands
+    if (this.rich && !(this.wetness > 0.3)) for (const a of G.ants) if (a.moving && a.type !== 'worker' && a.team < 2 && !(a.air > t) && Math.random() < 0.07 && on(a) && this.shown(a.x, a.y) && this.bits.length < 260) this.bits.push({ x: a.x - cos(a.a) * a.r, y: a.y - sin(a.a) * a.r, vx: (Math.random() - 0.5) * 14, vy: -9, t: 0, life: 0.8, c: 'rgba(236,196,136,.6)', r: 2 + Math.random() * 3.4 });
+    g.lineCap = 'round'; for (const n of this.nips) { n.t += dt; const q = n.t / 0.18; if (q > 1) continue; g.globalAlpha = 1 - q; g.strokeStyle = '#fff8e0'; g.lineWidth = 3 * (1 - q) + 0.6; for (const s of [0, Math.PI]) { g.beginPath(); g.arc(n.x, n.y, n.r * (0.6 + q * 0.7), n.a + s, n.a + s + 1.1); g.stroke(); } } g.globalAlpha = 1; this.nips = this.nips.filter(n => n.t < 0.18);
     for (const a of G.ants) if (a.air > t && on(a) && (!a.team || this.shown(a.x, a.y))) {
       const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 24 + sin(t * 6 + a.id) * 3; oval(g, x + 8, y + 9, a.r * 1.5, a.r * 0.7, 'rgba(60,30,10,.3)');
       this.ant(a.type, a.team, x, y - up, a.a, 0, true); g.save(); g.translate(x, y - up); g.rotate(a.a); paintWings(g, t, a.id); g.restore();
@@ -353,8 +405,9 @@ export class Renderer {
     for (const a of G.ants) if (on(a) && a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (a.type === 'wasp' ? 26 : 5), a.lair ? 60 : a.type === 'major' ? 34 : 22, a.hp / a.maxHp, a.team);
     for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (b.done < 1) { this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
     for (const c of G.colonies) if (on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
-    if (this.rich) this.air(dt);
+    if (this.rich) { this.air(dt); this.flutter(t, min(dt, 0.05)); }
     if (this.fogOn) this.fog(dt);
+    if (this.rich) this.glow();
     this.shower(dt);
     this.cheer(dt);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
