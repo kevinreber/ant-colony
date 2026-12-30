@@ -64,6 +64,11 @@ export class RivalAI {
       const an = Math.atan2(WORLD.h / 2 - c.y, WORLD.w / 2 - c.x) + [0.35, -0.45, 0.95, -1.05][towers % 4], at = d => ({ x: c.x + Math.cos(an) * d, y: c.y + Math.sin(an) * d });
       for (const d of [200, 230, 170, 260]) if (!g.build(me, 'tower', [at(d)], hands)) return;
     }
+    // Booby traps go further out, across the way an army would come.
+    if (g.time > 150 && mine.filter(b => BUILDS[b.kind]?.trap).length < (this.level.traps || 0) && c.leaves >= 45 + keep + (c.age && towers < this.level.towers ? 80 : 0)) {
+      const kind = ['thorns', 'sap', 'twig', 'puffball'][Math.floor(g.rand() * (c.age ? 4 : 2))], an = Math.atan2(WORLD.h / 2 - c.y, WORLD.w / 2 - c.x) + (g.rand() - 0.5) * 1.5, d = 250 + g.rand() * 190;
+      if (!g.build(me, kind, [{ x: c.x + Math.cos(an) * d, y: c.y + Math.sin(an) * d }], hands)) return;
+    }
     const nests = mine.filter(b => b.kind === 'nest').length, site = c.age > 0 && g.time > 300 + 240 * nests && nests < (this.level.nests || 0) && !g.lack(me, g.price(BUILDS.nest)) && this.settle();
     if (site && !g.build(me, 'nest', [site], hands)) return;
     const hurt = mine.find(b => b.done < 1 ? !b.house : b.hp < b.maxHp * 0.7); if (hurt && !g.ants.some(a => a.team === me && a.order.kind === 'build')) g.command(me, hands, { buildId: hurt.id });

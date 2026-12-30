@@ -84,15 +84,21 @@ export function mapPreview(c, game, mine, theirs) {
 }
 export const teamDot = (kind, colour) => (colour ? TEAMS[colour] : SKINS[kind]).dot;
 export function antPortrait(c, kind) { const g = c.getContext('2d'); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
-function paintSpider(g, a, t) {
+// pose: how far the body is raised off its feet, in the spider's own frame, and how much it is climbing, crouching or stretched out in the air.
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function paintSpider(g, a, t, pose = {}) {
+  const { bx = 0, by = 0, climb = 0, crouch = 0, fly = 0 } = pose;
   g.lineCap = 'round'; g.lineJoin = 'round';
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
     const an = (0.45 + i * 0.52) * s, sw = a.moving ? sin(a.step * 1.1 + i * 1.9 + (s > 0 ? 3 : 0)) * 0.16 : sin(t * 1.5 + i) * 0.03;
-    const k = an + sw, kx = cos(k) * 27, ky = sin(k) * 27, fx = cos(k + 0.1 * s) * 50, fy = sin(k + 0.1 * s) * 50;
-    g.strokeStyle = '#3c2a3f'; g.lineWidth = 5; g.beginPath(); g.moveTo(cos(k) * 8, sin(k) * 8); g.lineTo(kx, ky); g.stroke();
+    // While climbing the feet reach out and pull in by turns. In the air the front pairs stretch forward and the back pairs trail.
+    const grip = climb * (0.5 + 0.5 * sin(a.step * 1.5 + i * 2.1 + (s > 0 ? 1.6 : 0))), k = (fly ? (i < 2 ? 0.3 + i * 0.28 : 2.35 + (i - 2) * 0.35) * s : an + sw * (1 + climb)), len = 50 * (1 - 0.3 * grip + 0.12 * fly - 0.12 * crouch), knee = 27 * (1 + 0.16 * crouch + 0.1 * climb);
+    const kx = cos(k) * knee + bx * 1.35, ky = sin(k) * knee + by * 1.35, fx = cos(k + 0.1 * s) * len, fy = sin(k + 0.1 * s) * len;
+    g.strokeStyle = '#3c2a3f'; g.lineWidth = 5; g.beginPath(); g.moveTo(cos(k) * 8 + bx, sin(k) * 8 + by); g.lineTo(kx, ky); g.stroke();
     g.lineWidth = 3; g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy); g.stroke();
     g.strokeStyle = '#d9b98a'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(kx * 0.96, ky * 0.96); g.lineTo(kx * 1.06, ky * 1.06); g.stroke();
   }
+  g.translate(bx, by);
   oval(g, -17, 0, 21, 18, '#4a3350'); oval(g, -17, 0, 14, 7, '#d9b98a'); oval(g, -17, 0, 9, 3.4, '#4a3350'); oval(g, -22, -9, 8, 3, '#7d6184', -0.3);
   oval(g, 9, 0, 12, 10, '#5a4060');
   for (const s of [-1, 1]) { oval(g, 16, s * 3.2, 2.4, 2.4, '#fff'); oval(g, 16.8, s * 3.2, 1.3, 1.3, '#111'); oval(g, 13, s * 6.6, 1.5, 1.5, '#fff'); g.strokeStyle = '#2a1b2c'; g.lineWidth = 3; g.beginPath(); g.moveTo(19, s * 4); g.lineTo(25, s * 2); g.stroke(); }
@@ -119,6 +125,36 @@ function paintWasp(g, a, t, dead) {
 }
 const paintWings = (g, t, id) => { const flap = 0.5 + sin(t * 60 + id) * 0.5; for (const s of [-1, 1]) for (const k of [0, 1]) { g.save(); g.rotate(s * (1.9 + flap * 0.4 + k * 0.4)); g.globalAlpha = 0.7; oval(g, 17 - k * 3, 0, 16 - k * 3, 5.2 - k, '#fdf9ec'); g.strokeStyle = '#a99a84'; g.lineWidth = 0.8; g.stroke(); g.restore(); } };
 // Walls and towers. A half-built one is lower, with loose crumbs around it.
+// Booby traps, flat on the ground. Thorns and sap shrink as they wear down.
+function paintTrap(g, b, t) {
+  const skin = SKIN[b.team], r = rng(b.seed * 1e9), R = b.r, q = 0.35 + 0.65 * b.done, w = b.done < 1 ? 1 : 0.6 + 0.4 * b.hp / b.maxHp; g.save(); g.translate(b.x, b.y); g.scale(q, q); g.lineCap = 'round'; g.lineJoin = 'round';
+  if (b.kind === 'thorns') {
+    oval(g, 2, 5, R * w * 1.05, R * w * 0.9, 'rgba(60,30,10,.28)');
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * TAU + r(), L = R * w, x0 = cos(a) * L, y0 = sin(a) * L * 0.86, x1 = cos(a + 2.1 + r()) * L, y1 = sin(a + 2.1 + r()) * L * 0.86, cx = (r() - 0.5) * L * 0.9, cy = (r() - 0.5) * L * 0.9;
+      for (const [lw, c] of [[5.5, '#3c2413'], [3.4, i % 3 ? '#7a4a26' : '#5f7a2c']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); }
+      for (let n = 1; n < 7; n++) { const p = n / 7, m = 1 - p, x = m * m * x0 + 2 * m * p * cx + p * p * x1, y = m * m * y0 + 2 * m * p * cy + p * p * y1, tx = 2 * m * (cx - x0) + 2 * p * (x1 - cx), ty = 2 * m * (cy - y0) + 2 * p * (y1 - cy), l = Math.hypot(tx, ty) || 1, s = n % 2 ? 1 : -1; g.fillStyle = '#f3dfb4'; g.strokeStyle = '#3c2413'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - tx / l * 2.8, y - ty / l * 2.8); g.lineTo(x - ty / l * 10 * s, y + tx / l * 10 * s - 2); g.lineTo(x + tx / l * 2.8, y + ty / l * 2.8); g.closePath(); g.stroke(); g.fill(); }
+    }
+    for (let i = 0; i < 3; i++) oval(g, (r() - 0.5) * R * w, (r() - 0.5) * R * w, 3.6, 3.4, '#d6324a');
+  } else if (b.kind === 'sap') {
+    const blob = (m, dy, c) => { const e = rng(b.seed * 1e9 + 5); g.fillStyle = c; g.beginPath(); const P = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, d = R * w * m * (0.84 + e() * 0.3); return [cos(a) * d, sin(a) * d * 0.84 + dy]; }); P.forEach((p, i) => { const n = P[(i + 1) % 10], x = (p[0] + n[0]) / 2, y = (p[1] + n[1]) / 2; i ? g.quadraticCurveTo(p[0], p[1], x, y) : g.moveTo(x, y); }); const n = P[1]; g.quadraticCurveTo(P[0][0], P[0][1], (P[0][0] + n[0]) / 2, (P[0][1] + n[1]) / 2); g.fill(); };
+    blob(1.1, 3, 'rgba(70,34,6,.4)'); blob(1.04, 0, '#a85a08'); blob(0.92, -1.5, '#e8920f'); blob(0.62, -3, '#ffc04a');
+    for (let i = 0; i < 5; i++) { const x = (r() - 0.5) * R * 1.1 * w, y = (r() - 0.5) * R * 0.9 * w, z = 2 + r() * 3; oval(g, x, y, z, z * 0.9, 'rgba(255,236,180,.6)'); oval(g, x + 0.6, y + 0.7, z * 0.62, z * 0.55, '#f0a22a'); }
+    oval(g, -R * 0.34 * w, -R * 0.36 * w, 9 * w, 3.4 * w, 'rgba(255,255,255,.75)', -0.5);
+  } else if (b.kind === 'twig') {
+    // Bent down and tied while set, whipping upright for a moment, then slowly bending back
+    const since = t - (b.sprung ?? -99), up = since < 0.16 ? since / 0.16 : since < 0.7 ? 1 : max(0, 1 - (since - 0.7) / 11.3), sway = since < 1.4 ? sin(since * 34) * 7 * (1.4 - since) : 0, tx = 30 - 24 * up + sway, ty = 7 - 60 * up;
+    oval(g, 4, 6, 34, 13, 'rgba(60,30,10,.3)'); for (let i = 0; i < 7; i++) oval(g, -24 + (r() - 0.5) * 16, 3 + (r() - 0.5) * 10, 4 + r() * 3, 3 + r() * 2, ['#8a5a30', '#a59ba3', '#c58a45'][i % 3]);
+    for (const [lw, c] of [[8, '#3c2413'], [5.2, '#8c5a2e'], [1.8, '#c99355']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(-24, 3); g.quadraticCurveTo(-18, -38 - 12 * up, tx, ty); g.stroke(); }
+    g.save(); g.translate(tx, ty); g.rotate(0.5 - up * 1.8); leafShape(g, 0, 17, 6, '#7cc04a', '#3f7a22'); g.restore();
+    if (up < 0.05) { g.strokeStyle = '#f3dfb4'; g.lineWidth = 2; g.beginPath(); g.moveTo(tx - 1, ty); g.lineTo(27, 13); g.moveTo(20, 13); g.lineTo(34, 13); g.stroke(); g.fillStyle = '#5b3115'; g.fillRect(24, 10, 6, 8); }
+  } else {
+    const p = 1 + sin(t * 2.4 + b.id) * 0.035; oval(g, 5, 9, R * 1.15, R * 0.66, 'rgba(60,30,10,.35)'); oval(g, 0, 9, R * 0.5, R * 0.34, '#d9c7a0');
+    for (const [x, y, z] of [[-15, 8, 0.36], [16, 6, 0.42], [0, 0, 1]]) { oval(g, x, y, R * z * p, R * z * 0.92 * p, '#8f7a5c'); oval(g, x - z, y - 1.6 * z, R * z * 0.92 * p, R * z * 0.83 * p, '#ece0c4'); oval(g, x - R * z * 0.28, y - R * z * 0.34, R * z * 0.42, R * z * 0.26, '#fffaf0', -0.4); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r() * 0.5, d = R * (0.35 + r() * 0.35); oval(g, cos(a) * d, sin(a) * d * 0.85, 2 + r(), 1.6 + r(), '#a98f68'); } oval(g, 1, -3, 4, 3, '#5e6d2a'); oval(g, 1, -3, 2.4, 1.7, '#2f3812');
+  }
+  oval(g, -R * 0.8, R * 0.66, 4.4, 4, '#2b170c'); oval(g, -R * 0.8, R * 0.66, 3, 2.7, skin.dot); g.restore();
+}
 function paintBuild(g, b, t) {
   const skin = SKIN[b.team], r = rng(b.seed * 1e9), q = 0.35 + 0.65 * b.done, R = b.r; g.save(); g.translate(b.x, b.y);
   if (b.done < 1) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; oval(g, cos(a) * (R + 6), sin(a) * (R + 4), 2.6, 2, '#8a5122'); }
@@ -222,7 +258,7 @@ function paintLadybug(g, a, t, skin) {
 const ALLY = {
   bee: paintBee, fly: paintFly, flutter: paintFlutter, firefly: paintFirefly, ladybug: paintLadybug,
   rhino: (g, a, t, skin) => { paintBeetle(g, a, t); const j = t - a.biteT < 0.25 ? 6 : 0; g.lineJoin = 'round'; g.strokeStyle = '#0c2423'; g.lineWidth = 9; g.beginPath(); g.moveTo(20, 0); g.quadraticCurveTo(36 + j, 0, 46 + j, -7); g.stroke(); g.strokeStyle = '#6fd8bd'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(24, -2); g.quadraticCurveTo(36 + j, -2, 43 + j, -7); g.stroke(); sash(g, -4, 5, 15, skin); },
-  weaver: (g, a, t, skin) => { g.scale(0.74, 0.74); paintSpider(g, a, t); sash(g, -3, 4, 10, skin); },
+  weaver: (g, a, t, skin, pose) => { g.scale(0.74, 0.74); paintSpider(g, a, t, pose); sash(g, -3, 4, 10, skin); },
   champion: (g, a, t, skin) => { g.scale(0.9, 0.9); paintMantis(g, a, t); sash(g, 6, 4, 8, skin); },
 };
 const allySprites = new Map();
@@ -232,7 +268,7 @@ export function allySprite(type, team) {
   return c;
 }
 const look = (type, team, age) => (type === 'queen' ? antSprite('major', team, 0, age, 1) : UNITS[type].ally ? allySprite(type, team) : antSprite(type, team, 0, age, 1));
-const paintWild = (g, a, t) => ({ beetle: paintBeetle, spider: paintSpider, antlion: paintAntlion, mantis: paintMantis }[a.type])(g, a, t);
+const paintWild = (g, a, t, pose) => ({ beetle: paintBeetle, spider: paintSpider, antlion: paintAntlion, mantis: paintMantis }[a.type])(g, a, t, pose);
 
 // ---------- still scenery ----------
 // The sun sits top left, so everything tall throws a shadow down and to the right that fades with distance.
@@ -656,6 +692,11 @@ export class Renderer {
     if (e.kind === 'broke') this.puff(e.x, e.y, 30, ['#8a5a30', '#c58a45', '#5d3517'], 90, 0.8);
     if (e.kind === 'burrow') this.puff(e.x, e.y, 9, ['#8a5a30', '#c58a45'], 70, 0.45);
     if (e.kind === 'powder') { this.ring(e.x, e.y, MOVES.powder.r); for (let i = 0; i < 46; i++) { const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * MOVES.powder.r; this.bits.push({ x: e.x + cos(q) * d, y: e.y + sin(q) * d - 26, vx: (Math.random() - 0.5) * 12, vy: 12 + Math.random() * 14, t: 0, life: 1.6 + Math.random() * 1.2, c: ['#c9a2ff', '#e8d4ff', '#ffd0f0'][i % 3], r: 1.6 + Math.random() * 2.8 }); } }
+    if (e.kind === 'pounce') { this.ring(e.x, e.y, 46); this.puff(e.x, e.y, 16, ['#c58a45', '#fff1cf', '#8a5a30'], 120, 0.5); this.shake = max(this.shake, 3); }
+    if (e.kind === 'prick') this.puff(e.x + (Math.random() - 0.5) * 40, e.y + (Math.random() - 0.5) * 30, 3, ['#f3dfb4', '#d6324a'], 45, 0.35);
+    if (e.kind === 'twig') { this.ring(e.x, e.y, BUILDS.twig.blast); this.puff(e.x, e.y, 20, ['#c58a45', '#fff1cf', '#7cc04a'], 170, 0.5); this.shake = max(this.shake, 4); }
+    if (e.kind === 'spores') { this.ring(e.x, e.y, BUILDS.puffball.cloud); this.puff(e.x, e.y, 16, ['#ece0c4', '#a98f68'], 110, 0.6); for (let i = 0; i < 60; i++) { const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * BUILDS.puffball.cloud; this.bits.push({ x: e.x + cos(q) * d * 0.4, y: e.y + sin(q) * d * 0.4, vx: cos(q) * d * 1.9, vy: sin(q) * d * 1.9 - 8, t: 0, life: 1.4 + Math.random() * 1.6, c: ['#b9c24a', '#8f9a2e', '#dfe39a'][i % 3], r: 3 + Math.random() * 5 }); } }
+    if (e.kind === 'worn') this.puff(e.x, e.y, 12, ['#8a5a30', '#c58a45'], 70, 0.5);
     if (e.kind === 'web') this.ring(e.x, e.y, MOVES.web.r);
     if (e.kind === 'post') { this.ring(e.x, e.y, 170); this.ring(e.x, e.y, 110); }
     if (e.kind === 'slam') { this.ring(e.x, e.y, 85); this.puff(e.x, e.y, 22, ['#c58a45', '#fff1cf'], 130, 0.5); this.shake = max(this.shake, 4); }
@@ -709,7 +750,7 @@ export class Renderer {
     for (const f of G.foods) if (FOODS[f.kind].rich && on(f) && G.knows(PLAYER, f.x, f.y)) { g.fillStyle = '#fff3a8'; for (let i = 0; i < 8; i++) { const q = t * 0.35 + i / 8 * TAU, R = f.r + 22 + sin(t * 3 + i) * 4; g.globalAlpha = 0.5 + 0.4 * sin(t * 4 + i * 2); g.beginPath(); g.arc(f.x + cos(q) * R, f.y + sin(q) * R, 2.8, 0, TAU); g.fill(); } g.globalAlpha = 1; }
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) this.corpse(b);
-    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (this.rich && b.kind !== 'wall') cast(g, b.x, b.y, b.r * 0.9, (b.kind === 'tower' ? 1.6 : 0.55) * b.done, 0.36); this.build(b, t); if (b.done >= 1) this.worn(b.x, b.y - (b.kind === 'tower' ? 26 : 5), b.r * 1.1, b.hp / b.maxHp, b.id, t); }
+    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y)) && G.spots(PLAYER, b)) { const flat = BUILDS[b.kind]?.trap; if (this.rich && b.kind !== 'wall' && !flat) cast(g, b.x, b.y, b.r * 0.9, (b.kind === 'tower' ? 1.6 : 0.55) * b.done, 0.36); this.build(b, t); if (b.done >= 1 && !flat) this.worn(b.x, b.y - (b.kind === 'tower' ? 26 : 5), b.r * 1.1, b.hp / b.maxHp, b.id, t); }
     // Glow under rallied fighters, and a pulse around a nest on alarm
     for (const a of G.ants) if (a.team < 2 && !hand(a.type) && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
     for (const c of G.colonies) if (c.fx.alarm > t && !c.out && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -720,13 +761,14 @@ export class Renderer {
       if (UNITS[a.type].flies || a.air > t || !on(a) || (a.team && !this.shown(a.x, a.y))) continue;
       let x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; const bite = t - a.biteT; if (bite < 0.16) { const l = sin(bite / 0.16 * Math.PI) * 5; x += cos(a.a) * l; y += sin(a.a) * l; }
       if (a.type === 'antlion' && G.buried(a)) continue; if (a.team && G.unseen(a, 0)) continue; if (a.order.kind === 'dug') { this.mound(a, x, y, min(1, t - a.order.at), t); continue; } if (G.hidden(a)) g.globalAlpha = 0.38;
-      if (a.tail) paintCentipede(g, a, x, y, t);
+      if (G.climber(a)) this.spider(a, x, y, t);
+      else if (a.tail) paintCentipede(g, a, x, y, t);
       else if (UNITS[a.type].ally) { g.save(); g.translate(x + 5, y + 8); g.rotate(a.a); oval(g, -3, 0, a.r * 1.5, a.r, 'rgba(60,30,10,.36)'); g.restore(); if (a.type === 'ladybug') { g.strokeStyle = 'rgba(255,150,140,.45)'; g.lineWidth = 2; g.setLineDash([7, 9]); g.beginPath(); g.arc(x, y, NURSE.r, 0, TAU); g.stroke(); g.setLineDash([]); } g.save(); g.translate(x, y); g.rotate(a.a); ALLY[a.type](g, a, t, SKIN[a.team]); g.restore(); }
       else if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
       else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry && a.carryKind === 'leaf') { g.save(); g.translate(x + cos(a.a) * 5, y + sin(a.a) * 5 - 5); oval(g, 2, 8, 11, 5, 'rgba(50,28,10,.22)'); g.rotate(a.a + 0.5 + Math.sin(t * 9 + a.id) * 0.09); leafShape(g, -12, 16, 8, '#63bb44', '#2f6d1e'); g.restore(); } else if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || FOODS[a.carryKind]?.dot || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
       g.globalAlpha = 1;
     }
-    for (const { k } of G.snaps()) if (on(k) && (k.isTrap ? G.knows(PLAYER, k.x, k.y) || !this.fogOn : this.shown(k.x, k.y))) { if (k.isTrap) BLOCKS.flytrap(g, k); if (this.shown(k.x, k.y)) { paintSnap(g, k, t); if (k.isTrap && (k.hp < k.maxHp || ui.hover === k)) this.bar(k.x, k.y - 46, 54, k.hp / k.maxHp, WILD); } }
+    for (const { k } of G.snaps()) if (on(k) && (k.isTrap ? G.knows(PLAYER, k.x, k.y) || !this.fogOn : this.shown(k.x, k.y))) { if (k.isTrap) BLOCKS.flytrap(g, k); if (this.shown(k.x, k.y)) { paintSnap(g, k, t); if (k.isTrap && (this.bars || k.hp < k.maxHp || ui.hover === k)) this.bar(k.x, k.y - 46, 54, k.hp / k.maxHp, WILD); } }
     this.spirits(on);
     // Wasps fly above everything, with their shadow well below them
     for (const a of G.ants) if (UNITS[a.type].flies && on(a) && (!a.team || this.shown(a.x, a.y)) && !(a.team && G.unseen(a, 0))) {
@@ -747,12 +789,12 @@ export class Renderer {
     for (const s of G.shots) { const x = s.ox + (s.x - s.ox) * k, y = s.oy + (s.y - s.oy) * k; if (!this.shown(x, y)) continue; oval(g, x, y + 5, 3, 2, 'rgba(60,30,10,.35)'); oval(g, x, y, 4, 4, '#a5e01f'); oval(g, x - 1, y - 1, 1.8, 1.6, '#f3ffc0'); }
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
-    for (const a of G.ants) if (on(a) && a.hp < a.maxHp && !(a.team && G.unseen(a, 0)) && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (UNITS[a.type].flies ? 26 : 5), a.lair || a.tail ? 60 : a.r > 18 ? 48 : a.r > 13 ? 34 : 22, a.hp / a.maxHp, a.team);
-    for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (b.house && G.colonies[b.team].dig?.key === b.kind) this.bar(b.x, b.y + b.r + 14, 44, G.colonies[b.team].dig.t / G.colonies[b.team].dig.total, WILD); if (b.done < 1) { if (!b.house) this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
+    for (const a of G.ants) if (on(a) && (this.bars || (a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4))) && !(a.team && G.unseen(a, 0)) && !(a.type === 'antlion' && G.buried(a)) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (UNITS[a.type].flies ? 26 : 5) - (this.lift?.get(a.id) || 0), a.lair || a.tail ? 60 : a.r > 18 ? 48 : a.r > 13 ? 34 : 22, a.hp / a.maxHp, a.team);
+    for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y)) && G.spots(PLAYER, b)) { if (b.house && G.colonies[b.team].dig?.key === b.kind) this.bar(b.x, b.y + b.r + 14, 44, G.colonies[b.team].dig.t / G.colonies[b.team].dig.total, WILD); if (b.done < 1) { if (!b.house) this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp || this.bars) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
     for (const a of G.ants) if (a.order.kind === 'settle' && on(a) && (!a.team || this.shown(a.x, a.y))) { this.bar(a.x, a.y + 42, 70, a.order.t / a.order.total, WILD); if (this.rich && Math.random() < 0.3) this.puff(a.x + (Math.random() - 0.5) * 50, a.y + (Math.random() - 0.5) * 40, 2, ['#8a5a30', '#c58a45'], 60, 0.5); }
     for (const a of G.ants) if (a.nap > t && on(a) && this.shown(a.x, a.y)) for (let i = 0; i < 2; i++) { const q = (t * 0.6 + i / 2 + a.id * 0.13) % 1; g.globalAlpha = q < 0.2 ? q * 5 : 1 - q; g.font = `800 ${11 + q * 9}px Figtree,sans-serif`; g.lineWidth = 3; g.strokeStyle = '#3a2360'; g.fillStyle = '#fff'; g.textAlign = 'center'; const x = a.x + 6 + q * 13 + sin(q * 6) * 3, y = a.y - a.r - q * 26; g.strokeText('z', x, y); g.fillText('z', x, y); g.globalAlpha = 1; }
     for (const a of G.ants) if (a.daze > t && on(a) && this.shown(a.x, a.y)) for (let i = 0; i < 3; i++) oval(g, a.x + cos(t * 5 + i * 2.1) * 13, a.y - a.r - 9 + sin(t * 5 + i * 2.1) * 4, 2.6, 2.6, '#ffe27a');
-    for (const c of G.colonies) if (!c.out && on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
+    for (const c of G.colonies) if (!c.out && on(c) && this.shown(c.x, c.y) && (this.bars || c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) { this.air(dt); this.flutter(t, min(dt, 0.05)); }
     if (this.fogOn) this.fog(dt);
     this.giants(t);
@@ -812,6 +854,7 @@ export class Renderer {
     const g = this.g, c = this.game.colonies[b.team];
     if (b.house) { paintHouse(g, b, c.chambers[b.kind], t); return; }
     if (b.kind === 'hole') { this.hole(b, t); return; }
+    if (BUILDS[b.kind].trap) { paintTrap(g, b, t); return; }
     if (b.kind !== 'nest') { paintBuild(g, b, t); return; }
     const k = 0.45 + 0.55 * b.done; g.save(); g.translate(b.x, b.y); g.scale(k, k); g.translate(-b.x, -b.y);
     this.nest({ id: b.team, kind: c.kind, x: b.x, y: b.y, age: 0, chambers: {}, hp: b.done < 1 ? 0 : 1 }, t); g.restore();
@@ -873,7 +916,7 @@ export class Renderer {
     const G = this.game, n = G.night(); if (!n) return; const W = 192, H = Math.round(W * this.h / this.w), c = this.nightC?.height === H ? this.nightC : (this.nightC = make(W, H)), q = c.getContext('2d'), z = this.cam.z * W / this.w, X = x => (x - this.cam.x) * z + W / 2, Y = y => (y - this.cam.y) * z + H / 2;
     q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H); q.fillStyle = `rgba(13,17,64,${0.66 * n})`; q.fillRect(0, 0, W, H);
     const L = []; for (const k of G.colonies) if (!k.out && (!k.id || this.shown(k.x, k.y))) L.push([k.x, k.y, 250, 0.8]);
-    for (const b of G.builds) if (b.kind !== 'wall' && b.done >= 1 && (!b.team || this.shown(b.x, b.y))) L.push([b.x, b.y, b.kind === 'nest' ? 220 : 120, 0.65]);
+    for (const b of G.builds) if (b.kind !== 'wall' && !BUILDS[b.kind]?.trap && b.done >= 1 && (!b.team || this.shown(b.x, b.y))) L.push([b.x, b.y, b.kind === 'nest' ? 220 : 120, 0.65]);
     for (const p of G.posts) if (p.owner !== null && (!p.owner || this.shown(p.x, p.y))) L.push([p.x, p.y, 170, 0.6]);
     if (G.hot) { for (const l of terrain(G.map).streams) for (let i = 0; i < l.length; i += 5) L.push([l[i][0], l[i][1], 150, 0.6]); for (const k of G.rocks) if (k.kind === 'magma') L.push([k.x, k.y, 190, 0.7]); }
     const flies = G.ants.filter(a => a.type === 'firefly' && (!a.team || (this.shown(a.x, a.y) && !G.unseen(a, 0)))); for (const a of flies) L.push([a.x, a.y - 20, 300 + sin(t * 3 + a.id) * 14, 1]);
@@ -899,6 +942,17 @@ export class Renderer {
     }
     const c = this.game.colonies[team], age = c.age, lv = type === 'spitter' ? c.chambers.acid : type === 'worker' ? 1 : c.chambers.den, g = this.g, s = BOX * 1.22 * (1 + age * 0.07); if (!flat) { g.save(); g.translate(x + 2.5, y + 4.5); g.rotate(a); oval(g, -1, 0, UNITS[type].r * 1.55, UNITS[type].r * 0.65, 'rgba(70,34,10,.36)'); g.restore(); }
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(antSprite(type, team, f, age, lv), -s / 2, -s / 2, s, s); g.restore();
+  }
+  // Spiders rise as they climb over things, and leap in an arc with the shadow left on the ground.
+  spider(a, x, y, t) {
+    const g = this.g, G = this.game, L = a.leap, q = L ? clamp((t - L.at) / (L.land - L.at), 0, 1) : 0, air = q > 0 && q < 1, crouch = L && t < L.at ? min(1, 1 - (L.at - t) / 0.4) : 0, top = G.perch(x, y, a.r), arc = air ? sin(q * Math.PI) * 58 : 0, h = top + arc, climb = air ? 0 : min(1, top / 14), wild = a.type === 'spider', z = wild ? 1 : 0.74;
+    const front = G.perch(x + cos(a.a) * a.r, y + sin(a.a) * a.r, a.r), back = G.perch(x - cos(a.a) * a.r, y - sin(a.a) * a.r, a.r), pitch = air ? cos(q * Math.PI) * 0.7 : clamp((front - back) / 26, -1, 1);
+    (this.lift ||= new Map()).set(a.id, h); if (this.lift.size > 60) this.lift.clear();
+    g.save(); g.translate(x + 5 + h * 0.22, y + 11 * z - top * 0.8 + arc * 0.12); g.rotate(a.a); g.globalAlpha *= 1 - arc / 130; oval(g, -6 * z, 0, 33 * z * (1 - arc / 190), 20 * z * (1 - arc / 190), 'rgba(60,30,10,.4)'); g.restore();
+    // The body stands clear of its feet while climbing, sinks in a crouch, and tips with the slope.
+    const up = 9 * climb + 1.2 * climb * sin(a.step * 1.5) - 3 * crouch, pose = { bx: -sin(a.a) * up, by: -cos(a.a) * up, climb, crouch, fly: air ? 1 : 0 }, k = 1 + h / 330 - 0.05 * crouch;
+    g.save(); g.translate(x, y - h); if (crouch) g.translate(sin(t * 60) * 0.8, 0); g.rotate(a.a); g.scale(k * (1 - 0.2 * Math.abs(pitch)), k); if (wild) paintSpider(g, a, t, pose); else ALLY.weaver(g, a, t, SKIN[a.team], pose); g.restore();
+    if (climb > 0.3 && a.moving && this.rich && Math.random() < 0.12) this.puff(x + (Math.random() - 0.5) * a.r * 2, y - top * 0.4, 1, ['#e6d2ae', '#a98f68'], 26, 0.45);
   }
   bar(x, y, w, v, team) { const g = this.g, h = w > 50 ? 8 : 4; g.fillStyle = 'rgba(30,14,6,.85)'; g.fillRect(x - w / 2 - 1, y - 1, w + 2, h + 2); g.fillStyle = team === PLAYER ? (v > 0.35 ? '#9ddb3c' : '#ffd23c') : team === WILD ? '#d9a6e6' : '#ff5a3c'; g.fillRect(x - w / 2, y, w * max(0, v), h); }
   nest(c, t) {
@@ -944,7 +998,7 @@ export class Renderer {
     for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { leaf: '#2fbf5a', raft: '#2fbf5a', seeds: '#4c8a1c', berry: '#8a2f98', greens: '#86c653', biscuit: '#fff0c4', carcass: '#5a4060', feast: '#b8452c', mantis: '#86c653', meat: '#e79a86', wasp: '#ffc21a' }[f.kind] || FOODS[f.kind].dot);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
     for (const p of G.posts) { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.fillStyle = '#2b170c'; g.fillRect(-48, -48, 96, 96); g.fillStyle = p.owner === null ? '#c9ee7a' : p.owner ? SKIN[1].dot : '#6aa0ff'; g.fillRect(-35, -35, 70, 70); g.restore(); }
-    for (const b of G.builds) if (!b.team || this.shown(b.x, b.y)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }
+    for (const b of G.builds) if ((!b.team || this.shown(b.x, b.y)) && G.spots(PLAYER, b)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' || BUILDS[b.kind]?.trap ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }
     for (const a of G.ants) if (!a.team || (this.shown(a.x, a.y) && !G.unseen(a, 0))) oval(g, a.x, a.y, a.lair || a.tail ? 42 : 19, a.lair || a.tail ? 42 : 19, a.type === 'wasp' ? '#ffc21a' : a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
     for (const c of G.colonies) if (c.out) { const q = G.queen(c.id); if (q) { oval(g, q.x, q.y, 70, 70, '#ffd23c'); oval(g, q.x, q.y, 52, 52, SKIN[c.id].dot); g.fillStyle = '#ffd23c'; g.beginPath(); g.moveTo(q.x - 34, q.y + 22); g.lineTo(q.x - 38, q.y - 22); g.lineTo(q.x - 15, q.y); g.lineTo(q.x, q.y - 34); g.lineTo(q.x + 15, q.y); g.lineTo(q.x + 38, q.y - 22); g.lineTo(q.x + 34, q.y + 22); g.fill(); } }
     for (const c of G.colonies) if (!c.out && (!c.id || G.knows(PLAYER, c.x, c.y))) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }

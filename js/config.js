@@ -66,8 +66,17 @@ export const BUILDS = {
   wall:  { name: 'Wall',  age: 0, cost: 0, leaf: 10, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
   tower: { name: 'Tower', age: 1, cost: 0, leaf: 80, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
   nest:  { name: 'New nest', age: 1, cost: 0, leaf: 180, time: 55, hp: 1300, r: 38, max: 2, sight: 270, room: 15, reach: 95, dmg: 10, does: 'A second home. Workers drop food here, one more egg hatches at a time, and it holds 15 more ants' },
+  // Booby traps lie flat, so anyone can walk over them, and the other side cannot see them until it is almost on top of them.
+  thorns:   { name: 'Thorn patch',  trap: true, age: 0, cost: 0,  leaf: 25, time: 6, hp: 240, r: 38, max: 6, dmg: 7, slow: 0.6, wear: 0.7, does: 'Slows enemies and hurts them for as long as they stand in it. It wears down with use' },
+  sap:      { name: 'Sticky sap',   trap: true, age: 0, cost: 15, leaf: 15, time: 6, hp: 120, r: 32, max: 4, hold: 3, again: 8, uses: 10, does: 'Glues enemies to the spot for 3 seconds. Good for ten catches' },
+  twig:     { name: 'Twig snapper', trap: true, age: 1, cost: 0,  leaf: 40, time: 9, hp: 180, r: 22, max: 4, dmg: 24, blast: 66, fling: 72, rearm: 12, uses: 6, does: 'A bent twig that whips enemies away when they step on it, then bends back. Good for six snaps' },
+  puffball: { name: 'Puffball',     trap: true, age: 1, cost: 20, leaf: 20, time: 7, hp: 50,  r: 20, max: 4, cloud: 92, sick: 8, does: 'A mushroom that pops once, poisoning every enemy around it for 8 seconds' },
   hole:  { name: 'Worm tunnel', age: 1, cost: 180, time: 16, hp: 420, r: 23, max: 4, sight: 170, does: 'An earthworm digs a tunnel from your nest to a spot you pick. Your ants take it by themselves whenever it is quicker' },
 };
+// How close an enemy ant, or its firefly, must come to notice a trap.
+export const NOTICE = { ant: 62, firefly: 220 };
+// Spiders jump: the range in which they do, the crouch before and the time in the air, how long they rest, and how hard they land.
+export const LEAP = { min: 45, max: 165, crouch: 0.4, air: 0.45, rest: 7, bite: 1.6, daze: 0.6, climb: 0.72 };
 export const TUNNEL = { min: 420, fromFoe: 330 };
 // Chambers that stand beside the home nest once dug. at: the direction, measured from the way the colony faces.
 // Losing one costs a level of that chamber.
@@ -195,10 +204,10 @@ export const FOODS = {
 // towers and study: how many towers the rival builds and how many research levels it takes.
 // menu: shown when picking a single battle. The rest are steps used by the campaign.
 export const LEVELS = {
-  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0, nests: 0, allies: {} },
-  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0, allies: { bee: 1, fly: 1 } },
-  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
-  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1, fly: 2 } },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1, fly: 2, flutter: 1 } },
-  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1, fly: 4, flutter: 2 } },
+  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, traps: 0, study: 0, nests: 0, allies: {} },
+  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, traps: 1, study: 2, nests: 0, allies: { bee: 1, fly: 1 } },
+  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, traps: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, traps: 3, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1, fly: 2 } },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, traps: 4, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1, fly: 2, flutter: 1 } },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, traps: 7, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1, fly: 4, flutter: 2 } },
 };
