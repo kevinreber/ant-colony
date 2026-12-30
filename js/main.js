@@ -283,6 +283,7 @@ const ACTS = {
   burst:   { by: 'spitter', key: 'l', move: 'burst', icon: '<circle cx="15" cy="15" r="6" fill="#a5e01f"/><g fill="#d8ff3e"><circle cx="15" cy="4" r="2.6"/><circle cx="25" cy="11" r="2.6"/><circle cx="22" cy="24" r="2.6"/><circle cx="8" cy="24" r="2.6"/><circle cx="5" cy="11" r="2.6"/></g>' },
   web:     { by: 'weaver', key: '', move: 'web', icon: '<g fill="none" stroke="#fff" stroke-width="1.800"><path d="M15 2v26M2 15h26M6 6l18 18M24 6L6 24"/><path d="M15 6l6 3 3 6-3 6-6 3-6-3-3-6 3-6zM15 11l3 1 1 3-1 3-3 1-3-1-1-3 1-3z"/></g>' },
   powder:  { by: 'flutter', key: '', move: 'powder', icon: '<path d="M14 13Q4-1 2 8t11 8Q2 18 6 25t9-8q5 15 9 8t-7-9q13-1 11-8t-12 5z" fill="#c9a2ff"/><path d="M15 9v14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>' },
+  boom:    { by: 'popper', key: '', move: 'boom', icon: '<path d="M15 1l3 8 8-5-4 8 8 3-8 3 4 8-8-5-3 8-3-8-8 5 4-8-8-3 8-3-4-8 8 5z" fill="#ffb51f"/><circle cx="15" cy="15" r="5" fill="#fff3b0"/>' },
   slam:    { by: 'major', key: 'o', move: 'slam', icon: '<path d="M15 2l3.500 8 8-3-3.500 8 5 6-8 .5L15 28l-5-6.500-8-.5 5-6L3.500 7l8 3z" fill="#ff9a4a"/>' },
   found:   { by: 'queen', key: '', name: 'Found nest', icon: '<path d="M1 27Q5 13 15 13t14 14z" fill="#c98544"/><ellipse cx="15" cy="20" rx="5" ry="3" fill="#2b140a"/><path d="M9 10L8 2l4 3 3-4 3 4 4-3-1 8z" fill="#ffd23c"/>', does: `Dig a new nest where the queen stands. It costs ${EXILE.cost} food, or takes longer if you have less` },
   dig:     { by: 'any', key: '', name: 'Dig in', icon: '<path d="M1 27Q5 15 15 15t14 12z" fill="#c98544"/><path d="M11 15Q10 7 5 5M19 15Q20 7 25 5" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round"/><circle cx="11.500" cy="19" r="2" fill="#fff"/><circle cx="18.500" cy="19" r="2" fill="#fff"/>', does: 'Hide under the ground. Fighters burst out when an enemy comes close, and the first bite hits twice as hard' },
@@ -322,7 +323,7 @@ function aimAt(what) { ui.aim = what; ui.plan = null; }
 function act(k) {
   if (mode !== 'play') return; const a = ACTS[k], ids = [...ui.selected]; let no = '';
   if (a.by === 'nobody') { if (ui.aim === k) aimAt(false); else { aimAt(k); toast(`${verb()} ${k === 'rallyW' ? 'food or ground for new workers' : 'where new fighters should gather'}. ${verb()} your nest to clear it`); } panel(); return; }
-  const able = chosen(q => a.by === 'any' || (a.by === 'fighter' ? !hand(q.type) : q.type === a.by)); if (!able.length) { toast(`Select ${a.by === 'any' ? 'some ants' : a.by === 'weaver' ? 'a web spider' : a.by === 'flutter' ? 'a butterfly' : `${a.by}s`} first`); return; }
+  const able = chosen(q => a.by === 'any' || (a.by === 'fighter' ? !hand(q.type) : q.type === a.by)); if (!able.length) { toast(`Select ${a.by === 'any' ? 'some ants' : a.by === 'weaver' ? 'a web spider' : a.by === 'popper' ? 'an exploding ant' : a.by === 'flutter' ? 'a butterfly' : `${a.by}s`} first`); return; }
   if (k === 'traps') { ui.traps = !ui.traps; if (ui.aim) aimAt(false); }
   else if (BUILDS[k]) {
     if (ui.aim === k) aimAt(false);
@@ -405,7 +406,7 @@ function studies(c) {
   $('tabs').children[0].classList.toggle('busy', !!c.dig); $('tabs').children[1].classList.toggle('busy', !!c.study);
   tip($('tabs').children[0], 'Chambers', '', 'Rooms you dig in the nest', c.dig ? 'Digging now' : 'Your diggers are free', true); tip($('tabs').children[1], 'Research', '', 'Lasting improvements for every ant, alive now or hatched later', c.study ? 'Researching now' : 'Nothing being researched', true);
 }
-function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
+function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235, popper: 260 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
 function buildNest() {
   $('research').innerHTML = Object.entries(RESEARCH).map(([k, d]) => `<button data-learn="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${STUDY_ICON[k]}</svg><b>${d.name}</b><span class="pips">${d.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join(''); showTab('chambers');
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><em></em><small></small></button>`).join('');
@@ -714,6 +715,7 @@ function hear() {
     else if (e.kind === 'die' && e.team < 2) { if (view.shown(e.x, e.y)) play('die'); }
     else if (e.kind === 'built' && !e.team) { play('dug'); if (e.what === 'net') toast('The fish trap is set. Now wait for a bite'); if (e.what === 'tower') toast('Your tower is ready'); if (e.what === 'hole') { play('win'); toast('Your tunnel is open. Ants use it whenever it is quicker'); } if (e.what === 'nest') { play('win'); view.say(e.x, e.y, 'New nest'); toast('Your new nest is open. Workers drop food there, and eggs hatch there too'); } }
     else if (e.kind === 'broke') { if (view.shown(e.x, e.y)) play('dug'); if (!e.team && e.what !== 'wall') toast(e.left ? `Your ${CHAMBERS[e.what].name.toLowerCase()} was damaged and fell to level ${e.left}` : `You lost your ${(CHAMBERS[e.what] || BUILDS[e.what]).name.toLowerCase()}`, true, e); if (e.team && e.what === 'nest') toast(`You destroyed the new ${rival().adj} nest`); }
+    else if (e.kind === 'boom' && e.team === RIVAL && !ui.boomed && view.shown(e.x, e.y)) { ui.boomed = true; toast('That was an exploding ant! Spread out, or let spitters burst them early', true, e); }
     else if (e.kind === 'bombed' && e.team === PLAYER) { play('alarm'); toast('Acid bombers overhead! Only spitters, towers and your nest can hit them', true, e); }
     else if (e.kind === 'dusted' && e.team === PLAYER && game.time > dustAt) { dustAt = game.time + 150; toast(`${game.hot ? 'A lava fairy showered your ants with embers! They slow you down and burn' : MAPS[game.map].ice ? 'An ice fairy froze your ants! They thaw in a moment, but stay slow for a while' : 'A fairy slowed your ants with her dust! It wears off soon'}. Spitters and towers can chase her away`, true, e); }
     else if (e.kind === 'stir' && view.shown(e.x, e.y) && !gnomes) { gnomes = true; toast('That gnome is alive! Step away from the red circle before the shovel lands', true, e); }
@@ -782,6 +784,7 @@ function frame(now) {
   if (coach.on && !paused) { coach.seen.moved += Math.hypot(view.cam.x - was.x, view.cam.y - was.y); } was.x = view.cam.x; was.y = view.cam.y;
   watchSpeed(dt);
   alarm.t -= dt; if (toastT > 0 && (toastT -= dt) <= 0) toast('');
+  ui.glow = !!mouse && mode === 'play'; if (ui.glow) { ui.mouse = view.toWorld(mouse.x, mouse.y); if (!press) ui.hover = at(ui.mouse); }
   view.draw(paused ? 1 : Math.min(1, bank / STEP), dt, ui);
   if (mode !== 'menu' && (slow -= dt) <= 0) { slow = 0.1; panel(); view.minimap(mini, alarm); }
   requestAnimationFrame(frame);

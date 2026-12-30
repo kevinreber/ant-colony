@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { EMBER, GNOME, FAIRY, SPRAY, MOWER, FENCE, BEAM, BLINK, UFO, METEOR, FISH, FROG, ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
+import { BOOM, EMBER, GNOME, FAIRY, SPRAY, MOWER, FENCE, BEAM, BLINK, UFO, METEOR, FISH, FROG, ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { rng, hand, resize } from './sim.js';
 
@@ -289,7 +289,17 @@ function paintBomber(g, a, t, skin) {
   oval(g, 9, 0, 8, 8.5, '#d9651f'); oval(g, 8, -3, 4.5, 2.6, '#ffb070'); sash(g, 6, 3, 5, skin); oval(g, 18, 0, 6, 5.6, '#c9571a');
   for (const s of [-1, 1]) { oval(g, 20, s * 3.4, 1.9, 1.9, '#1a0d06'); g.strokeStyle = '#5a2408'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(22, s * 2); g.quadraticCurveTo(29, s * 4, 32, s * 10); g.stroke(); }
 }
+// The exploding ant: a rusty ant with a swollen belly of yellow goo. It balloons and shakes before it bursts.
+function paintPopper(g, a, t, skin) {
+  const q = a.fuse ? clamp(1 - (a.fuse - t) / BOOM.fuse, 0, 1) : 0, jig = q * sin(t * 70) * 1.6, z = 1 + q * 0.55 + (q ? 0 : 0.03 * sin(t * 5 + (a.id || 0))); g.lineCap = 'round'; g.strokeStyle = '#5a1f0c'; g.lineWidth = 2;
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const sw = a.moving ? sin(a.step + (i % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0)) * 3 : 0; g.beginPath(); g.moveTo(5 - i * 3, s * 3); g.lineTo(9 - i * 8 + sw * 0.5, s * 10); g.lineTo(12 - i * 12 + sw, s * 16); g.stroke(); }
+  g.save(); g.translate(-13 - q * 3, jig); g.scale(z, z); oval(g, 0, 0, 13.5, 11, '#8c2f12'); oval(g, 0, 0, 12, 9.6, q > 0.5 ? '#fff08a' : '#ffc928'); oval(g, -1, 2.5, 9, 5.5, '#f39a12');
+  g.strokeStyle = '#a13a14'; g.lineWidth = 2; for (const x of [-7, 0, 7]) { const h = Math.sqrt(1 - x * x / 160) * 9.4; g.beginPath(); g.moveTo(x, -h); g.quadraticCurveTo(x - 3, 0, x, h); g.stroke(); } oval(g, 2, -4.5, 4.5, 2, '#fff9d2'); g.restore();
+  oval(g, 1, 0, 3, 2.6, '#8c2f12'); oval(g, 6, 0, 6, 4.6, '#b5441a'); oval(g, 6, -1.4, 3.6, 1.6, '#e8834a'); sash(g, 5, 2.4, 3.6, skin); oval(g, 14, 0, 5.6, 5.4, '#b5441a'); oval(g, 13.5, -1.8, 3, 1.6, '#e8834a');
+  for (const s of [-1, 1]) { oval(g, 16, s * 3.2, 1.5, 1.7, '#1a0d06'); g.strokeStyle = '#5a1f0c'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(18, s * 1.8); g.lineTo(22, s * 6); g.lineTo(28, s * 7); g.stroke(); }
+}
 const ALLY = {
+  popper: paintPopper,
   bomber: paintBomber,
   bee: paintBee, fly: paintFly, flutter: paintFlutter, firefly: paintFirefly, ladybug: paintLadybug,
   rhino: (g, a, t, skin) => { paintBeetle(g, a, t); const j = t - a.biteT < 0.25 ? 6 : 0; g.lineJoin = 'round'; g.strokeStyle = '#0c2423'; g.lineWidth = 9; g.beginPath(); g.moveTo(20, 0); g.quadraticCurveTo(36 + j, 0, 46 + j, -7); g.stroke(); g.strokeStyle = '#6fd8bd'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(24, -2); g.quadraticCurveTo(36 + j, -2, 43 + j, -7); g.stroke(); sash(g, -4, 5, 15, skin); },
@@ -780,7 +790,7 @@ export function mapPicture(c, map) {
 
 export class Renderer {
   constructor(canvas) {
-    this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
+    this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.goo = []; this.pings = [];
     this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null; this.film = false; // film: no health bars, for the title screen
   }
   // colours: null for the ants' natural looks, or the names of two team colours, yours first.
@@ -795,7 +805,7 @@ export class Renderer {
   }
   start(game) {
     this.game = game; game.fit(); if (this.fogC?.width !== WORLD.fw) { this.fogC = make(WORLD.fw, WORLD.fh); this.fogA = new Float32Array(WORLD.fw * WORLD.fh); this.trC = [make(WORLD.tw, WORLD.th), make(WORLD.tw, WORLD.th)]; }
-    this.dress(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
+    this.dress(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.goo = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
   // What lies past the edge of the map: more of the same ground, overgrown and in shadow, so the view never ends in a black strip.
   paintRim() {
     const T = MAPS[this.game.map].theme, M = RIM, r = rng(19), c = make((WORLD.w + M * 2) / 2, (WORLD.h + M * 2) / 2), g = c.getContext('2d'); g.scale(0.5, 0.5); g.translate(M, M); g.fillStyle = T.base; g.fillRect(-M, -M, WORLD.w + M * 2, WORLD.h + M * 2);
@@ -903,6 +913,10 @@ export class Renderer {
     if (e.kind === 'worn') this.puff(e.x, e.y, 12, ['#8a5a30', '#c58a45'], 70, 0.5);
     if (e.kind === 'web') this.ring(e.x, e.y, MOVES.web.r);
     if (e.kind === 'post') { this.ring(e.x, e.y, 170); this.ring(e.x, e.y, 110); }
+    if (e.kind === 'boom') {
+      const R = BOOM.r; this.ring(e.x, e.y, R); this.shake = max(this.shake, e.big ? 6 : 3); this.puff(e.x, e.y, e.big ? 46 : 22, ['#ffc928', '#fff08a', '#f39a12', '#8c2f12'], e.big ? 210 : 130, 0.6);
+      for (let i = 0; i < (e.big ? 34 : 14); i++) { const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * R * 0.95; this.goo.push({ x: e.x + cos(q) * d, y: e.y + sin(q) * d, r: 3 + Math.random() * 8 * (1.2 - d / R), until: this.game.time + 5 + Math.random() * 3 }); }
+    }
     if (e.kind === 'slam') { this.ring(e.x, e.y, 85); this.puff(e.x, e.y, 22, ['#c58a45', '#fff1cf'], 130, 0.5); this.shake = max(this.shake, 4); }
     if (e.kind === 'splash' && e.big) { this.ring(e.x, e.y, 50); this.puff(e.x, e.y, 18, ['#d8ff3e', '#a5e01f'], 90, 0.5); }
     if (e.kind === 'learned') { this.ring(e.x, e.y, 150); this.sparkle(a => a.team === e.team && (e.key === 'forage' ? a.type === 'worker' : e.key === 'wings' ? a.type === 'soldier' : !hand(a.type))); }
@@ -950,6 +964,8 @@ export class Renderer {
     for (const p of G.posts) if (on(p)) this.post(p, t); this.webbing(t, on);
     for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / WORLD.w);
     this.track(t); for (const m of G.marks) if (on(m) && this.shown(m.x, m.y)) paintMark(g, m, t);
+    this.goo = this.goo.filter(s => s.until > t); for (const s of this.goo) if (on(s)) { g.globalAlpha = min(1, (s.until - t) / 2) * 0.75; oval(g, s.x, s.y, s.r * 1.25, s.r, '#d98a0c'); oval(g, s.x - s.r * 0.15, s.y - s.r * 0.2, s.r, s.r * 0.74, '#ffc928'); } g.globalAlpha = 1;
+    this.spotlight(ui, t);
     this.paths(); for (const c of G.colonies) if (on(c) && !c.out) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (FOODS[f.kind].rich && on(f) && G.knows(PLAYER, f.x, f.y)) { g.fillStyle = '#fff3a8'; for (let i = 0; i < 8; i++) { const q = t * 0.35 + i / 8 * TAU, R = f.r + 22 + sin(t * 3 + i) * 4; g.globalAlpha = 0.5 + 0.4 * sin(t * 4 + i * 2); g.beginPath(); g.arc(f.x + cos(q) * R, f.y + sin(q) * R, 2.8, 0, TAU); g.fill(); } g.globalAlpha = 1; }
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); if (f.kind === 'leaf' && MAPS[G.map].moon) dome(g, f); }
@@ -1027,6 +1043,7 @@ export class Renderer {
     this.dusk(t); if (this.rich) this.glow();
     this.shower(dt);
     this.cheer(dt);
+    this.cursor(ui, t);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.plan) this.plans(ui.plan);
     for (const p of G.posts) if (on(p) && ((ui.mouse && Math.hypot(ui.mouse.x - p.x, ui.mouse.y - p.y) < 70) || (p.owner === null && this.shown(p.x, p.y)))) { const s = 15 / Math.sqrt(cam.z), y = p.y + POST.r + 20, name = p.owner === null ? 'Aphid farm: hold it for food' : p.owner ? 'Enemy aphid farm' : 'Your aphid farm'; g.font = `800 ${s}px Alegreya, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; g.strokeText(name, p.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, p.x, y); }
@@ -1106,6 +1123,17 @@ export class Renderer {
     if (wet > 0.02) { g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); for (const [x, y, R] of fords) { g.moveTo(x + R * 0.8, y); g.arc(x, y, R * 0.8, 0, TAU, true); } g.clip('evenodd'); for (const l of streams) { trace(g, l); g.strokeStyle = `rgba(59,142,163,${0.75 * wet})`; g.lineWidth = 58 + 16 * wet; g.stroke(); } }
     g.strokeStyle = 'rgba(224,248,250,.5)'; g.lineWidth = 2.4; streams.forEach((l, i) => { for (const k of [0, 1]) { g.setLineDash([16, 70 + k * 31]); g.lineDashOffset = -t * (34 + k * 13) - i * 40; g.beginPath(); l.forEach((p, n) => { const x = p[0] + (k ? 9 : -8), dry = fords.some(f => Math.hypot(f[0] - p[0], f[1] - p[1]) < f[2] + 6); n && !dry ? g.lineTo(x, p[1]) : g.moveTo(x, p[1]); }); g.stroke(); } });
     g.restore();
+  }
+  // A soft light on the ground under the mouse, so it is never lost in a busy fight.
+  spotlight(ui, t) {
+    const p = ui.glow && ui.mouse; if (!p) return; const g = this.g, R = 58 / Math.sqrt(this.cam.z), L = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, R); L.addColorStop(0, 'rgba(255,248,205,.5)'); L.addColorStop(0.55, 'rgba(255,240,180,.22)'); L.addColorStop(1, 'rgba(255,240,180,0)'); oval(g, p.x, p.y, R, R, L);
+  }
+  // Over everything: a small ring at the mouse, or one around whatever it points at. Red is an enemy, green is yours, white is anything else.
+  cursor(ui, t) {
+    const p = ui.glow && ui.mouse; if (!p || ui.aim) return; const g = this.g, h = ui.hover, z = Math.sqrt(this.cam.z); g.lineCap = 'round';
+    if (!h || h.isFood || h.hp <= 0) { if (h?.isFood) return; g.globalAlpha = 0.85; for (const [w, c] of [[4.5 / z, 'rgba(43,23,12,.55)'], [2.2 / z, '#fff6cf']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(p.x, p.y, 13 / z, 0, TAU); g.stroke(); } g.globalAlpha = 1; return; }
+    const q = h.isTrap && h.kind === 'water' ? this.game.fishAt(h) : h, team = h.isNest ? h.id : h.team, r = (h.isNest ? 72 : h.kind === 'water' ? 34 : h.r * 1.35) + 7 + sin(t * 6) * 1.5, c = team === PLAYER ? '#a8f04a' : team === WILD ? '#ffb03a' : '#ff5a3c';
+    g.globalAlpha = 0.16; oval(g, q.x, q.y, r, r, c); g.globalAlpha = 1; for (const [w, k] of [[5.5 / z, 'rgba(30,14,6,.6)'], [3 / z, c]]) { g.strokeStyle = k; g.lineWidth = w; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(q.x, q.y, r, t * 0.8 + i * TAU / 4, t * 0.8 + i * TAU / 4 + 1.05); g.stroke(); } }
   }
   // Rain over the whole view, drawn in screen space.
   shower(dt) {

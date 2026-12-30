@@ -61,6 +61,9 @@ export const SOUNDS = {
   beamed: [['tone', 'sine', 400, 2200, 0, 0.7, 0.14, 14, 70], ['tone', 'sine', 600, 3000, 0.1, 0.6, 0.07, 14, 90]],
   meteor: [['tone', 'sine', 90, 30, 0, 0.7, 0.7], ['air', 'lowpass', 1400, 120, 0, 0.9, 0.8, 1]],
   whistle: [['tone', 'sine', 2100, 520, 0, 1.5, 0.08], ['air', 'bandpass', 2600, 700, 0, 1.6, 0.16, 2]],
+  // the exploding ant
+  swell: [['tone', 'sine', 180, 620, 0, 0.55, 0.16, 26, 40]],
+  pop: [['tone', 'sine', 150, 38, 0, 0.45, 0.6], ['air', 'lowpass', 2400, 240, 0, 0.5, 0.75, 1], ['air', 'bandpass', 900, 380, 0.08, 0.5, 0.35, 3]],
   // weather
   thunder: [['air', 'lowpass', 900, 90, 0, 2.6, 1, 1], ['tone', 'sine', 62, 34, 0, 1.6, 0.3]],
   gust: [['air', 'bandpass', 320, 820, 0, 1.3, 0.5, 2], ['air', 'bandpass', 820, 260, 1.1, 1.6, 0.5, 2]],
@@ -70,7 +73,7 @@ export const SOUNDS = {
 const BOOST = { stir: 2, heave: 1.6, poof: 1.6, cry: 1.5, dive: 2.2, leap: 1.8, clap: 1.8, snow: 2.4, gust: 1.8, fire: 1.4, surge: 1.6, skitter: 1.6, web: 1.6, dig: 1.6, twig: 1.8, puff: 1.6, acid: 1.4, powder: 1.4 };
 // What each event of a match sounds like. Events that aren't here have sounds of their own in audio.js, or none.
 const EVENTS = {
-  bird: 'dive', stomp: 'step', snowball: 'snow', burst: 'erupt', meteor: 'meteor', crackle: 'crackle', sparks: 'sparks', zap: 'zap', aim: 'aim', laser: 'laser', blink: 'blink', beamed: 'beamed', hiss: 'gas', inhale: 'fire', bubble: 'bubble', surge: 'surge', ripple: 'ripple', plunge: 'leap', croak: 'croak', lick: 'lick', hop: 'hop', powder: 'powder', web: 'web', pounce: 'pounce', twig: 'twig', spores: 'puff', acid: 'acid', burrow: 'dig', slam: 'thud', shovel: 'thud', stir: 'stir', heave: 'heave', shatter: 'shatter', giggle: 'giggle', dust: 'dust', poof: 'poof',
+  bird: 'dive', stomp: 'step', snowball: 'snow', burst: 'erupt', meteor: 'meteor', crackle: 'crackle', sparks: 'sparks', zap: 'zap', aim: 'aim', laser: 'laser', blink: 'blink', beamed: 'beamed', hiss: 'gas', inhale: 'fire', bubble: 'bubble', surge: 'surge', ripple: 'ripple', plunge: 'leap', croak: 'croak', lick: 'lick', hop: 'hop', powder: 'powder', web: 'web', pounce: 'pounce', twig: 'twig', spores: 'puff', acid: 'acid', burrow: 'dig', slam: 'thud', boom: 'pop', swell: 'swell', shovel: 'thud', stir: 'stir', heave: 'heave', shatter: 'shatter', giggle: 'giggle', dust: 'dust', poof: 'poof',
   snap: e => (e.what === 'hole' ? 'leap' : 'clap'), trouble: e => ({ bird: 'cry', glass: 'burn', steps: 'step', snow: 'gust', burst: 'rumble', spray: 'hiss', mower: 'engine', ufo: 'saucer', meteor: 'whistle' })[e.what], centipede: 'skitter', wasps: 'swarm', bombed: 'drone', rumble: 'rumble', night: 'owl', dawn: 'song',
 };
 // Heard wherever you are looking, because they concern the whole map or warn of something.

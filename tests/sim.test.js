@@ -565,3 +565,12 @@ test('every battle behind the title screen stays busy, in the middle of its map'
     assert.ok(bites > 100, `${SCENES[n].map}: ${bites} bites`); assert.equal(g.winner, null);
   }
 });
+
+test('exploding ants burst in a crowd, on buildings and on command, and early at half strength', () => {
+  const [g, c] = ready(); g.ants = []; g.foods = []; g.snapL = []; g.builds = []; c.chambers.acid = 0; assert.match(g.hatch(0, 'popper'), /acid pit/); c.chambers.acid = 1; assert.equal(g.hatch(0, 'popper'), ''); c.queue = []; const still = (type, team, x, y) => { const a = g.spawn(type, team, x, y); a.order = { kind: 'hold', x, y }; a.hp = a.maxHp = 500; a.cd = 1e9; return a; };
+  const lone = still('worker', 1, 700, 896); lone.hp = lone.maxHp = 20; const p = g.spawn('popper', 0, 600, 896); run(g, 4); assert.ok(p.hp > 0, 'one worker is not worth it'); lone.hp = 0;
+  const foes = [0, 1, 2, 3].map(i => still('soldier', 1, 700 + i * 12, 896)), mate = still('soldier', 0, 700, 930); run(g, 5); assert.ok(p.hp <= 0 && !g.ants.includes(p)); assert.ok(foes.every(a => a.hp < 470), 'it hits them all'); assert.equal(mate.hp, 500, 'friends are safe'); assert.equal(c.stats.lost, 1); for (const a of foes) a.hp = 0; mate.hp = 0; run(g, 0.1);
+  const q = g.spawn('popper', 0, 600, 896), near = still('soldier', 1, 640, 896), full = () => { near.hp = 500; }; q.order = { kind: 'hold', x: 600, y: 896 }; full(); g.hurt(q, 999, near); const half = 500 - near.hp; assert.ok(half > 10); run(g, 0.1); full(); const r = g.spawn('popper', 0, 600, 896); r.order = { kind: 'hold', x: 600, y: 896 }; assert.equal(g.move(0, 'boom', [r.id]), ''); const k = Game.load(JSON.parse(JSON.stringify(g.save()))); run(g, 1); assert.ok(500 - near.hp > half * 1.8, `${500 - near.hp} against ${half}`); run(k, 1); assert.ok(!k.ants.some(a => a.type === 'popper'));
+  const h = new Game({ map: 'patch' }), e = h.colonies[1]; h.ants = []; const s = h.spawn('popper', 0, e.x - 200, e.y); s.hp = s.maxHp = 9e3; h.command(0, [s.id], { nest: 1 }); let low = e.hp; const was = e.hp; for (let i = 0; i < 300; i++) { h.step(STEP); low = Math.min(low, e.hp); } assert.ok(low < was - 100, 'nests feel it twice');
+  const n = new Game(), row = [0, 1].flatMap(team => Array.from({ length: 6 }, (_, i) => n.spawn('popper', team, 700 + i * 10, 896 + team * 12))); n.hurt(row[0], 999, row[6]); run(n, 2); assert.ok(row.every(a => a.hp <= 0 || a.hp <= a.maxHp), 'chains end');
+});
