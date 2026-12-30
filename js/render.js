@@ -789,7 +789,7 @@ export function mapPicture(c, map) {
 }
 
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas) { this.head = this.foot = 0;
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.goo = []; this.pings = [];
     this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null; this.film = false; // film: no health bars, for the title screen
   }
@@ -828,8 +828,8 @@ export class Renderer {
   }
   minZoom() { return max(0.32, min(this.w / WORLD.w, this.h / WORLD.h)); }
   clampCam() {
-    const c = this.cam; c.z = max(this.minZoom(), min(2.4, c.z)); const hw = this.w / 2 / c.z, hh = this.h / 2 / c.z, m = 40;
-    c.x = hw * 2 > WORLD.w + m * 2 ? WORLD.w / 2 : max(hw - m, min(WORLD.w - hw + m, c.x)); c.y = hh * 2 > WORLD.h + m * 2 ? WORLD.h / 2 : max(hh - m, min(WORLD.h - hh + m, c.y));
+    const c = this.cam; c.z = max(this.minZoom(), min(2.4, c.z)); const hw = this.w / 2 / c.z, hh = this.h / 2 / c.z, m = 40, up = m + this.head / c.z, down = m + this.foot / c.z; // head and foot: how much of the window buttons cover on a phone
+    c.x = hw * 2 > WORLD.w + m * 2 ? WORLD.w / 2 : max(hw - m, min(WORLD.w - hw + m, c.x)); c.y = hh * 2 > WORLD.h + up + down ? (WORLD.h + down - up) / 2 : max(hh - up, min(WORLD.h - hh + down, c.y));
   }
   toWorld(sx, sy) { return { x: (sx - this.w / 2) / this.cam.z + this.cam.x, y: (sy - this.h / 2) / this.cam.z + this.cam.y }; }
   toScreen(x, y) { return { x: (x - this.cam.x) * this.cam.z + this.w / 2, y: (y - this.cam.y) * this.cam.z + this.h / 2 }; }
