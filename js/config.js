@@ -53,6 +53,11 @@ export const BUILDS = {
 };
 export const BUILD = { gap: 29, fromFoe: 440, fromNest: 95, repair: 22 };
 
+// Hills: slow to climb, but ants on top see further and hit harder than anyone below. Streams: slow to wade.
+export const TERRAIN = { slope: 0.75, high: 1.2, sight: 1.35, wade: 0.55, flood: 0.38, stream: 27 };
+// Showers fall on the whole map. Scent washes away, streams swell and nothing can fly.
+export const SHOWER = { first: 170, every: 165, lasts: 30, wash: 9 };
+
 // Studied one at a time, without keeping the diggers busy.
 export const RESEARCH = {
   attack: { name: 'Sharper bites',  cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Fighters hit 10% harder', 'Fighters hit 20% harder', 'Fighters hit 30% harder'] },
@@ -101,6 +106,6 @@ export const LEVELS = {
   easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2 },
   medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4 },
   normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
-  tough:  { name: 'Tough',  gather: 1.05, firstWave: 210, wave: 7, grow: 6, think: 0.9, workers: 24, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 5, think: 1, workers: 24, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
   hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 9 },
 };

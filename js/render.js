@@ -1,6 +1,6 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
 import { WORLD, UNITS, NEST, POWERS, BUILDS, FOG_CELL, PLAYER, WILD } from './config.js';
-import { MAPS } from './maps.js';
+import { MAPS, terrain } from './maps.js';
 import { FW, FH, TW, TH, rng } from './sim.js';
 
 const TAU = Math.PI * 2, { cos, sin, max, min, floor } = Math;
@@ -110,7 +110,26 @@ function paintBuild(g, b, t) {
 const paintWild = (g, a, t) => (a.type === 'beetle' ? paintBeetle : paintSpider)(g, a, t);
 
 // ---------- still scenery ----------
-function paintGround(rocks, scale, theme) {
+// Hills and streams. Everything still about them is painted here once.
+const trace = (g, line) => { g.beginPath(); line.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); };
+function paintLand(g, map, theme) {
+  const { hills, fords, streams } = terrain(map), r = rng(41); g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const [w, col] of [[74, `rgba(${theme.dark},.55)`], [64, '#8a7440'], [55, '#3b8ea3'], [40, '#2f7f94'], [18, '#2a6f8c']]) for (const l of streams) { trace(g, l); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
+  for (const l of streams) for (const [x, y] of l) for (const s of [-1, 1]) if (r() < 0.8) { const q = 4 + r() * 7, a = r() * 9, px = x + s * (29 + r() * 6), py = y + a; oval(g, px + 1, py + 3, q, q * 0.7, 'rgba(50,34,14,.4)'); oval(g, px, py, q, q * 0.7, ['#a59a92', '#c4bab0', '#8b827e'][floor(r() * 3)]); }
+  for (const [x, y, R] of fords) if (streams.length) {
+    const k = g.createRadialGradient(x, y, R * 0.6, x, y, R * 1.05); k.addColorStop(0, theme.base); k.addColorStop(1, 'rgba(0,0,0,0)'); oval(g, x, y, R * 0.86, R * 0.8, theme.base); g.fillStyle = k; g.beginPath(); g.arc(x, y, R * 1.05, 0, TAU); g.fill();
+    for (let i = 0; i < R / 3; i++) { const a = r() * TAU, d = Math.sqrt(r()) * R * 0.85, q = 4 + r() * 8; oval(g, x + cos(a) * d + 1.5, y + sin(a) * d + 3, q, q * 0.75, 'rgba(60,40,16,.35)'); oval(g, x + cos(a) * d, y + sin(a) * d, q, q * 0.75, ['#cfc4b6', '#b5a99d', '#e2d8c8'][floor(r() * 3)]); }
+  }
+  for (const [x, y, R] of hills) {
+    // Light falls from the top left, so the far side of each step is dark.
+    oval(g, x + 16, y + 22, R * 1.04, R, `rgba(${theme.dark},.75)`);
+    for (const [m, up] of [[1, 0], [0.88, 7], [0.76, 14]]) { oval(g, x + 5, y - up + 9, R * m, R * m * 0.96, `rgba(${theme.dark},.7)`); oval(g, x, y - up, R * m, R * m * 0.95, theme.base); g.strokeStyle = `rgba(${theme.light},.95)`; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y - up, R * m - 3, R * m * 0.95 - 3, 0, Math.PI * 0.95, Math.PI * 1.75); g.stroke(); }
+    const k = g.createRadialGradient(x - R * 0.25, y - 14 - R * 0.25, 0, x, y - 14, R * 0.76); k.addColorStop(0, `rgba(${theme.light},.95)`); k.addColorStop(1, `rgba(${theme.light},0)`); g.fillStyle = k; g.beginPath(); g.ellipse(x, y - 14, R * 0.74, R * 0.7, 0, 0, TAU); g.fill();
+    for (let i = 0; i < R * 1.6; i++) { const a = r() * TAU, d = Math.sqrt(r()) * R * 0.95, q = 0.8 + r() * 2.4; oval(g, x + cos(a) * d, y - 8 + sin(a) * d * 0.94, q, q * 0.75, theme.grit[floor(r() * 5)]); }
+  }
+  g.restore();
+}
+function paintGround(rocks, scale, theme, map) {
   const c = make(WORLD.w * scale, WORLD.h * scale), g = c.getContext('2d'), r = rng(77); g.scale(scale, scale);
   g.fillStyle = theme.base; g.fillRect(0, 0, WORLD.w, WORLD.h);
   for (let i = 0; i < 90; i++) {
@@ -120,6 +139,7 @@ function paintGround(rocks, scale, theme) {
   const grit = theme.grit, petals = theme.litter === 'petals';
   for (let i = 0; i < 15000; i++) { const s = 0.6 + r() * r() * 2.6; oval(g, r() * WORLD.w, r() * WORLD.h, s, s * 0.75, grit[floor(r() * 5)], r() * 3); }
   for (let i = 0; i < 330; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, s = 3 + r() * 5; oval(g, x + 1.5, y + 2.5, s, s * 0.7, 'rgba(90,45,15,.35)'); oval(g, x, y, s, s * 0.7, ['#b98a63', '#cdb396', '#98755b'][floor(r() * 3)], r()); oval(g, x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.2, 'rgba(255,240,210,.6)'); }
+  paintLand(g, map, theme);
   // twigs
   for (let i = 0; i < 26; i++) {
     const x = r() * WORLD.w, y = r() * WORLD.h, an = r() * TAU, L = 40 + r() * 90; g.save(); g.translate(x, y); g.rotate(an); g.lineCap = 'round';
@@ -222,6 +242,7 @@ function paintFood(g, f) {
 export function mapPicture(c, map) {
   const M = MAPS[map], g = c.getContext('2d'), s = c.width / 900, r = rng(5); g.save(); g.scale(s, s); g.fillStyle = M.theme.base; g.fillRect(0, 0, 900, 900);
   for (let i = 0; i < 700; i++) { const q = 2 + r() * 7; oval(g, r() * 900, r() * 900, q, q * 0.7, M.theme.grit[i % 5]); }
+  g.save(); g.translate(0, -90); g.scale(0.62, 0.62); paintLand(g, map, M.theme); g.restore();
   const list = M.centre ? [[450, 420, M.centre[0] * 1.2, M.centre[1]]] : []; for (const [x, y, q, kind] of M.block) list.push([x * 0.62, y * 0.62 - 90, q * 1.35, kind]);
   list.forEach(([x, y, q, kind], i) => (BLOCKS[kind] || paintRock)(g, { x, y, r: q, seed: 0.13 + i * 0.07 })); g.restore();
 }
@@ -231,8 +252,8 @@ export class Renderer {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
     this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = [];
   }
-  start(game) { this.game = game; game.colonies.forEach((c, i) => { SKIN[i] = SKINS[c.kind]; }); sprites.clear(); this.paintAll(); this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
-  paintAll() { this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme); this.shade ||= paintShade(); }
+  start(game) { this.game = game; game.colonies.forEach((c, i) => { SKIN[i] = SKINS[c.kind]; }); sprites.clear(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
+  paintAll() { this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map); this.shade ||= paintShade(); }
   setRich(on) { if (on === this.rich) return; this.rich = on; if (this.game) { this.paintAll(); this.resize(); } }
   resize() {
     const d = min(window.devicePixelRatio || 1, this.rich ? 2 : 1), b = this.cv.getBoundingClientRect(); this.w = b.width || 1; this.h = b.height || 1; this.d = d;
@@ -296,7 +317,7 @@ export class Renderer {
     g.setTransform(cam.z * d, 0, 0, cam.z * d, (this.w / 2 - cam.x * cam.z + sx) * d, (this.h / 2 - cam.y * cam.z + sy) * d);
     const vx0 = cam.x - this.w / 2 / cam.z - 60, vx1 = cam.x + this.w / 2 / cam.z + 60, vy0 = cam.y - this.h / 2 / cam.z - 60, vy1 = cam.y + this.h / 2 / cam.z + 60;
     const on = p => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1;
-    g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.trails(dt);
+    g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.water(t); this.trails(dt);
     for (const c of G.colonies) if (on(c)) this.nest(c, t);
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) { g.globalAlpha = min(1, (b.life - b.t) / 3) * 0.75; this.ant(b.body.type, b.body.team, b.x, b.y, b.body.a, 0, true); g.globalAlpha = 1; }
@@ -334,6 +355,7 @@ export class Renderer {
     for (const c of G.colonies) if (on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) this.air(dt);
     if (this.fogOn) this.fog(dt);
+    this.shower(dt);
     this.cheer(dt);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.plan) this.plans(ui.plan);
@@ -342,6 +364,22 @@ export class Renderer {
     if (ui.rally) { const p = ui.rally; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - 30); g.stroke(); g.fillStyle = '#3f7bff'; g.beginPath(); g.moveTo(p.x, p.y - 31); g.lineTo(p.x + 19, p.y - 24); g.lineTo(p.x, p.y - 16); g.fill(); }
     for (const p of this.pings) { p.t += dt; const q = p.t / 0.6; g.globalAlpha = max(0, 1 - q); g.strokeStyle = p.hostile ? '#ff2b14' : '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 7 + q * 24, 0, TAU); g.stroke(); } g.globalAlpha = 1; this.pings = this.pings.filter(p => p.t < 0.6);
     if (ui.box) { const b = ui.box; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = 'rgba(255,255,255,.18)'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; const x = min(b.x0, b.x1), y = min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0); g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
+  }
+  // Moving glints on the streams, which rise over their banks in the rain.
+  water(t) {
+    const g = this.g, { streams, fords } = terrain(this.game.map); if (!streams.length) return; const wet = this.wetness || 0;
+    g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+    if (wet > 0.02) { g.beginPath(); g.rect(0, 0, WORLD.w, WORLD.h); for (const [x, y, R] of fords) { g.moveTo(x + R * 0.8, y); g.arc(x, y, R * 0.8, 0, TAU, true); } g.clip('evenodd'); for (const l of streams) { trace(g, l); g.strokeStyle = `rgba(59,142,163,${0.75 * wet})`; g.lineWidth = 58 + 16 * wet; g.stroke(); } }
+    g.strokeStyle = 'rgba(224,248,250,.5)'; g.lineWidth = 2.4; streams.forEach((l, i) => { for (const k of [0, 1]) { g.setLineDash([16, 70 + k * 31]); g.lineDashOffset = -t * (34 + k * 13) - i * 40; g.beginPath(); l.forEach((p, n) => { const x = p[0] + (k ? 9 : -8), dry = fords.some(f => Math.hypot(f[0] - p[0], f[1] - p[1]) < f[2] + 6); n && !dry ? g.lineTo(x, p[1]) : g.moveTo(x, p[1]); }); g.stroke(); } });
+    g.restore();
+  }
+  // Rain over the whole view, drawn in screen space.
+  shower(dt) {
+    const g = this.g, to = this.game.raining() ? 1 : 0; this.wetness = (this.wetness || 0) + (to - (this.wetness || 0)) * min(1, dt * 0.9); const w = this.wetness; if (w < 0.02) return;
+    this.dropT = (this.dropT || 0) + dt; g.save(); g.setTransform(this.d, 0, 0, this.d, 0, 0); g.fillStyle = `rgba(28,44,70,${0.26 * w})`; g.fillRect(0, 0, this.w, this.h);
+    const n = floor(this.w * this.h / (this.rich ? 5200 : 9000) * w); g.strokeStyle = 'rgba(214,234,250,.55)'; g.lineWidth = 1.4; g.beginPath();
+    for (let i = 0; i < n; i++) { const p = (this.dropT * (1.5 + i % 5 * 0.16) + i * 0.618) % 1, x = (i * 97.3 % (this.w + 120)) - p * 60, y = p * (this.h + 60) - 30; g.moveTo(x, y); g.lineTo(x - 4, y + 19); } g.stroke();
+    g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i < n / 3; i++) { const q = floor(this.dropT * 2.4 + i * 0.37), p = (this.dropT * 2.4 + i * 0.37) % 1, x = (i * 61.7 + q * 137) % this.w, y = (i * 43.1 + q * 211) % this.h; g.moveTo(x + 3 + p * 6, y); g.ellipse(x, y, 3 + p * 6, 1.6 + p * 3, 0, 0, TAU); } g.stroke(); g.restore();
   }
   // Dashed lines show where selected fighters patrol.
   routes(sel) {

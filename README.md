@@ -31,6 +31,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Matches and campaign progress save as you play, in your browser.
 - Beetles guard large berries. Bites barely hurt them, but acid does.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
+- Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - You only see what your ants see.
 - A spider guards the biggest meal, in the middle of the map.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.

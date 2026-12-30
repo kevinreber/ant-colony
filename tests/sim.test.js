@@ -170,3 +170,16 @@ test('builds, research and flight survive a save', () => {
   const [g, c] = ready(); g.build(0, 'tower', [{ x: 520, y: 950 }], [g.ants[0].id]); c.research.armor = 2; g.learn(0, 'attack'); run(g, 3);
   const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.builds.length, 1); assert.equal(h.byId.get(h.builds[0].id), h.builds[0]); assert.equal(h.colonies[0].research.armor, 2); assert.equal(h.colonies[0].study.key, 'attack'); run(h, 5);
 });
+
+test('terrain is fair, dry where it must be, and changes sight, speed and damage', () => {
+  for (const map of Object.keys(MAPS)) {
+    const g = new Game({ map }); for (const f of g.foods) assert.notEqual(g.land(f), 2, `${map}: food in a stream ${f.x},${f.y}`);
+    for (const c of g.colonies) for (let i = 0; i < 12; i++) assert.equal(g.land({ x: c.x + Math.cos(i) * 130, y: c.y + Math.sin(i) * 130 }), 0, `${map}: a nest needs flat ground`);
+    for (let x = 10; x < 2400; x += 20) for (let y = 10; y < 1600; y += 20) assert.equal(g.land({ x, y }), g.land({ x: 2400 - x, y: 1600 - y }), `${map}: not mirrored at ${x},${y}`);
+  }
+  const g = new Game({ map: 'meadow' }), up = g.spawn('soldier', 0, 430, 720), low = g.spawn('soldier', 1, 430, 860); assert.ok(g.high(up)); assert.ok(g.edge(up, low) > 1); assert.equal(g.edge(low, up), 1);
+});
+test('a shower washes out trails, grounds fliers and passes', () => {
+  const [g, c] = ready(), s = g.spawn('soldier', 0, 600, 1300); c.research.wings = 1; run(g, 165); c.trail.fill(1); assert.ok(!g.raining()); assert.equal(g.move(0, 'fly', [s.id]), ''); g.command(0, [s.id], { x: 600, y: 200 });
+  run(g, 6); assert.ok(g.raining()); assert.ok(!g.inAir(s)); s.ready = 0; assert.match(g.move(0, 'fly', [s.id]), /wet/); run(g, 6); assert.ok(c.trail[0] < 0.1); run(g, 26); assert.ok(!g.raining());
+});
