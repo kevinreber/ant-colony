@@ -364,6 +364,7 @@ function strike(a, b = a) {
 
 // ---------- chambers and research ----------
 const STUDY_ICON = {
+  blast: '<circle cx="20" cy="18" r="15.5" fill="none" stroke="#f39a12" stroke-width="2.4" stroke-dasharray="5 4"/><path d="M20 4l3 8 8-4-4 8 8 2-8 3 4 8-8-4-3 8-3-8-8 4 4-8-8-3 8-2-4-8 8 4z" fill="#ffc928"/><circle cx="20" cy="18" r="4.500" fill="#fff3b0"/>',
   attack: '<path d="M17 33Q4 26 5 9q9 6 13 16M23 33q13-7 12-24-9 6-13 16" fill="#f1d9a8"/>',
   armor: '<path d="M20 3l14 5v10q0 11-14 16Q6 29 6 18V8z" fill="#8fb8ff"/><path d="M20 3v31Q6 29 6 18V8z" fill="#5f8de0"/>',
   forage: '<circle cx="13" cy="23" r="8" fill="#a4cf4f"/><circle cx="26" cy="25" r="7" fill="#ffd23c"/><circle cx="21" cy="12" r="7" fill="#b24fc0"/>',

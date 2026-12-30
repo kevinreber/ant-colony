@@ -914,7 +914,7 @@ export class Renderer {
     if (e.kind === 'web') this.ring(e.x, e.y, MOVES.web.r);
     if (e.kind === 'post') { this.ring(e.x, e.y, 170); this.ring(e.x, e.y, 110); }
     if (e.kind === 'boom') {
-      const R = BOOM.r; this.ring(e.x, e.y, R); this.shake = max(this.shake, e.big ? 6 : 3); this.puff(e.x, e.y, e.big ? 46 : 22, ['#ffc928', '#fff08a', '#f39a12', '#8c2f12'], e.big ? 210 : 130, 0.6);
+      const R = e.r || BOOM.r; this.ring(e.x, e.y, R); this.shake = max(this.shake, e.big ? 6 : 3); this.puff(e.x, e.y, e.big ? 46 : 22, ['#ffc928', '#fff08a', '#f39a12', '#8c2f12'], e.big ? 210 : 130, 0.6);
       for (let i = 0; i < (e.big ? 34 : 14); i++) { const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * R * 0.95; this.goo.push({ x: e.x + cos(q) * d, y: e.y + sin(q) * d, r: 3 + Math.random() * 8 * (1.2 - d / R), until: this.game.time + 5 + Math.random() * 3 }); }
     }
     if (e.kind === 'slam') { this.ring(e.x, e.y, 85); this.puff(e.x, e.y, 22, ['#c58a45', '#fff1cf'], 130, 0.5); this.shake = max(this.shake, 4); }
@@ -965,6 +965,8 @@ export class Renderer {
     for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / WORLD.w);
     this.track(t); for (const m of G.marks) if (on(m) && this.shown(m.x, m.y)) paintMark(g, m, t);
     this.goo = this.goo.filter(s => s.until > t); for (const s of this.goo) if (on(s)) { g.globalAlpha = min(1, (s.until - t) / 2) * 0.75; oval(g, s.x, s.y, s.r * 1.25, s.r, '#d98a0c'); oval(g, s.x - s.r * 0.15, s.y - s.r * 0.2, s.r, s.r * 0.74, '#ffc928'); } g.globalAlpha = 1;
+    // How far a swelling ant is about to reach
+    for (const a of G.ants) if (a.fuse && on(a) && (!a.team || this.shown(a.x, a.y))) { const R = G.blast(a.team), q = clamp(1 - (a.fuse - t) / BOOM.fuse, 0, 1); g.globalAlpha = 0.12 + 0.16 * q; oval(g, a.x, a.y, R, R, '#ffc928'); g.globalAlpha = 0.9; g.strokeStyle = '#fff08a'; g.lineWidth = 2.5; g.beginPath(); g.arc(a.x, a.y, R, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     this.spotlight(ui, t);
     this.paths(); for (const c of G.colonies) if (on(c) && !c.out) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (FOODS[f.kind].rich && on(f) && G.knows(PLAYER, f.x, f.y)) { g.fillStyle = '#fff3a8'; for (let i = 0; i < 8; i++) { const q = t * 0.35 + i / 8 * TAU, R = f.r + 22 + sin(t * 3 + i) * 4; g.globalAlpha = 0.5 + 0.4 * sin(t * 4 + i * 2); g.beginPath(); g.arc(f.x + cos(q) * R, f.y + sin(q) * R, 2.8, 0, TAU); g.fill(); } g.globalAlpha = 1; }
