@@ -2,7 +2,7 @@
 // "novice" stands in for a first-time player: slow to react, few workers, first attack after six minutes.
 import { Game } from '../js/sim.js'; import { RivalAI } from '../js/ai.js'; import { LEVELS, STEP } from '../js/config.js';
 LEVELS.novice = { gather: 1, firstWave: 360, wave: 14, grow: 4, think: 6, workers: 14, powers: ['frenzy'], towers: 1, study: 3, nests: 1, allies: { bee: 1, rhino: 1 } };
-const n = +process.argv[2] || 6, from = +process.env.SEED || 1; // SEED=4 plays other matches than the first ones
+const n = +process.argv[2] || 6, from = +process.env.SEED || 1; // SEED=4 plays other matches than the first ones, and SIZE=large plays on the large map
 if (process.argv[3] === 'garden') {
   // One campaign garden, played by the novice with the traits it would have by then: npm run balance 8 garden 3
   const { GARDENS, offer } = await import('../js/campaign.js'), i = +process.argv[4], G = GARDENS[i], traits = {}; let won = 0; const mins = [], low = [];
@@ -18,7 +18,7 @@ const only = process.argv.slice(3, 5), kind = process.argv[5] || 'red', map = pr
 for (const [p, r] of only.length === 2 ? [only] : [['normal', 'normal'], ['novice', 'easy'], ['novice', 'normal'], ['normal', 'easy'], ['normal', 'hard']]) {
   let won = 0; const mins = [];
   for (let s = from; s < from + n; s++) {
-    const g = new Game({ seed: s, gather: [LEVELS[p].gather, LEVELS[r].gather], kinds: [process.argv[7] || 'black', kind], map }), A = [new RivalAI(g, 0, p), new RivalAI(g, 1, r)];
+    const g = new Game({ seed: s, gather: [LEVELS[p].gather, LEVELS[r].gather], kinds: [process.argv[7] || 'black', kind], map, size: process.env.SIZE || 'small' }), A = [new RivalAI(g, 0, p), new RivalAI(g, 1, r)];
     while (g.winner === null && g.time < 1800) { for (const a of A) a.step(STEP); g.step(STEP); g.events.length = 0; }
     won += g.winner === 0; mins.push((g.time / 60).toFixed(1) + (g.winner === null ? '?' : ''));
   }

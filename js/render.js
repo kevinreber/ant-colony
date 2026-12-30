@@ -1,7 +1,7 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
 import { EMBER, GNOME, FAIRY, SPRAY, MOWER, FENCE, BEAM, BLINK, UFO, METEOR, FISH, FROG, ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
-import { FW, FH, TW, TH, rng, hand } from './sim.js';
+import { rng, hand, resize } from './sim.js';
 
 const TAU = Math.PI * 2, { cos, sin, max, min, floor, atan2 } = Math;
 const SKINS = {
@@ -78,7 +78,7 @@ export function mapPreview(c, game, mine, theirs) {
   const g = c.getContext('2d'), s = c.width / WORLD.w; g.save(); g.clearRect(0, 0, c.width, c.height); g.drawImage(paintGround(game.rocks.filter(k => k.kind !== 'hole' && k.kind !== 'flytrap'), s, MAPS[game.map].theme, game.map), 0, 0, c.width, c.height); g.scale(s, s);
   for (const f of game.foods) if (!f.prize) { g.save(); g.translate(f.x, f.y); g.scale(1.5, 1.5); g.translate(-f.x, -f.y); paintFood(g, f); g.restore(); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 92px Alegreya,serif';
-  game.colonies.forEach((n, i) => { const S = i ? theirs : mine, word = i ? 'Rival' : 'You', w = g.measureText(word).width + 70; oval(g, n.x, n.y, 86, 86, '#fff'); oval(g, n.x, n.y, 66, 66, S); const x = max(w / 2 + 20, min(WORLD.w - w / 2 - 20, n.x)), y = n.y + (i ? 1 : -1) * 160; g.fillStyle = '#2b170c'; g.beginPath(); g.roundRect(x - w / 2, y - 62, w, 124, 40); g.fill(); g.fillStyle = '#fff0d2'; g.fillText(word, x, y + 4); });
+  game.colonies.forEach((n, i) => { const k = WORLD.s; g.save(); g.translate(n.x, n.y); g.scale(k, k); g.translate(-n.x, -n.y); const S = i ? theirs : mine, word = i ? 'Rival' : 'You', w = g.measureText(word).width + 70; oval(g, n.x, n.y, 86, 86, '#fff'); oval(g, n.x, n.y, 66, 66, S); const x = max(w / 2 + 20, min(WORLD.w - w / 2 - 20, n.x)), y = n.y + (i ? 1 : -1) * 160; g.fillStyle = '#2b170c'; g.beginPath(); g.roundRect(x - w / 2, y - 62, w, 124, 40); g.fill(); g.fillStyle = '#fff0d2'; g.fillText(word, x, y + 4); g.restore(); });
   g.restore();
 }
 export const teamDot = (kind, colour) => (colour ? TEAMS[colour] : SKINS[kind]).dot;
@@ -361,15 +361,15 @@ function paintGround(rocks, scale, theme, map, vents) {
     const x = r() * WORLD.w, y = r() * WORLD.h, R = 90 + r() * 230, k = g.createRadialGradient(x, y, 0, x, y, R), col = r() < 0.5 ? theme.light : theme.dark;
     k.addColorStop(0, `rgba(${col},.3)`); k.addColorStop(1, `rgba(${col},0)`); g.fillStyle = k; g.fillRect(x - R, y - R, R * 2, R * 2);
   }
-  if (theme.litter === 'ash') for (let i = 0; i < 46; i++) { let x = r() * WORLD.w, y = r() * WORLD.h, a = r() * TAU; const P = [[x, y]]; for (let k = 0; k < 7; k++) { a += (r() - 0.5) * 1.5; x += cos(a) * (14 + r() * 26); y += sin(a) * (14 + r() * 26); P.push([x, y]); } for (const [w, col] of [[9, 'rgba(60,28,30,.55)'], [3.6, '#d9481a'], [1.4, '#ffb13c']]) { trace(g, P); g.lineCap = g.lineJoin = 'round'; g.lineWidth = w; g.strokeStyle = col; g.stroke(); } }
+  if (theme.litter === 'ash') for (let i = 0; i < 46 * WORLD.s * WORLD.s; i++) { let x = r() * WORLD.w, y = r() * WORLD.h, a = r() * TAU; const P = [[x, y]]; for (let k = 0; k < 7; k++) { a += (r() - 0.5) * 1.5; x += cos(a) * (14 + r() * 26); y += sin(a) * (14 + r() * 26); P.push([x, y]); } for (const [w, col] of [[9, 'rgba(60,28,30,.55)'], [3.6, '#d9481a'], [1.4, '#ffb13c']]) { trace(g, P); g.lineCap = g.lineJoin = 'round'; g.lineWidth = w; g.strokeStyle = col; g.stroke(); } }
   const plain = theme.litter === 'snow' || theme.litter === 'moon' || theme.litter === 'ash', grit = theme.grit, petals = theme.litter === 'petals';
-  for (let i = 0; i < 15000; i++) { const s = 0.6 + r() * r() * 2.6; oval(g, r() * WORLD.w, r() * WORLD.h, s, s * 0.75, grit[floor(r() * 5)], r() * 3); }
-  for (let i = 0; i < 330; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, s = 3 + r() * 5; oval(g, x + 1.5, y + 2.5, s, s * 0.7, 'rgba(90,45,15,.35)'); oval(g, x, y, s, s * 0.7, (theme.litter === 'moon' ? ['#6b7189', '#aab0c4', '#7f869c'] : ['#b98a63', '#cdb396', '#98755b'])[floor(r() * 3)], r()); oval(g, x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.2, 'rgba(255,240,210,.6)'); }
+  for (let i = 0; i < 15000 * WORLD.s * WORLD.s; i++) { const s = 0.6 + r() * r() * 2.6; oval(g, r() * WORLD.w, r() * WORLD.h, s, s * 0.75, grit[floor(r() * 5)], r() * 3); }
+  for (let i = 0; i < 330 * WORLD.s * WORLD.s; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, s = 3 + r() * 5; oval(g, x + 1.5, y + 2.5, s, s * 0.7, 'rgba(90,45,15,.35)'); oval(g, x, y, s, s * 0.7, (theme.litter === 'moon' ? ['#6b7189', '#aab0c4', '#7f869c'] : ['#b98a63', '#cdb396', '#98755b'])[floor(r() * 3)], r()); oval(g, x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.2, 'rgba(255,240,210,.6)'); }
   paintLand(g, map, theme, vents);
   if (theme.litter === 'moon') {
-    for (let i = 0; i < 80; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, R = 9 + r() * r() * 62; if (terrain(map).hills.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + R)) continue; oval(g, x, y, R * 1.16, R * 0.98, 'rgba(208,214,232,.55)'); oval(g, x, y, R, R * 0.84, '#6b7189'); oval(g, x + R * 0.09, y + R * 0.1, R * 0.84, R * 0.68, '#858ca1'); g.strokeStyle = 'rgba(38,42,66,.5)'; g.lineWidth = 1 + R * 0.07; g.beginPath(); g.ellipse(x, y, R * 0.94, R * 0.78, 0, 3.4, 5.4); g.stroke(); }
+    for (let i = 0; i < 80 * WORLD.s * WORLD.s; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, R = 9 + r() * r() * 62; if (terrain(map).hills.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + R)) continue; oval(g, x, y, R * 1.16, R * 0.98, 'rgba(208,214,232,.55)'); oval(g, x, y, R, R * 0.84, '#6b7189'); oval(g, x + R * 0.09, y + R * 0.1, R * 0.84, R * 0.68, '#858ca1'); g.strokeStyle = 'rgba(38,42,66,.5)'; g.lineWidth = 1 + R * 0.07; g.beginPath(); g.ellipse(x, y, R * 0.94, R * 0.78, 0, 3.4, 5.4); g.stroke(); }
     // boot prints of whoever was here before
-    for (let k = 0; k < 4; k++) { let x = 300 + r() * 1800, y = 200 + r() * 1200, a = r() * TAU; for (let i = 0; i < 13; i++) { a += (r() - 0.5) * 0.3; x += cos(a) * 44; y += sin(a) * 44; g.save(); g.translate(x, y); g.rotate(a); g.translate(0, i % 2 ? 11 : -11); box(g, -15, -7, 30, 14, 7, 'rgba(44,48,74,.35)'); g.strokeStyle = 'rgba(208,214,232,.45)'; g.lineWidth = 2; for (let n = -10; n < 12; n += 5) { g.beginPath(); g.moveTo(n, -5); g.lineTo(n, 5); g.stroke(); } g.restore(); } }
+    for (let k = 0; k < 4; k++) { let x = (300 + r() * 1800) * WORLD.s, y = (200 + r() * 1200) * WORLD.s, a = r() * TAU; for (let i = 0; i < 13; i++) { a += (r() - 0.5) * 0.3; x += cos(a) * 44; y += sin(a) * 44; g.save(); g.translate(x, y); g.rotate(a); g.translate(0, i % 2 ? 11 : -11); box(g, -15, -7, 30, 14, 7, 'rgba(44,48,74,.35)'); g.strokeStyle = 'rgba(208,214,232,.45)'; g.lineWidth = 2; for (let n = -10; n < 12; n += 5) { g.beginPath(); g.moveTo(n, -5); g.lineTo(n, 5); g.stroke(); } g.restore(); } }
   }
   // twigs
   for (let i = 0; i < (theme.bare ? 0 : 26); i++) {
@@ -379,7 +379,7 @@ function paintGround(rocks, scale, theme, map, vents) {
     g.strokeStyle = '#a56c3e'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-L / 2, -1); g.quadraticCurveTo(0, 3, L / 2, -1); g.stroke(); g.restore();
   }
   // snow drifts
-  if (theme.litter === 'snow') for (let i = 0; i < 120; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, s = 24 + r() * 60; if (terrain(map).ice.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + s)) continue; oval(g, x + 5, y + 7, s, s * 0.36, 'rgba(118,152,186,.4)'); oval(g, x, y, s, s * 0.34, '#fbfdff'); }
+  if (theme.litter === 'snow') for (let i = 0; i < 120 * WORLD.s * WORLD.s; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, s = 24 + r() * 60; if (terrain(map).ice.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + s)) continue; oval(g, x + 5, y + 7, s, s * 0.36, 'rgba(118,152,186,.4)'); oval(g, x, y, s, s * 0.34, '#fbfdff'); }
   // fallen leaves
   for (let i = 0; i < (plain ? 0 : petals ? 90 : 34); i++) {
     const s = petals ? 13 + r() * 12 : 26 + r() * 40, col = petals ? [['#d8496f', '#f58fa6'], ['#e56b86', '#ffc0cb'], ['#f3dfe2', '#ffffff'], ['#e0a820', '#ffdf6b']][floor(r() * 4)] : [['#d9652b', '#f29a4b'], ['#8d9a2f', '#bcc653'], ['#c43f2e', '#ea7a52'], ['#7e8f35', '#aebb4e']][floor(r() * 4)];
@@ -393,7 +393,7 @@ function paintGround(rocks, scale, theme, map, vents) {
   // grass, thick along the edges
   const tuft = (x, y, n, h) => { if (theme.litter === 'moon') return; for (let i = 0; i < n; i++) { const an = -Math.PI / 2 + (r() - 0.5) * 2.4, L = h * (0.6 + r() * 0.7), bx = x + (r() - 0.5) * 14, ex = bx + cos(an) * L, ey = y + sin(an) * L; g.beginPath(); g.moveTo(bx - 3, y); g.quadraticCurveTo(bx + cos(an) * L * 0.3 - 2, y - L * 0.6, ex, ey); g.quadraticCurveTo(bx + cos(an) * L * 0.4 + 3, y - L * 0.5, bx + 3, y); g.fillStyle = (theme.blades || ['#5c8a2e', '#77a63a', '#3f6d24', '#93bd4c'])[floor(r() * 4)]; g.fill(); } };
   const wet = terrain(map).streams.flat();
-  for (let i = 0; i < theme.grass; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (wet.some(p => Math.hypot(p[0] - x, p[1] - y) < 42)) continue; oval(g, x + 4, y + 2, 17, 6, 'rgba(70,40,12,.3)'); tuft(x, y, 7, 26); }
+  for (let i = 0; i < theme.grass * WORLD.s * WORLD.s; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (wet.some(p => Math.hypot(p[0] - x, p[1] - y) < 42)) continue; oval(g, x + 4, y + 2, 17, 6, 'rgba(70,40,12,.3)'); tuft(x, y, 7, 26); }
   for (let x = 0; x < WORLD.w; x += 17) { tuft(x, 8 + r() * 14, 4, 20); tuft(x, WORLD.h + 4, 5, 42); }
   for (let y = 0; y < WORLD.h; y += 24) { tuft(4, y, 4, 30); tuft(WORLD.w - 4, y, 4, 30); }
   // The last stretch darkens towards the edge, to meet the undergrowth outside.
@@ -759,17 +759,18 @@ function paintFood(g, f, raw) {
 
 // A small picture of a map, for the campaign screen.
 export function mapPicture(c, map) {
+  const was = WORLD.size; resize('small');
   const M = MAPS[map], g = c.getContext('2d'), s = c.width / 900, r = rng(5); g.save(); g.scale(s, s); g.fillStyle = M.theme.base; g.fillRect(0, 0, 900, 900);
   for (let i = 0; i < 700; i++) { const q = 2 + r() * 7; oval(g, r() * 900, r() * 900, q, q * 0.7, M.theme.grit[i % 5]); }
   g.save(); g.translate(0, -90); g.scale(0.62, 0.62); paintLand(g, map, M.theme); g.restore();
   const list = M.centre ? [[450, 420, M.centre[0] * 1.2, M.centre[1]]] : []; for (const [x, y, q, kind] of M.block) list.push([x * 0.62, y * 0.62 - 90, q * 1.35, kind]);
-  list.forEach(([x, y, q, kind], i) => (BLOCKS[kind] || paintRock)(g, { x, y, r: q, seed: 0.13 + i * 0.07 })); g.restore();
+  list.forEach(([x, y, q, kind], i) => (BLOCKS[kind] || paintRock)(g, { x, y, r: q, seed: 0.13 + i * 0.07 })); g.restore(); resize(was);
 }
 
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
-    this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null;
+    this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null;
   }
   // colours: null for the ants' natural looks, or the names of two team colours, yours first.
   dress(colours = this.colours) { this.colours = colours; this.game?.colonies.forEach((c, i) => { SKIN[i] = colours ? TEAMS[colours[i]] : SKINS[c.kind]; }); sprites.clear(); allySprites.clear(); this.trT = 0; }
@@ -781,11 +782,13 @@ export class Renderer {
       g.fillStyle = SKIN[team].dot; g.globalAlpha = 0.28; g.fill(); g.globalAlpha = 0.9; g.strokeStyle = SKIN[team].dot; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
     }
   }
-  start(game) { this.game = game; this.dress(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
+  start(game) {
+    this.game = game; game.fit(); if (this.fogC?.width !== WORLD.fw) { this.fogC = make(WORLD.fw, WORLD.fh); this.fogA = new Float32Array(WORLD.fw * WORLD.fh); this.trC = [make(WORLD.tw, WORLD.th), make(WORLD.tw, WORLD.th)]; }
+    this.dress(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
   // What lies past the edge of the map: more of the same ground, overgrown and in shadow, so the view never ends in a black strip.
   paintRim() {
     const T = MAPS[this.game.map].theme, M = RIM, r = rng(19), c = make((WORLD.w + M * 2) / 2, (WORLD.h + M * 2) / 2), g = c.getContext('2d'); g.scale(0.5, 0.5); g.translate(M, M); g.fillStyle = T.base; g.fillRect(-M, -M, WORLD.w + M * 2, WORLD.h + M * 2);
-    const spots = Array.from({ length: 2600 }, () => { const side = r() < 0.6, d = r() * r() * M; return side ? [r() * (WORLD.w + M * 2) - M, r() < 0.5 ? -d : WORLD.h + d + 20] : [r() < 0.5 ? -d - 6 : WORLD.w + d + 6, r() * (WORLD.h + M * 2) - M]; }).sort((a, b) => a[1] - b[1]);
+    const spots = Array.from({ length: 2600 * WORLD.s }, () => { const side = r() < 0.6, d = r() * r() * M; return side ? [r() * (WORLD.w + M * 2) - M, r() < 0.5 ? -d : WORLD.h + d + 20] : [r() < 0.5 ? -d - 6 : WORLD.w + d + 6, r() * (WORLD.h + M * 2) - M]; }).sort((a, b) => a[1] - b[1]);
     for (const [x, y] of spots) {
       if (T.bare || (T.litter === 'snow' && r() < 0.6)) { const s = 9 + r() * 24; oval(g, x + 4, y + 7, s, s * 0.7, 'rgba(20,10,12,.4)'); oval(g, x, y, s, s * 0.75, T.grit[floor(r() * 5)]); oval(g, x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.25, 'rgba(255,255,255,.16)'); continue; }
       for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + (r() - 0.5) * 1.9, L = 26 + r() * 40, bx = x + (r() - 0.5) * 24, ex = bx + cos(an) * L, ey = y + sin(an) * L; g.beginPath(); g.moveTo(bx - 4, y); g.quadraticCurveTo(bx - 2, y - L * 0.6, ex, ey); g.quadraticCurveTo(bx + 4, y - L * 0.5, bx + 4, y); g.fillStyle = (T.blades || ['#5c8a2c', '#7aa83c', '#3f6b24', '#8fbf4c'])[floor(r() * 4)]; g.fill(); }
@@ -796,7 +799,7 @@ export class Renderer {
     if (night) for (let i = 0; i < 900; i++) { const x = r() * (WORLD.w + M * 2) - M, y = r() * (WORLD.h + M * 2) - M, d = max(-x, x - WORLD.w, -y, y - WORLD.h); if (d < 60) continue; const s = 1 + r() * r() * 3.4; g.globalAlpha = min(1, d / 160) * (0.4 + r() * 0.6); oval(g, x, y, s, s, ['#fff', '#cfe0ff', '#ffe9b8'][floor(r() * 3)]); } g.globalAlpha = 1;
     return c;
   }
-  paintAll() { this.rim = this.paintRim(); this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map, this.game.vents); this.shade ||= paintShade(); }
+  paintAll() { this.rim = this.paintRim(); this.ground = paintGround(this.game.rocks, (this.rich ? 1.6 : 1) * (WORLD.s > 1 ? 0.8 : 1), MAPS[this.game.map].theme, this.game.map, this.game.vents); this.shade ||= paintShade(); }
   setRich(on) { if (on === this.rich) return; this.rich = on; if (this.game) { this.paintAll(); this.resize(); } }
   resize() {
     const d = min(window.devicePixelRatio || 1, this.rich ? 2 : 1), b = this.cv.getBoundingClientRect(); this.w = b.width || 1; this.h = b.height || 1; this.d = d;
@@ -812,10 +815,10 @@ export class Renderer {
   // ---------- things that only move for show, on High ----------
   // Grass that leans with the wind, in the same places every time for a map.
   grass(t, on) {
-    if (this.blades?.map !== this.game.map) {
+    if (this.blades?.map !== WORLD.size + this.game.map) {
       const r = rng(613), list = [], M = MAPS[this.game.map]; const petals = M.theme.litter === 'petals';
-      for (let i = 0; i < (M.theme.blades ? M.theme.bare ? 0 : 50 : 190); i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (terrain(this.game.map).ice.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + 20) || terrain(this.game.map).streams.some(l => l.some(p => Math.hypot(p[0] - x, p[1] - y) < 44)) || this.game.rocks.some(k => Math.hypot(k.x - x, k.y - y) < k.r + 14) || this.game.colonies.some(c => Math.hypot(c.x - x, c.y - y) < 150)) continue; list.push({ x, y, s: 0.7 + r() * 0.8, k: r() * 9, f: r() < (petals ? 0.4 : 0.14) ? ['#ffffff', '#ffd23c', '#ff8fb0'][floor(r() * 3)] : null }); }
-      this.blades = { map: this.game.map, list };
+      for (let i = 0; i < (M.theme.blades ? M.theme.bare ? 0 : 50 : 190) * WORLD.s * WORLD.s; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (terrain(this.game.map).ice.some(p => Math.hypot(p[0] - x, p[1] - y) < p[2] + 20) || terrain(this.game.map).streams.some(l => l.some(p => Math.hypot(p[0] - x, p[1] - y) < 44)) || this.game.rocks.some(k => Math.hypot(k.x - x, k.y - y) < k.r + 14) || this.game.colonies.some(c => Math.hypot(c.x - x, c.y - y) < 150)) continue; list.push({ x, y, s: 0.7 + r() * 0.8, k: r() * 9, f: r() < (petals ? 0.4 : 0.14) ? ['#ffffff', '#ffd23c', '#ff8fb0'][floor(r() * 3)] : null }); }
+      this.blades = { map: WORLD.size + this.game.map, list };
     }
     const g = this.g; g.lineCap = 'round';
     const near = this.blades.list.filter(on); for (const b of near) oval(g, b.x + 6, b.y + 3, 14 * b.s, 5 * b.s, 'rgba(60,34,14,.26)');
@@ -934,7 +937,7 @@ export class Renderer {
     g.drawImage(this.rim, -RIM, -RIM, WORLD.w + RIM * 2, WORLD.h + RIM * 2); g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.water(t); this.trails(dt);
     if (this.rich) this.grass(t, on);
     for (const p of G.posts) if (on(p)) this.post(p, t); this.webbing(t, on);
-    for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / 2400);
+    for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / WORLD.w);
     this.track(t); for (const m of G.marks) if (on(m) && this.shown(m.x, m.y)) paintMark(g, m, t);
     this.paths(); for (const c of G.colonies) if (on(c) && !c.out) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (FOODS[f.kind].rich && on(f) && G.knows(PLAYER, f.x, f.y)) { g.fillStyle = '#fff3a8'; for (let i = 0; i < 8; i++) { const q = t * 0.35 + i / 8 * TAU, R = f.r + 22 + sin(t * 3 + i) * 4; g.globalAlpha = 0.5 + 0.4 * sin(t * 4 + i * 2); g.beginPath(); g.arc(f.x + cos(q) * R, f.y + sin(q) * R, 2.8, 0, TAU); g.fill(); } g.globalAlpha = 1; }
@@ -1273,11 +1276,11 @@ export class Renderer {
     }
   }
   trails(dt) {
-    if ((this.trT -= dt) <= 0) { this.trT = 0.2; this.game.colonies.forEach((c, n) => { const h = this.trC[n].getContext('2d'), im = h.createImageData(TW, TH), [R, G, B] = SKIN[n].trail; for (let i = 0; i < c.trail.length; i++) if (c.trail[i] > 0.02) { im.data[i * 4] = R; im.data[i * 4 + 1] = G; im.data[i * 4 + 2] = B; im.data[i * 4 + 3] = min(1, c.trail[i] * 1.5) * 105; } h.putImageData(im, 0, 0); }); }
-    for (const c of this.trC) this.g.drawImage(c, 0, 0, TW * 30, TH * 30);
+    if ((this.trT -= dt) <= 0) { this.trT = 0.2; this.game.colonies.forEach((c, n) => { const h = this.trC[n].getContext('2d'), im = h.createImageData(WORLD.tw, WORLD.th), [R, G, B] = SKIN[n].trail; for (let i = 0; i < c.trail.length; i++) if (c.trail[i] > 0.02) { im.data[i * 4] = R; im.data[i * 4 + 1] = G; im.data[i * 4 + 2] = B; im.data[i * 4 + 3] = min(1, c.trail[i] * 1.5) * 105; } h.putImageData(im, 0, 0); }); }
+    for (const c of this.trC) this.g.drawImage(c, 0, 0, WORLD.tw * 30, WORLD.th * 30);
   }
   fog(dt) {
-    const c = this.game.colonies[PLAYER], h = this.fogC.getContext('2d'), im = h.createImageData(FW, FH), k = min(1, dt * 5);
+    const c = this.game.colonies[PLAYER], h = this.fogC.getContext('2d'), im = h.createImageData(WORLD.fw, WORLD.fh), k = min(1, dt * 5);
     for (let i = 0; i < this.fogA.length; i++) { const to = c.visible[i] ? 0 : c.explored[i] ? 0.4 : 0.97; this.fogA[i] += (to - this.fogA[i]) * k; im.data[i * 4] = 36; im.data[i * 4 + 1] = 20; im.data[i * 4 + 2] = 12; im.data[i * 4 + 3] = this.fogA[i] * 255; }
     h.putImageData(im, 0, 0); this.g.imageSmoothingQuality = 'high'; this.g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
   }

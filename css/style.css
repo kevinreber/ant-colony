@@ -208,3 +208,5 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 @media(max-width:1240px){#leafrate{display:none}}
 
 .fields svg{width:44px;height:44px;justify-self:center}
+.levels.sizes{margin-top:9px}.sizes button{min-height:0;padding:6px 8px}
+.gfx [aria-pressed=true]:hover{background:#f0c465;color:#3a2203}

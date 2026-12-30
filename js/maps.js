@@ -11,6 +11,8 @@
 // gnome: a statue that wakes when ants come close. fairy: flits about and slows ants with her dust.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
+import { WORLD } from './config.js';
+
 const HOME = [[560, 1060, 'seeds'], [590, 1400, 'berry'], [170, 1010, 'seeds']];
 const SAND = { base: '#dba45c', light: '255,214,140', dark: '176,108,52', grit: ['#c58a45', '#efc583', '#b3753a', '#f7d9a2', '#a56a38'], litter: 'leaves', grass: 46 };
 
@@ -112,12 +114,23 @@ export const MAP_ABOUT = {
 };
 export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetable patch', pond: 'Pond', lawn: 'Great lawn', ice: 'Ice field', lava: 'Volcano', moon: 'The moon' };
 
-const turned = list => list.map(([x, y, ...rest]) => [2400 - x, 1600 - y, ...rest]);
+// A map's lists at the size being played. On a large one, what stands near a nest keeps its distance from it, and everything else spreads out.
+const plans = {};
+export function plan(name) {
+  const M = MAPS[name], s = WORLD.s, key = WORLD.size + name; if (s === 1) return M; if (plans[key]) return plans[key];
+  const far = ([x, y, ...rest]) => [x * s, y * s, ...rest], grown = by => ([x, y, r, ...rest]) => [x * s, y * s, r * by, ...rest];
+  const near = ([x, y, ...rest]) => { const dx = x - 360, dy = y - 1240, t = Math.max(0, Math.min(1, (Math.hypot(dx, dy) - 330) / 270)), k = 1 + (s - 1) * t * t * (3 - 2 * t); return [360 * s + dx * k, 1240 * s + dy * k, ...rest]; };
+  const P = { ...M }, all = (keys, how) => { for (const k of keys) if (M[k]) P[k] = M[k].map(how); };
+  all(['food', 'leaf', 'snap', 'pit', 'gas', 'dragon', 'frog', 'fence', 'robot', 'gnome', 'fairy', 'beetle'], near); all(['stream'], far); all(['more'], l => l.map(far)); all(['ford'], grown(1.15)); all(['hill'], grown(1.2)); all(['ice'], grown(1.35));
+  P.block = M.block.map(b => { const q = near(b); if (b[3] === 'water') q[2] *= 1.25; return q; }); if (M.centre) P.centre = [M.centre[0] * 1.3, M.centre[1]];
+  return plans[key] = P;
+}
+const turned = list => list.map(([x, y, ...rest]) => [WORLD.w - x, WORLD.h - y, ...rest]);
 // The full terrain of a map: both halves of the hills and crossings, and each stream as a smooth line of points.
 const done = {};
 export function terrain(name) {
-  if (done[name]) return done[name];
-  const M = MAPS[name], both = l => (l || []).flatMap(p => (p[0] === 1200 && p[1] === 800 ? [p] : [p, ...turned([p])])), streams = [];
+  const key = WORLD.size + name; if (done[key]) return done[key];
+  const M = plan(name), both = l => (l || []).flatMap(p => (p[0] === WORLD.w / 2 && p[1] === WORLD.h / 2 ? [p] : [p, ...turned([p])])), streams = [];
   // more: side branches of the main stream.
   for (const P of M.stream ? [M.stream, ...(M.more || [])] : []) {
     const line = [];
@@ -127,5 +140,5 @@ export function terrain(name) {
     }
     line.push(P[P.length - 1]); streams.push(line, turned(line));
   }
-  return done[name] = { hills: both(M.hill), fords: both(M.ford), ice: both(M.ice), streams };
+  return done[key] = { hills: both(M.hill), fords: both(M.ford), ice: both(M.ice), streams };
 }

@@ -1,5 +1,7 @@
 // Every balance number lives here, so tuning never means digging through the simulation.
-export const WORLD = { w: 2400, h: 1600 };
+// The battlefield being played. It comes in two sizes: resize() in sim.js switches it. s: how much longer each side is than on a small map.
+export const SIZES = { small: 1, large: 1.4 };
+export const WORLD = { w: 2400, h: 1600, size: 'small', s: 1 };
 export const STEP = 1 / 30;
 export const FOG_CELL = 40;
 export const TRAIL_CELL = 30;

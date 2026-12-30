@@ -5,7 +5,7 @@ import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
 import { RivalAI } from '../js/ai.js';
-import { FLANK } from '../js/config.js';
+import { FLANK, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
 import { offer, starsFor } from '../js/campaign.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
@@ -516,4 +516,25 @@ test('melodies repeat themselves and stay in their scale', () => {
 
 test('every hazard and creature that makes an event has a sound', () => {
   for (const [kind, what] of [['bird'], ['trouble', 'bird'], ['trouble', 'glass'], ['trouble', 'steps'], ['trouble', 'snow'], ['trouble', 'burst'], ['snap', 'hole'], ['snap', 'flytrap'], ['hiss'], ['inhale'], ['bubble'], ['surge'], ['ripple'], ['plunge'], ['croak'], ['lick'], ['hop'], ['burst'], ['stomp'], ['snowball'], ['wasps'], ['centipede'], ['rumble']]) assert.ok(SOUNDS[soundOf({ kind, what })], `${kind} ${what}`);
+});
+
+test('a large map is about twice the ground, just as fair, with more to find, and keeps its size in a save', () => {
+  for (const [map, M] of Object.entries(MAPS)) {
+    let stuck = 0, small = 0, large = 0; const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    for (let seed = 1; seed <= 20; seed++) {
+      small += new Game({ map, seed }).foods.length; const g = new Game({ map, seed, size: 'large' }), W = 3360, H = 2240, note = `${map} ${seed}`, twin = p => ({ x: W - p.x, y: H - p.y }); large += g.foods.length; stuck += g.stuck || 0;
+      const wild = g.ants.filter(a => a.lair).map(a => a.lair);
+      for (const c of g.colonies) { for (const t of [...wild, ...g.vents, ...g.fences, ...g.snaps()]) assert.ok(d(c, t) > 400, `${note}: something wild near a nest`); for (let i = 0; i < 12; i++) assert.equal(g.land({ x: c.x + Math.cos(i) * 130, y: c.y + Math.sin(i) * 130 }), 0, note); }
+      for (const [i, a] of g.rocks.entries()) { assert.ok([...g.colonies, FLANK, twin(FLANK)].every(p => d(a, p) > a.r + 60), `${note}: a block on a key spot ${a.x},${a.y}`); assert.ok(g.rocks.some(q => d(q, twin(a)) < 2), note); for (const b of g.rocks.slice(i + 1)) assert.ok(d(a, b) > a.r + b.r + 45, `${note}: blocks too close ${a.x},${a.y} ${b.x},${b.y}`); }
+      for (const f of g.foods) { assert.ok(f.x > 40 && f.y > 40 && f.x < W - 40 && f.y < H - 40, note); assert.ok(g.rocks.every(k => d(k, f) > k.r + f.r), `${note}: food under a block ${f.x},${f.y}`); assert.notEqual(g.land(f), 2, `${note}: food in a stream ${f.x},${f.y}`); }
+      if (seed === 1) {
+        for (let x = 10; x < W; x += 20) for (let y = 10; y < H; y += 20) assert.equal(g.land({ x, y }), g.land({ x: W - x, y: H - y }), `${note}: not mirrored at ${x},${y}`);
+        const s = g.spawn('soldier', 0, g.colonies[0].x + 120, g.colonies[0].y - 80); s.hp = s.maxHp = 1e6; g.command(0, [s.id], { nest: 1 }); for (let i = 0; i < 130 / STEP && g.colonies[1].low === 1; i++) g.step(STEP); assert.ok(g.colonies[1].low < 1, `${map}: a soldier never reached the far nest`);
+      }
+    }
+    assert.ok(stuck <= 1, `${map}: ${stuck} things found no room`); assert.ok(large > small, `${map}: ${large} against ${small}`);
+  }
+  // Two sizes can be open at once, such as a preview beside a match.
+  const big = new Game({ map: 'lava', size: 'large' }), little = new Game({ map: 'lava' }); assert.equal(WORLD.w, 2400); run(big, 1); assert.equal(WORLD.w, 3360); const h = Game.load(JSON.parse(JSON.stringify(big.save()))); assert.equal(h.size, 'large'); run(h, 1); run(little, 1); assert.equal(WORLD.w, 2400);
+  const old = JSON.parse(JSON.stringify(little.save())); delete old.size; run(Game.load(old), 1); assert.equal(WORLD.w, 2400);
 });
