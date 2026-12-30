@@ -1,5 +1,6 @@
 // Every battlefield. Lists hold one half of the map; the other half is mirrored through the centre, so it is always fair.
 // block: [x, y, radius, kind]. Kinds are rock, water, cabbage, pot and stump. food: [x, y, kind]. leaf: [x, y, amount] of a leafy plant. beetle: [x, y], with a large berry.
+// gas: vents that fill with poison now and then. dragon: where fire-breathing dragonflies live. leapers: centipedes jump out of the lava.
 // hill: [x, y, radius]. stream: points from the middle to an edge. ford: dry crossings, [x, y, radius].
 // ice: [x, y, radius] of slippery ground. weather: what a shower is, snow or lava instead of rain. On a lava map the streams burn.
 // trouble: what now and then strikes the middle ground: a magnifying glass, footsteps, snowballs or lava bursts.
@@ -98,12 +99,14 @@ export const MAPS = {
   },
   lava: {
     trouble: 'burst', theme: { base: '#a87867', light: '214,162,140', dark: '66,36,42', grit: ['#7d5148', '#c79885', '#6a433f', '#d9ae9b', '#8c5b50'], litter: 'ash', grass: 0, blades: ['#4a3432', '#6b4a44', '#382625', '#7e5950'], bare: true }, spider: true, biscuit: true,
-    weather: 'lava', showers: true, hill: [[450, 850, 110]], stream: [[1200, 800], [1085, 970], [1055, 1140], [1085, 1310], [1110, 1470], [1100, 1620]], ford: [[1200, 800, 110], [1060, 1205, 66], [1110, 1520, 58]],
+    weather: 'lava', showers: true, hill: [[450, 850, 110]], stream: [[1200, 800], [1085, 970], [1055, 1140], [1085, 1310], [1110, 1470], [1100, 1620]], ford: [[1200, 800, 110], [1060, 1205, 66], [1110, 1520, 58], [936, 842, 60], [868, 1372, 58]],
+    more: [[[1085, 970], [980, 895], [895, 785], [850, 655]], [[1085, 1310], [1000, 1325], [900, 1350], [805, 1405], [725, 1480]]],
+    gas: [[800, 850], [945, 1235], [1305, 1265]], dragon: [[1020, 650]], leapers: true,
     block: [[760, 1010, 66, 'magma'], [620, 690, 58, 'basalt'], [950, 560, 64, 'basalt'], [850, 1270, 50, 'basalt'], [250, 760, 45, 'basalt'], [900, 270, 58, 'magma'], [1260, 1150, 52, 'basalt']],
     food: [...HOME, [920, 1120, 'seeds'], [420, 520, 'berry'], [770, 520, 'seeds'], [1250, 1400, 'berry'], [1180, 1010, 'berry']],
     leaf: [[530, 910, 260], [740, 1230, 320], [1300, 1040, 700]],
     treats: ['chestnut', 'mallow'],
-    beetle: [[940, 1430]],
+    beetle: [[985, 1465]],
   },
 };
 
@@ -117,7 +120,7 @@ export const MAP_ABOUT = {
   stump: 'An old tree stump blocks the center, with a hill close beside it on each side.',
   lawn: 'Wide open grass with a stream across it, and a praying mantis guarding the middle.',
   ice: 'Ants run faster on the frozen ponds, but they slide. Mind the holes.',
-  lava: 'Burning streams split the map in two. When the volcano rumbles, every crossing but the middle one floods.',
+  lava: 'The hardest map. Lava runs everywhere, vents fill the air with poison gas, and the middle breathes fire. When the volcano rumbles, every crossing but the middle one floods.',
 };
 export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetable patch', pond: 'Pond', roses: 'Rose bed', stump: 'Old stump', lawn: 'Great lawn', ice: 'Ice field', lava: 'Volcano' };
 
@@ -127,8 +130,9 @@ const done = {};
 export function terrain(name) {
   if (done[name]) return done[name];
   const M = MAPS[name], both = l => (l || []).flatMap(p => (p[0] === 1200 && p[1] === 800 ? [p] : [p, ...turned([p])])), streams = [];
-  if (M.stream) {
-    const P = M.stream, line = [];
+  // more: side branches of the main stream.
+  for (const P of M.stream ? [M.stream, ...(M.more || [])] : []) {
+    const line = [];
     for (let i = 0; i < P.length - 1; i++) {
       const [a, b, c, d] = [P[Math.max(0, i - 1)], P[i], P[i + 1], P[Math.min(P.length - 1, i + 2)]];
       for (let k = 0; k < 10; k++) { const t = k / 10, f = n => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); line.push([f(0), f(1)]); }

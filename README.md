@@ -54,7 +54,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down and carry them along, except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - On the ice field, ants run faster but slide, and it snows instead of raining.
-- On the volcano, lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
+- The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - You only see what your ants see.
 - A spider or a mantis guards the biggest meal, in the middle of most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.

@@ -67,7 +67,7 @@ const wear = () => (tint.on || twins() ? [tint.mine, tint.theirs] : null);
 const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}</div>`;
 // The chosen map in full, with what to expect there.
 const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts' };
-function risks(k) { const M = MAPS[k]; return [M.trouble && RISKS[M.trouble], M.birds && 'Birds', M.snap && (M.ice ? 'Fish' : 'Flytraps'), M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
+function risks(k) { const M = MAPS[k]; return [M.gas && 'Poison gas', M.dragon && 'Fire dragonflies', M.leapers && 'Lava centipedes', M.trouble && RISKS[M.trouble], M.birds && 'Birds', M.snap && (M.ice ? 'Fish' : 'Flytraps'), M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
 const mapWords = () => { const L = risks(field); return `<h3>${MAP_NAMES[field]}</h3><p>${MAP_ABOUT[field]}</p><p class="risks">${L.length ? `<b>Watch for</b>${L.map(r => `<span>${r}</span>`).join('')}` : '<span>No dangers</span>'}</p>`; };
 const previews = {};
 function showMap() {
@@ -592,6 +592,9 @@ function hear() {
     else if (e.kind === 'die' && e.team < 2) { if (view.shown(e.x, e.y)) play('die'); }
     else if (e.kind === 'built' && !e.team) { play('dug'); if (e.what === 'tower') toast('Your tower is ready'); if (e.what === 'hole') { play('win'); toast('Your tunnel is open. Ants use it whenever it is quicker'); } if (e.what === 'nest') { play('win'); view.say(e.x, e.y, 'New nest'); toast('Your new nest is open. Workers drop food there, and eggs hatch there too'); } }
     else if (e.kind === 'broke') { if (view.shown(e.x, e.y)) play('dug'); if (!e.team && e.what !== 'wall') toast(e.left ? `Your ${CHAMBERS[e.what].name.toLowerCase()} was damaged and fell to level ${e.left}` : `You lost your ${(CHAMBERS[e.what] || BUILDS[e.what]).name.toLowerCase()}`, true, e); if (e.team && e.what === 'nest') toast(`You destroyed the new ${rival().adj} nest`); }
+    else if (e.kind === 'choke' && e.team === PLAYER) { play('alarm'); toast('Your ants are choking on poison gas. Move them out', true, e); }
+    else if (e.kind === 'scald' && e.team === PLAYER) toast('A lava centipede leapt at your ants. Stay back from the banks when the lava bubbles', true, e);
+    else if (['hiss', 'inhale', 'bubble', 'surge'].includes(e.kind)) { if (view.shown(e.x, e.y)) play({ hiss: 'sizzle', inhale: 'sizzle', bubble: 'splash', surge: 'stomp' }[e.kind]); }
     else if (e.kind === 'trapped') { const name = BUILDS[e.what].name.toLowerCase(); if (e.team === PLAYER) toast(`The enemy walked into your ${name}`, false, e); else { play('alarm'); toast({ thorns: 'Your ants walked into thorns. Keep moving, or destroy the patch', sap: 'Your ants are stuck in sticky sap', twig: 'A hidden twig flung your ants away', puffball: 'A puffball burst and poisoned your ants' }[e.what], true, e); } }
     else if ((e.kind === 'twig' || e.kind === 'pounce') && view.shown(e.x, e.y)) play('dug');
     else if (e.kind === 'spores' && view.shown(e.x, e.y)) play('splash');
@@ -603,7 +606,7 @@ function hear() {
       const b = $('chambers').querySelector(`[data-dig=${e.key}]`); b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit');
     } else if (e.kind === 'age' && !e.team) { play('win'); toast(''); banner(`Your colony is now a ${AGES[e.age].name.toLowerCase()}`, AGES[e.age].gains); }
     else if (e.kind === 'age') { play('alarm'); toast(`The ${rival().adj} colony has grown into a ${AGES[e.age].name.toLowerCase()}`, true); }
-    else if (e.kind === 'wildDead' && e.by === PLAYER) toast({ flytrap: 'The flytrap is gone. That path is safe now, and its leaves are food', spider: 'The spider is dead. Its biscuit is yours', beetle: 'The beetle is dead. Its berry and meat are yours', antlion: 'The antlion is dead. The pit is safe now', mantis: 'You brought down the mantis! That is a feast', centipede: 'You brought down the centipede! That is a feast' }[e.type]);
+    else if (e.kind === 'wildDead' && e.by === PLAYER) toast({ dragon: 'You brought down a fire dragonfly! That is a feast', flytrap: 'The flytrap is gone. That path is safe now, and its leaves are food', spider: 'The spider is dead. Its biscuit is yours', beetle: 'The beetle is dead. Its berry and meat are yours', antlion: 'The antlion is dead. The pit is safe now', mantis: 'You brought down the mantis! That is a feast', centipede: 'You brought down the centipede! That is a feast' }[e.type]);
     else if ((e.kind === 'bite' || e.kind === 'splash') && view.shown(e.x, e.y)) play(e.kind);
   }
   game.events.length = 0;

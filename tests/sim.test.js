@@ -2,7 +2,7 @@ import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
 import { RivalAI, FLANK } from '../js/ai.js';
-import { MAPS, MAP_NAMES, MAP_ABOUT } from '../js/maps.js';
+import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
 import { offer, starsFor } from '../js/campaign.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
 
@@ -259,8 +259,8 @@ test('night comes and goes, and not in the lesson garden', () => {
 });
 
 test('ants cross lava only where it is safe, and an eruption burns the outer crossings', () => {
-  const walk = (from, to, at = 0) => { const g = new Game({ map: 'lava' }); g.ants = []; g.foods = []; g.colonies.forEach(c => { c.gather = 0; }); g.time = at; const s = g.spawn('soldier', 0, from.x, from.y); g.command(0, [s.id], to); let t = 0; while (Math.hypot(s.x - to.x, s.y - to.y) > 40 && t < 60) { g.step(STEP); t += STEP; } return [s, t, g]; };
-  for (const [a, b] of [[[900, 1050], [1350, 1300]], [[560, 1180], [1700, 1000]], [[950, 1340], [1230, 1520]], [[1500, 900], [700, 1250]]]) { const [s, t] = walk({ x: a[0], y: a[1] }, { x: b[0], y: b[1] }); assert.ok(t < 60, `${a} to ${b} took too long, at ${s.x},${s.y}`); assert.equal(s.hp, s.maxHp); }
+  const walk = (from, to, at = 0) => { const g = new Game({ map: 'lava' }); g.ants = []; g.foods = []; g.vents = []; g.jumpAt = 1e9; g.colonies.forEach(c => { c.gather = 0; }); g.time = at; const s = g.spawn('soldier', 0, from.x, from.y); g.command(0, [s.id], to); let t = 0; while (Math.hypot(s.x - to.x, s.y - to.y) > 40 && t < 60) { g.step(STEP); t += STEP; } return [s, t, g]; };
+  for (const [a, b] of [[[900, 1050], [1350, 1300]], [[560, 1180], [1700, 1000]], [[960, 1420], [1230, 1520]], [[1500, 900], [700, 1250]]]) { const [s, t] = walk({ x: a[0], y: a[1] }, { x: b[0], y: b[1] }); assert.ok(t < 60, `${a} to ${b} took too long, at ${s.x},${s.y}`); assert.equal(s.hp, s.maxHp); }
   const [s, t, g] = walk({ x: 900, y: 1200 }, { x: 1300, y: 1200 }, 171); assert.ok(g.wet > 0); assert.ok(t < 60 && s.hp === s.maxHp);
   const h = new Game({ map: 'lava' }), q = h.spawn('soldier', 0, 1060, 1205); q.order = { kind: 'hold', x: q.x, y: q.y }; h.time = 168; run(h, 5); assert.ok(h.erupting() && !h.raining()); assert.ok(q.hp < q.maxHp); h.colonies[0].age = 2; h.colonies[0].leaves = 500; h.colonies[0].food = 999; assert.match(h.canBuild(0, 'tower', 1060, 1205), /Lava|see/);
 });
@@ -413,4 +413,12 @@ test('a spider crouches, leaps and lands a hard bite, but misses whoever moves a
   const set = () => { const g = new Game({ map: 'meadow' }); g.ants = []; g.raidT = g.treatAt = g.troubleAt = g.crawlAt = 1e9; const s = g.spawn('weaver', 0, 520, 1100), t = g.spawn('soldier', 1, 640, 1100); s.ready = 1e9; t.hp = t.maxHp = 500; t.order = { kind: 'hold', x: 640, y: 1100 }; g.command(0, [s.id], { targetId: t.id }); return [g, s, t]; };
   let [g, s, t] = set(); g.step(STEP); assert.ok(s.leap); let high = false; for (let i = 0; i < 40 && s.leap; i++) { g.step(STEP); high ||= g.inAir(s); } assert.ok(high && !s.leap && t.hp < 490 && t.daze > g.time); assert.ok(Math.hypot(s.x - t.x, s.y - t.y) < 45);
   [g, s, t] = set(); g.step(STEP); t.x = 800; t.order.x = 800; for (let i = 0; i < 30 && s.leap; i++) g.step(STEP); assert.equal(t.hp, 500);
+});
+
+test('the volcano: gas poisons and scares workers off, dragonflies breathe fire, and centipedes leap from the lava', () => {
+  const make = () => { const g = new Game({ map: 'lava' }); g.ants = []; g.raidT = g.treatAt = g.troubleAt = g.crawlAt = g.jumpAt = 1e9; g.wetAt = 1e9; return g; }; let g = make(); const v = g.vents[0]; assert.equal(g.vents.length, 6); g.time = 61; while (g.fumes(v) !== 2) g.time += 0.5;
+  const s = g.spawn('soldier', 0, v.x, v.y), dug = g.spawn('soldier', 0, v.x + 20, v.y); s.order = { kind: 'hold', x: v.x, y: v.y }; dug.order = { kind: 'dug', x: dug.x, y: dug.y, at: g.time - 5 }; run(g, 3); assert.ok(s.sick > g.time && s.hp < s.maxHp && !dug.sick); assert.ok(g.guarded(v)); assert.equal(g.fumes(v), g.fumes(g.vents[1]));
+  g = make(); g.time = 1; const d = g.spawn('dragon', 2, 1020, 650); d.lair = { x: 1020, y: 650 }; d.rest = d.lair; const t = g.spawn('major', 0, 1120, 700); t.order = { kind: 'hold', x: 1120, y: 700 }; let fire = false; for (let i = 0; i < 150; i++) { g.step(STEP); fire ||= !!d.fire; } assert.ok(fire && t.hp < t.maxHp - 12); t.hp = 0; run(g, 20); assert.ok(Math.hypot(d.x - 1020, d.y - 650) < 150);
+  g = make(); const { streams } = terrain('lava'), [x, y] = streams[0][14], near = Array.from({ length: 30 }, (_, i) => { const a = g.spawn('major', 0, x - 65 - i % 3 * 22, y - 100 + (i / 3 | 0) * 24); a.order = { kind: 'hold', x: a.x, y: a.y }; return a; }); g.jumpAt = 0; g.step(STEP); assert.equal(g.jumps.length, 1); assert.ok(g.jumps[0].prey); g.jumpAt = 1e9; const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.jumps.length, 1); run(g, 4); assert.equal(g.jumps.length, 0); assert.ok(near.some(a => a.hp < a.maxHp));
+  const G = new Game({ map: 'lava' }); assert.equal(G.ants.filter(a => a.type === 'dragon').length, 2); for (const c of G.colonies) for (const l of streams) assert.ok(l.every(p => Math.hypot(p[0] - c.x, p[1] - c.y) > 380)); for (const f of G.foods) assert.notEqual(G.land(f), 2, f.kind);
 });

@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
+import { GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { FW, FH, TW, TH, rng, hand } from './sim.js';
 
@@ -85,6 +85,13 @@ export function mapPreview(c, game, mine, theirs) {
 export const teamDot = (kind, colour) => (colour ? TEAMS[colour] : SKINS[kind]).dot;
 export function antPortrait(c, kind) { const g = c.getContext('2d'); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
 // pose: how far the body is raised off its feet, in the spider's own frame, and how much it is climbing, crouching or stretched out in the air.
+// A fire-breathing dragonfly, facing right. draw: how far it has drawn breath, from 0 to 1.
+function paintDragon(g, a, t, draw = 0) {
+  g.lineCap = 'round'; for (const [x, L, w, ph] of [[2, 46, 1.75, 0], [-6, 42, 2.15, 1.4]]) for (const s of [-1, 1]) { const f = sin(t * 46 + ph + (a.id || 0)) * 0.16; g.save(); g.translate(x, s * 4); g.rotate(s * (w + f - 0.35)); g.globalAlpha *= 0.62; oval(g, L * 0.52, 0, L * 0.54, 6.4, '#ffd9a0'); g.strokeStyle = '#a8431a'; g.lineWidth = 1.2; g.stroke(); g.beginPath(); g.moveTo(3, 0); g.lineTo(L, 0); g.stroke(); oval(g, L * 0.9, 0, 4, 3, '#a8431a'); g.restore(); }
+  for (let i = 7; i > 0; i--) { const y = sin(t * 4 + i * 0.5) * i * 0.35; oval(g, -8 - i * 6.6, y, 4.8, 4.6 - i * 0.24, '#4a1410'); oval(g, -8 - i * 6.6, y, 3.4, 3.1 - i * 0.18, i % 2 ? '#ff5a1c' : '#c2260e'); }
+  oval(g, -1, 0, 12, 8.6, '#4a1410'); oval(g, -1, 0, 10, 6.8, '#d93a12'); oval(g, -2, -2.6, 6, 2.4, '#ff9a4a'); oval(g, 14, 0, 7.4, 8, '#4a1410'); for (const s of [-1, 1]) { oval(g, 15, s * 5, 5, 4.6, '#ffc21a'); oval(g, 16.4, s * 5.4, 2, 2, '#4a1410'); }
+  if (draw > 0) { g.globalAlpha = 0.35 + 0.3 * sin(t * 40); oval(g, 25, 0, 9 * draw, 8 * draw, '#ff8a1f'); g.globalAlpha = 1; oval(g, 24, 0, 4.6 * draw, 4 * draw, '#ffe27a'); }
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function paintSpider(g, a, t, pose = {}) {
   const { bx = 0, by = 0, climb = 0, crouch = 0, fly = 0 } = pose;
@@ -286,6 +293,7 @@ function paintLand(g, map, theme) {
     for (let i = 0; i < R / 9; i++) { const px = x + (r() - 0.5) * R * 2, py = y + (r() - 0.5) * R * 2, L = 20 + r() * R * 0.4; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2 + r() * 9; g.beginPath(); g.moveTo(px, py); g.lineTo(px + L, py - L * 0.6); g.stroke(); }
     g.strokeStyle = 'rgba(70,128,166,.6)'; g.lineWidth = 1.8; for (let i = 0; i < R / 16; i++) { let px = x + (r() - 0.5) * R * 1.7, py = y + (r() - 0.5) * R * 1.7, a = r() * TAU; g.beginPath(); g.moveTo(px, py); for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.2; px += cos(a) * (10 + r() * 22); py += sin(a) * (10 + r() * 22); g.lineTo(px, py); } g.stroke(); } g.restore();
   }
+  for (const v of MAPS[map].gas || []) for (const [x, y] of [v, [WORLD.w - v[0], WORLD.h - v[1]]]) { oval(g, x, y, 40, 32, 'rgba(150,170,40,.22)'); oval(g, x, y, 25, 19, '#4a3336'); oval(g, x, y - 1, 21, 15, '#c9c23a'); oval(g, x, y, 15, 10, '#6d7a1e'); oval(g, x, y + 1, 10, 6, '#1f220a'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r(); oval(g, x + cos(a) * 28, y + sin(a) * 21, 4 + r() * 4, 3 + r() * 3, ['#5e4344', '#c9c23a', '#4a3336'][i % 3]); } }
   if (hot) for (const l of streams) for (const [w, col] of [[120, 'rgba(255,110,30,.10)'], [92, 'rgba(255,120,30,.16)']]) { trace(g, l); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
   for (const [w, col] of hot ? [[76, `rgba(${theme.dark},.7)`], [66, '#33191a'], [56, '#c22d0e'], [42, '#f0641a'], [22, '#ffb22e']] : [[74, `rgba(${theme.dark},.55)`], [64, '#8a7440'], [55, '#3b8ea3'], [40, '#2f7f94'], [18, '#2a6f8c']]) for (const l of streams) { trace(g, l); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
   for (const l of streams) for (const [x, y] of l) for (const s of [-1, 1]) if (r() < 0.8) { const q = 4 + r() * 7, a = r() * 9, px = x + s * (29 + r() * 6), py = y + a; oval(g, px + 1, py + 3, q, q * 0.7, 'rgba(50,34,14,.4)'); oval(g, px, py, q, q * 0.7, (hot ? ['#4a3336', '#5e4344', '#38262a'] : ['#a59a92', '#c4bab0', '#8b827e'])[floor(r() * 3)]); }
@@ -567,6 +575,7 @@ function paintFood(g, f) {
     const n = max(1, Math.ceil(left * 22));
     for (let i = 0; i < 22; i++) { const d = 25 * Math.sqrt(i / 22), t = i * 2.4 + r(), x = cos(t) * d, y = sin(t) * d * 0.85, an = r() * 3; if (i >= n) continue;
       oval(g, x + 1.5, y + 3, 7, 4.2, 'rgba(80,40,14,.4)', an); oval(g, x, y, 7, 4.2, '#5d8f2c', an); oval(g, x - 0.8, y - 1, 5, 2.4, '#a4cf4f', an); }
+  } else if (f.kind === 'dragon') { g.save(); g.scale(0.7 + 0.3 * left, 0.7 + 0.3 * left); g.rotate(f.seed * 6); oval(g, -14, 7, 40, 12, 'rgba(50,20,10,.3)'); g.globalAlpha = 0.75; paintDragon(g, { id: 0 }, 0); g.restore();
   } else if (f.kind === 'greens') { g.scale(0.6 + 0.4 * left, 0.6 + 0.4 * left); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.1 + f.seed * 6); oval(g, 14, 5, 15, 7, 'rgba(50,30,12,.25)'); leafShape(g, 1, 28, 8, i % 2 ? '#5d9a35' : '#78b544', '#355f1c'); g.restore(); } oval(g, 0, 0, 9, 7, '#e2445c'); oval(g, -1, -2, 5, 3, '#ff8a9c');
   } else if (f.kind === 'raft') { g.rotate(f.seed * 6); const S = 0.65 + 0.35 * left; g.scale(S, S); oval(g, 3, 6, 34, 14, 'rgba(20,50,60,.3)'); leafShape(g, -36, 36, 15, '#6cc04a', '#2f6d1e');
   } else if (f.kind === 'leaf') {
@@ -692,6 +701,8 @@ export class Renderer {
     if (e.kind === 'broke') this.puff(e.x, e.y, 30, ['#8a5a30', '#c58a45', '#5d3517'], 90, 0.8);
     if (e.kind === 'burrow') this.puff(e.x, e.y, 9, ['#8a5a30', '#c58a45'], 70, 0.45);
     if (e.kind === 'powder') { this.ring(e.x, e.y, MOVES.powder.r); for (let i = 0; i < 46; i++) { const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * MOVES.powder.r; this.bits.push({ x: e.x + cos(q) * d, y: e.y + sin(q) * d - 26, vx: (Math.random() - 0.5) * 12, vy: 12 + Math.random() * 14, t: 0, life: 1.6 + Math.random() * 1.2, c: ['#c9a2ff', '#e8d4ff', '#ffd0f0'][i % 3], r: 1.6 + Math.random() * 2.8 }); } }
+    if (e.kind === 'surge') { this.puff(e.x, e.y, 34, ['#ff5a1c', '#ffb02e', '#ffe27a'], 150, 0.8); this.ring(e.x, e.y, 46); this.shake = max(this.shake, 3); }
+    if (e.kind === 'gas') this.puff(e.x, e.y, 24, ['#b8d43a', '#dcec7a'], 120, 1);
     if (e.kind === 'pounce') { this.ring(e.x, e.y, 46); this.puff(e.x, e.y, 16, ['#c58a45', '#fff1cf', '#8a5a30'], 120, 0.5); this.shake = max(this.shake, 3); }
     if (e.kind === 'prick') this.puff(e.x + (Math.random() - 0.5) * 40, e.y + (Math.random() - 0.5) * 30, 3, ['#f3dfb4', '#d6324a'], 45, 0.35);
     if (e.kind === 'twig') { this.ring(e.x, e.y, BUILDS.twig.blast); this.puff(e.x, e.y, 20, ['#c58a45', '#fff1cf', '#7cc04a'], 170, 0.5); this.shake = max(this.shake, 4); }
@@ -773,8 +784,9 @@ export class Renderer {
     // Wasps fly above everything, with their shadow well below them
     for (const a of G.ants) if (UNITS[a.type].flies && on(a) && (!a.team || this.shown(a.x, a.y)) && !(a.team && G.unseen(a, 0))) {
       const dip = t - a.biteT < 0.25 ? sin((t - a.biteT) / 0.25 * Math.PI) * 14 : 0, x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 20 + sin(t * 5 + a.id) * 3 - dip;
-      g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); if (G.hidden(a)) g.globalAlpha = 0.38; if (a.type === 'wasp') { g.scale(1.15, 1.15); paintWasp(g, a, t); } else ALLY[a.type](g, a, t, SKIN[a.team]); g.restore();
+      g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); if (G.hidden(a)) g.globalAlpha = 0.38; if (a.type === 'wasp') { g.scale(1.15, 1.15); paintWasp(g, a, t); } else if (a.type === 'dragon') { g.scale(1.2, 1.2); paintDragon(g, a, t, a.fire && t < a.fire.at ? 1 - (a.fire.at - t) / FIRE.wind : 0); } else ALLY[a.type](g, a, t, SKIN[a.team]); g.restore();
     }
+    this.volcano(t, on);
     // Dust behind marching fighters, and a flash where a bite lands
     if (this.rich && !(this.wetness > 0.3)) for (const a of G.ants) if (a.moving && !hand(a.type) && a.team < 2 && !(a.air > t) && Math.random() < 0.07 && on(a) && this.shown(a.x, a.y) && this.bits.length < 260) this.bits.push({ x: a.x - cos(a.a) * a.r, y: a.y - sin(a.a) * a.r, vx: (Math.random() - 0.5) * 14, vy: -9, t: 0, life: 0.8, c: 'rgba(236,196,136,.6)', r: 2 + Math.random() * 3.4 });
     g.lineCap = 'round'; for (const n of this.nips) { n.t += dt; const q = n.t / 0.18; if (q > 1) continue; g.globalAlpha = 1 - q; g.strokeStyle = '#fff8e0'; g.lineWidth = 3 * (1 - q) + 0.6; for (const s of [0, Math.PI]) { g.beginPath(); g.arc(n.x, n.y, n.r * (0.6 + q * 0.7), n.a + s, n.a + s + 1.1); g.stroke(); } } g.globalAlpha = 1; this.nips = this.nips.filter(n => n.t < 0.18);
@@ -821,6 +833,31 @@ export class Renderer {
     if (shake) for (const f of fords.slice(1)) { g.strokeStyle = `rgba(255,70,30,${0.55 + 0.4 * sin(t * 9)})`; g.lineWidth = 6; g.setLineDash([14, 10]); g.beginPath(); g.arc(f[0], f[1], f[2] * 0.9, 0, TAU); g.stroke(); g.setLineDash([]); }
     g.restore(); if (shake && this.rich) this.shake = max(this.shake, 2.2);
     if (Math.random() < 0.5) { const l = streams[floor(Math.random() * streams.length)], p = l[floor(Math.random() * l.length)]; if (!dry(p) && this.shown(p[0], p[1]) && this.bits.length < 400) this.bits.push({ x: p[0] + (Math.random() - 0.5) * 40, y: p[1], vx: (Math.random() - 0.5) * 24, vy: -40 - Math.random() * 60 * (1 + up), t: 0, life: 1 + Math.random(), c: ['#ffd04a', '#ff8a1f', '#ff5a1a'][floor(Math.random() * 3)], r: 1.5 + Math.random() * 2.2 }); }
+  }
+  // Gas, dragon fire and lava centipedes, drawn over the ants.
+  volcano(t, on) {
+    const g = this.g, G = this.game;
+    for (const v of G.vents) if (on(v) && this.shown(v.x, v.y)) {
+      const s = G.fumes(v); if (!s) continue; const cyc = (G.time + v.i * GAS.every / 3) % GAS.every - (GAS.every - GAS.lasts - GAS.warn), q = s === 1 ? 0 : min(1, (cyc - GAS.warn) / 1.5) * min(1, (GAS.warn + GAS.lasts - cyc) / 1.5);
+      g.strokeStyle = s === 1 ? `rgba(210,240,90,${0.5 + 0.4 * sin(t * 9)})` : 'rgba(210,240,90,.55)'; g.lineWidth = 3; g.setLineDash([11, 9]); g.beginPath(); g.arc(v.x, v.y, GAS.r, 0, TAU); g.stroke(); g.setLineDash([]);
+      if (q > 0) for (let i = 0; i < 17; i++) { const a = i * 2.4 + t * (i % 2 ? 0.22 : -0.17), d = GAS.r * 0.82 * Math.sqrt((i + 0.4) / 17), R = 30 + 9 * sin(t * 0.9 + i * 1.7); g.globalAlpha = q * (0.17 + (i % 3) * 0.05); oval(g, v.x + cos(a) * d, v.y + sin(a) * d * 0.94 - 6, R, R * 0.86, ['#b8d43a', '#8fae2a', '#dcec7a'][i % 3]); } g.globalAlpha = 1;
+      if (s === 1 && this.rich && Math.random() < 0.4) this.bits.push({ x: v.x + (Math.random() - 0.5) * 22, y: v.y, vx: (Math.random() - 0.5) * 20, vy: -50 - Math.random() * 40, t: 0, life: 0.9, c: '#cfe35a', r: 2 + Math.random() * 4 });
+    }
+    for (const a of G.ants) if (a.fire && t >= a.fire.at && on(a) && this.shown(a.x, a.y)) {
+      const q = min(1, (t - a.fire.at) / 0.18), L = FIRE.reach * q; g.save(); g.translate(a.x, a.y - 16); g.rotate(a.a); g.translate(26, 0);
+      for (const [w, l, c] of [[1.12, 1, 'rgba(200,40,10,.5)'], [0.82, 0.94, 'rgba(255,110,24,.75)'], [0.5, 0.8, 'rgba(255,200,60,.9)'], [0.2, 0.55, '#fff3b0']]) { const X = L * l - 20, W = Math.tan(FIRE.wide) * X * w; g.fillStyle = c; g.beginPath(); g.moveTo(0, -3); for (let i = 1; i <= 6; i++) { const p = i / 6; g.lineTo(X * p, -W * p - sin(t * 38 + i * 2.1) * 5 * p); } g.quadraticCurveTo(X * 1.22 + sin(t * 31) * 6, 0, X, W + sin(t * 35) * 5); for (let i = 5; i > 0; i--) { const p = i / 6; g.lineTo(X * p, W * p + sin(t * 41 + i * 1.7) * 5 * p); } g.closePath(); g.fill(); }
+      g.restore(); if (this.bits.length < 420) for (let i = 0; i < 2; i++) { const w = a.a + (Math.random() - 0.5) * 0.6, d = Math.random() * L; this.bits.push({ x: a.x + cos(w) * d, y: a.y + sin(w) * d - 10, vx: cos(w) * 90, vy: sin(w) * 90 - 25, t: 0, life: 0.5 + Math.random() * 0.4, c: ['#ffd04a', '#ff8a1f', '#5a3a36'][i + (Math.random() < 0.3 ? 1 : 0)], r: 2 + Math.random() * 3 }); }
+    }
+    for (const j of G.jumps) if (on(j) && this.shown(j.x, j.y)) {
+      const q = (t - j.at) / LEAPER.air;
+      if (q < 0) for (const [x, y] of [[j.x, j.y], [j.x2, j.y2]]) { const e = 1 + q * LEAPER.air / LEAPER.warn; for (let i = 0; i < 7; i++) { const p = (t * 1.6 + i * 0.37) % 1, a = i * 2.4; g.globalAlpha = 1 - p; oval(g, x + cos(a) * 17, y + sin(a) * 12, 3 + p * 9 * (0.4 + e), 2.4 + p * 7 * (0.4 + e), i % 2 ? '#ffe27a' : '#ff8a1f'); } g.globalAlpha = 0.35 + 0.35 * sin(t * 12); g.strokeStyle = '#ffd04a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 30 + 6 * e, 0, TAU); g.stroke(); g.globalAlpha = 1; }
+      else {
+        const N = 13, at = i => { const s = q - i * 0.042; return s > 0 && s < 1 ? { ...G.arc(j, s), h: sin(s * Math.PI) * 62, s } : null; };
+        for (let i = 0; i < N; i++) { const p = at(i); if (p) oval(g, p.x + p.h * 0.25 + 4, p.y + 8, 15, 10, 'rgba(50,16,8,.3)'); }
+        for (let i = N - 1; i >= 0; i--) { const p = at(i); if (!p) continue; const n = G.arc(j, min(1, p.s + 0.02)), nh = sin(min(1, p.s + 0.02) * Math.PI) * 62, an = atan2(n.y - nh - (p.y - p.h), n.x - p.x), R = i ? 14 * (i > 9 ? 1.5 - i * 0.06 : 1) : 16; g.save(); g.translate(p.x, p.y - p.h); g.rotate(an); g.globalAlpha = 0.3; oval(g, 0, 0, R * 1.8, R * 1.7, '#ff6a1c'); g.globalAlpha = 1; g.lineCap = 'round'; for (const s of [-1, 1]) { g.strokeStyle = '#ffb02e'; g.lineWidth = 3.2; g.beginPath(); g.moveTo(0, s * 8); g.lineTo(sin(t * 20 + i + s) * 5, s * 21); g.stroke(); } oval(g, 0, 0, R, R * 0.92, '#33100c'); oval(g, 0, 0, R * 0.78, R * 0.72, i ? '#ff6a1c' : '#ff8a1f'); oval(g, -1, 0, R * 0.4, R * 0.42, '#ffe27a');
+          if (!i) for (const s of [-1, 1]) { oval(g, 8, s * 6, 3.4, 3.4, '#fff3b0'); oval(g, 9, s * 6, 1.6, 1.6, '#33100c'); g.strokeStyle = '#33100c'; g.lineWidth = 5; g.beginPath(); g.moveTo(12, s * 7); g.quadraticCurveTo(29, s * 13, 27, s * 1.5); g.stroke(); } g.restore(); }
+      }
+    }
   }
   // Moving glints on the streams, which rise over their banks in the rain.
   water(t) {
@@ -918,6 +955,7 @@ export class Renderer {
     const L = []; for (const k of G.colonies) if (!k.out && (!k.id || this.shown(k.x, k.y))) L.push([k.x, k.y, 250, 0.8]);
     for (const b of G.builds) if (b.kind !== 'wall' && !BUILDS[b.kind]?.trap && b.done >= 1 && (!b.team || this.shown(b.x, b.y))) L.push([b.x, b.y, b.kind === 'nest' ? 220 : 120, 0.65]);
     for (const p of G.posts) if (p.owner !== null && (!p.owner || this.shown(p.x, p.y))) L.push([p.x, p.y, 170, 0.6]);
+    for (const a of G.ants) if (a.fire && t >= a.fire.at) L.push([a.x, a.y, 210, 0.9]);
     if (G.hot) { for (const l of terrain(G.map).streams) for (let i = 0; i < l.length; i += 5) L.push([l[i][0], l[i][1], 150, 0.6]); for (const k of G.rocks) if (k.kind === 'magma') L.push([k.x, k.y, 190, 0.7]); }
     const flies = G.ants.filter(a => a.type === 'firefly' && (!a.team || (this.shown(a.x, a.y) && !G.unseen(a, 0)))); for (const a of flies) L.push([a.x, a.y - 20, 300 + sin(t * 3 + a.id) * 14, 1]);
     q.globalCompositeOperation = 'destination-out'; for (const [x, y, r, s] of L) { const px = X(x), py = Y(y), pr = r * z; if (px < -pr || py < -pr || px > W + pr || py > H + pr) continue; const f = q.createRadialGradient(px, py, 0, px, py, pr); f.addColorStop(0, `rgba(0,0,0,${s})`); f.addColorStop(0.55, `rgba(0,0,0,${s * 0.7})`); f.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = f; q.fillRect(px - pr, py - pr, pr * 2, pr * 2); }

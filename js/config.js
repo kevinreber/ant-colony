@@ -28,6 +28,7 @@ export const UNITS = {
   antlion: { name: 'Antlion', hp: 280, dmg: 17, cd: 0.9, range: 62,  speed: 0,  r: 17, sight: 0,   aggro: 62,  cost: 0,  hatch: 0, armor: 0.6 },
   mantis:  { name: 'Mantis',  hp: 1000, dmg: 42, cd: 1.3, range: 30, speed: 42, r: 26, sight: 0,   aggro: 170, cost: 0,  hatch: 0, armor: 0.8, turn: 1.7 },
   centipede: { name: 'Centipede', hp: 800, dmg: 20, cd: 0.65, range: 9, speed: 50, r: 19, sight: 0, aggro: 105, cost: 0, hatch: 0, armor: 0.7 },
+  dragon:  { name: 'Fire dragonfly', hp: 340, dmg: 0, cd: 1, range: 6, speed: 104, r: 19, sight: 0, aggro: 190, cost: 0, hatch: 0, armor: 0.75, flies: true },
   wasp:    { name: 'Wasp',    hp: 45,  dmg: 6,  cd: 1.1,   range: 6,   speed: 95, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
 
@@ -140,6 +141,7 @@ export const GUARD = {
   mantis: { near: 230, chase: 290, drop: 'mantis' },
   antlion: { near: 95, chase: 105, drop: 'meat' },
   centipede: { drop: 'feast' },
+  dragon: { near: 175, chase: 290, drop: 'dragon' },
 };
 
 // Outposts: hold the ground beside one alone for a few seconds and it feeds your colony until someone takes it.
@@ -166,6 +168,11 @@ export const STEPS = { r: 72, lead: 2.3, gap: 1.5, stride: 165, dmg: 110, shows:
 export const SNOW = { balls: 13, gap: 1.5, r: 54, lead: 1.9, dmg: 14, chill: 4, slow: 0.5, shows: 3 };
 // A bird circles, then dives a few times. takes: how many bugs one dive catches. cover: how close to a rock or pot is safe.
 export const BIRD = { dives: 3, gap: 6.5, r: 58, lead: 2.4, dmg: 120, shows: 2.4, takes: 3, cover: 34, crowd: 80 };
+// The volcano's own dangers. GAS: each vent hisses, then fumes, then rests, in turns. FIRE: a dragonfly draws breath, then breathes a cone of flame.
+// LEAPER: a lava centipede bubbles up, arcs over the bank and dives back in, hurting whoever it lands among.
+export const GAS = { every: 45, warn: 4, lasts: 13, r: 92, sick: 2.5 };
+export const FIRE = { wind: 0.8, lasts: 1.1, rest: 5, reach: 140, wide: 0.34, dps: 26, hover: 92 };
+export const LEAPER = { first: 95, every: 13, spread: 5, warn: 1.7, air: 1.35, near: 105, side: 160, bite: 34, r: 30, most: 5 };
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
 // Food and leaves that float down each stream, in mirrored pairs. They catch on the stony crossings for a while, then drift on.
 export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seeds: 70, berry: 90, raft: 90 } };
@@ -198,6 +205,7 @@ export const FOODS = {
   wasp:    { name: 'Dead wasp', amount: 40, r: 16 },
   feast:   { name: 'Dead centipede', amount: 480, r: 34 },
   mantis:  { name: 'Dead mantis', amount: 560, r: 34 },
+  dragon:  { name: 'Dead dragonfly', amount: 340, r: 28, dot: '#ff7a2c' },
   carcass: { name: 'Spider carcass', amount: 300, r: 28 },
 };
 
