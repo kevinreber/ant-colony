@@ -73,11 +73,10 @@ function tintSprite(type, team, age, col) {
   return c;
 }
 // Fills a small canvas with a soldier of the given kind of colony, for the menu.
-// The whole of a map from above, with both nests marked.
+// The whole of a map from above, with both nests marked. Whatever moves from match to match is left out.
 export function mapPreview(c, game, mine, theirs) {
-  const g = c.getContext('2d'), s = c.width / WORLD.w; g.save(); g.clearRect(0, 0, c.width, c.height); g.drawImage(paintGround(game.rocks, s, MAPS[game.map].theme, game.map), 0, 0, c.width, c.height); g.scale(s, s);
-  for (const k of game.rocks) if (k.kind === 'flytrap') BLOCKS.flytrap(g, k);
-  for (const f of game.foods) { g.save(); g.translate(f.x, f.y); g.scale(1.5, 1.5); g.translate(-f.x, -f.y); paintFood(g, f); g.restore(); }
+  const g = c.getContext('2d'), s = c.width / WORLD.w; g.save(); g.clearRect(0, 0, c.width, c.height); g.drawImage(paintGround(game.rocks.filter(k => k.kind !== 'hole' && k.kind !== 'flytrap'), s, MAPS[game.map].theme, game.map), 0, 0, c.width, c.height); g.scale(s, s);
+  for (const f of game.foods) if (!f.prize) { g.save(); g.translate(f.x, f.y); g.scale(1.5, 1.5); g.translate(-f.x, -f.y); paintFood(g, f); g.restore(); }
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 92px Alegreya,serif';
   game.colonies.forEach((n, i) => { const S = i ? theirs : mine, word = i ? 'Rival' : 'You', w = g.measureText(word).width + 70; oval(g, n.x, n.y, 86, 86, '#fff'); oval(g, n.x, n.y, 66, 66, S); const x = max(w / 2 + 20, min(WORLD.w - w / 2 - 20, n.x)), y = n.y + (i ? 1 : -1) * 160; g.fillStyle = '#2b170c'; g.beginPath(); g.roundRect(x - w / 2, y - 62, w, 124, 40); g.fill(); g.fillStyle = '#fff0d2'; g.fillText(word, x, y + 4); });
   g.restore();
@@ -296,7 +295,7 @@ function cast(g, x, y, r, tall, dark = 0.34) {
 }
 // Hills and streams. Everything still about them is painted here once.
 const trace = (g, line) => { g.beginPath(); line.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); };
-function paintLand(g, map, theme) {
+function paintLand(g, map, theme, vents = []) {
   const { hills, fords, streams, ice } = terrain(map), r = rng(41), hot = MAPS[map].weather === 'lava'; g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   for (const [x, y, R] of ice) {
     const edge = m => { g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, d = R * m * (1 + 0.025 * sin(a * 5 + x) + 0.018 * sin(a * 9 + y)); g.lineTo(x + cos(a) * d, y + sin(a) * d); } g.closePath(); };
@@ -304,7 +303,7 @@ function paintLand(g, map, theme) {
     for (let i = 0; i < R / 9; i++) { const px = x + (r() - 0.5) * R * 2, py = y + (r() - 0.5) * R * 2, L = 20 + r() * R * 0.4; g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2 + r() * 9; g.beginPath(); g.moveTo(px, py); g.lineTo(px + L, py - L * 0.6); g.stroke(); }
     g.strokeStyle = 'rgba(70,128,166,.6)'; g.lineWidth = 1.8; for (let i = 0; i < R / 16; i++) { let px = x + (r() - 0.5) * R * 1.7, py = y + (r() - 0.5) * R * 1.7, a = r() * TAU; g.beginPath(); g.moveTo(px, py); for (let k = 0; k < 5; k++) { a += (r() - 0.5) * 1.2; px += cos(a) * (10 + r() * 22); py += sin(a) * (10 + r() * 22); g.lineTo(px, py); } g.stroke(); } g.restore();
   }
-  for (const v of MAPS[map].gas || []) for (const [x, y] of [v, [WORLD.w - v[0], WORLD.h - v[1]]]) { oval(g, x, y, 40, 32, 'rgba(150,170,40,.22)'); oval(g, x, y, 25, 19, '#4a3336'); oval(g, x, y - 1, 21, 15, '#c9c23a'); oval(g, x, y, 15, 10, '#6d7a1e'); oval(g, x, y + 1, 10, 6, '#1f220a'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r(); oval(g, x + cos(a) * 28, y + sin(a) * 21, 4 + r() * 4, 3 + r() * 3, ['#5e4344', '#c9c23a', '#4a3336'][i % 3]); } }
+  for (const { x, y } of vents) { oval(g, x, y, 40, 32, 'rgba(150,170,40,.22)'); oval(g, x, y, 25, 19, '#4a3336'); oval(g, x, y - 1, 21, 15, '#c9c23a'); oval(g, x, y, 15, 10, '#6d7a1e'); oval(g, x, y + 1, 10, 6, '#1f220a'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + r(); oval(g, x + cos(a) * 28, y + sin(a) * 21, 4 + r() * 4, 3 + r() * 3, ['#5e4344', '#c9c23a', '#4a3336'][i % 3]); } }
   if (hot) for (const l of streams) for (const [w, col] of [[120, 'rgba(255,110,30,.10)'], [92, 'rgba(255,120,30,.16)']]) { trace(g, l); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
   for (const [w, col] of hot ? [[76, `rgba(${theme.dark},.7)`], [66, '#33191a'], [56, '#c22d0e'], [42, '#f0641a'], [22, '#ffb22e']] : [[74, `rgba(${theme.dark},.55)`], [64, '#8a7440'], [55, '#3b8ea3'], [40, '#2f7f94'], [18, '#2a6f8c']]) for (const l of streams) { trace(g, l); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
   for (const l of streams) for (const [x, y] of l) for (const s of [-1, 1]) if (r() < 0.8) { const q = 4 + r() * 7, a = r() * 9, px = x + s * (29 + r() * 6), py = y + a; oval(g, px + 1, py + 3, q, q * 0.7, 'rgba(50,34,14,.4)'); oval(g, px, py, q, q * 0.7, (hot ? ['#4a3336', '#5e4344', '#38262a'] : ['#a59a92', '#c4bab0', '#8b827e'])[floor(r() * 3)]); }
@@ -321,7 +320,7 @@ function paintLand(g, map, theme) {
   }
   g.restore();
 }
-function paintGround(rocks, scale, theme, map) {
+function paintGround(rocks, scale, theme, map, vents) {
   const c = make(WORLD.w * scale, WORLD.h * scale), g = c.getContext('2d'), r = rng(77); g.scale(scale, scale);
   g.fillStyle = theme.base; g.fillRect(0, 0, WORLD.w, WORLD.h);
   for (let i = 0; i < 90; i++) {
@@ -332,7 +331,7 @@ function paintGround(rocks, scale, theme, map) {
   const plain = theme.litter === 'snow' || theme.litter === 'ash', grit = theme.grit, petals = theme.litter === 'petals';
   for (let i = 0; i < 15000; i++) { const s = 0.6 + r() * r() * 2.6; oval(g, r() * WORLD.w, r() * WORLD.h, s, s * 0.75, grit[floor(r() * 5)], r() * 3); }
   for (let i = 0; i < 330; i++) { const x = r() * WORLD.w, y = r() * WORLD.h, s = 3 + r() * 5; oval(g, x + 1.5, y + 2.5, s, s * 0.7, 'rgba(90,45,15,.35)'); oval(g, x, y, s, s * 0.7, ['#b98a63', '#cdb396', '#98755b'][floor(r() * 3)], r()); oval(g, x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.2, 'rgba(255,240,210,.6)'); }
-  paintLand(g, map, theme);
+  paintLand(g, map, theme, vents);
   // twigs
   for (let i = 0; i < (theme.bare ? 0 : 26); i++) {
     const x = r() * WORLD.w, y = r() * WORLD.h, an = r() * TAU, L = 40 + r() * 90; g.save(); g.translate(x, y); g.rotate(an); g.lineCap = 'round';
@@ -665,7 +664,7 @@ export class Renderer {
     for (const [x0, y0, x1, y1] of [[0, 0, -M, 0], [WORLD.w, 0, WORLD.w + M, 0], [0, 0, 0, -M], [0, WORLD.h, 0, WORLD.h + M]]) { const k = g.createLinearGradient(x0, y0, x1, y1); k.addColorStop(0, 'rgba(22,13,7,.3)'); k.addColorStop(0.35, 'rgba(22,13,7,.72)'); k.addColorStop(1, 'rgba(22,13,7,1)'); g.fillStyle = k; if (x1 !== x0) g.fillRect(min(x0, x1), -M, M, WORLD.h + M * 2); else g.fillRect(-M, min(y0, y1), WORLD.w + M * 2, M); }
     return c;
   }
-  paintAll() { this.rim = this.paintRim(); this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map); this.shade ||= paintShade(); }
+  paintAll() { this.rim = this.paintRim(); this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map, this.game.vents); this.shade ||= paintShade(); }
   setRich(on) { if (on === this.rich) return; this.rich = on; if (this.game) { this.paintAll(); this.resize(); } }
   resize() {
     const d = min(window.devicePixelRatio || 1, this.rich ? 2 : 1), b = this.cv.getBoundingClientRect(); this.w = b.width || 1; this.h = b.height || 1; this.d = d;

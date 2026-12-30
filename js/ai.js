@@ -1,9 +1,8 @@
 // The rival colony. It plays by the player's rules through the same orders;
 // only LEVELS.gather in config.js bends them, and the menu says so.
-import { WORLD, MOVES, FOODS, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, HOUSE, KINDS } from './config.js';
+import { FLANK, WORLD, MOVES, FOODS, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, HOUSE, KINDS } from './config.js';
 import { hand } from './sim.js';
 
-export const FLANK = { x: 660, y: 420 };
 
 const fighterCount = (g, team) => g.ants.filter(a => a.team === team && UNITS[a.type].aggro).length;
 

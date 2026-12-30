@@ -1,6 +1,6 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
 import { EVERY } from './recap.js';
-import { ACID, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
+import { FLANK, SETTLE, ACID, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
 import { MAPS, terrain } from './maps.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
@@ -62,7 +62,7 @@ export class Game {
   constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', traits = {} } = {}) {
     this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.map = map; this.hot = MAPS[map].weather === 'lava'; this.crawlAt = CROSSING.first; this.wetAt = SHOWER.first; this.wet = 0; this.ants = []; this.foods = []; this.rocks = []; this.builds = []; this.shots = []; this.rains = []; this.webs = []; this.drops = []; this.puddles = []; this.posts = []; this.events = [];
-    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.treatAt = TREAT.first; this.trouble = null; this.jumps = []; this.jumpAt = LEAPER.first; this.vents = (MAPS[map].gas || []).flatMap(([x, y], i) => [{ x, y, i }, { x: WORLD.w - x, y: WORLD.h - y, i }]); this.turns = 0; this.troubleAt = TROUBLE.first; this.marks = [];
+    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.treatAt = TREAT.first; this.trouble = null; this.jumps = []; this.jumpAt = LEAPER.first; this.vents = []; this.turns = 0; this.troubleAt = TROUBLE.first; this.marks = [];
     this.colonies = [this.makeColony(PLAYER, 360, 1240, gather[0], kinds[0], traits), this.makeColony(RIVAL, WORLD.w - 360, WORLD.h - 1240, gather[1], kinds[1], {})];
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6 + 3 * this.has(c.id, 'brood'); i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
@@ -82,28 +82,55 @@ export class Game {
     const block = (x, y, r, kind = 'rock') => this.rocks.push({ x, y, r, kind, seed: this.rand() });
     if (M.centre) block(LAIR.x, LAIR.y, ...M.centre);
     for (const b of M.block) pair(block, ...b);
-    const trap = M.ice ? 'hole' : 'flytrap'; for (const [x, y] of M.snap || []) pair(block, x, y, SNAP[trap].body, trap);
-    this.sprout();
     for (const f of M.food) pair((x, y, k) => this.addFood(k, x, y), ...f);
     this.plant();
-    for (const [x, y] of M.beetle) pair((bx, by) => { this.addFood('berry', bx, by, 520); }, x, y);
-    if (M.biscuit) this.addFood('biscuit', LAIR.x, LAIR.y);
+    // Everything wild settles somewhere new each match, in mirrored pairs and clear of both home nests.
+    const W = this.seats = { lair: { ...LAIR }, beetle: [], pit: [], dragon: [] };
+    if (M.biscuit && !M.calm) W.lair = this.nestle('lair', LAIR);
+    if (M.biscuit) this.addFood('biscuit', W.lair.x, W.lair.y).prize = true;
     if (M.calm) return;
+    for (const [x, y] of M.beetle) { const p = this.nestle('beetle', { x, y }); W.beetle.push(p); pair((bx, by) => { this.addFood('berry', bx, by, 520).prize = true; }, p.x, p.y); }
     // Two outposts, each the same distance from both nests, moved to the nearest open ground.
-    const pits = [...(M.pit || []), ...M.beetle], both = p => [p, { x: WORLD.w - p.x, y: WORLD.h - p.y }];
+    const side = this.rand() < 0.5 ? 1 : -1, away = 400 + this.rand() * 170, both = p => [p, { x: WORLD.w - p.x, y: WORLD.h - p.y }];
     for (let i = 0; i < 400; i++) {
-      const s = 15 * sqrt(i), p = { x: 1423 + cos(i * 2.39996) * s, y: 1225 + sin(i * 2.39996) * s };
-      if (both(p).some(q => this.land(q) === STREAM || (this.hot && terrain(this.map).fords.some(f => hypot(f[0] - q.x, f[1] - q.y) < f[2] + 60)) || this.rocks.some(k => dist(k, q) < k.r + 48) || this.foods.some(f => dist(f, q) < f.r + 45) || pits.some(([x, y]) => hypot(x - q.x, y - q.y) < 150 || hypot(WORLD.w - x - q.x, WORLD.h - y - q.y) < 150))) continue;
+      const s = 15 * sqrt(i), p = { x: LAIR.x + 0.464 * away * side + cos(i * 2.39996) * s, y: LAIR.y + 0.886 * away * side + sin(i * 2.39996) * s };
+      if (both(p).some(q => this.land(q) === STREAM || (this.hot && terrain(this.map).fords.some(f => hypot(f[0] - q.x, f[1] - q.y) < f[2] + 60)) || this.rocks.some(k => dist(k, q) < k.r + 48) || this.foods.some(f => dist(f, q) < f.r + 45) || q.y < 90 || q.y > WORLD.h - 90 || W.beetle.some(b => dist(b, q) < 170) || (M.spider && dist(W.lair, q) < 270))) continue;
       for (const q of both(p)) this.posts.push({ ...q, owner: null, by: null, t: 0 }); break;
     }
+    const trap = M.ice ? 'hole' : 'flytrap'; for (const [x, y] of M.snap || []) { const p = this.nestle(trap, { x, y }); pair(block, p.x, p.y, SNAP[trap].body, trap); this.snapL = null; }
+    this.sprout();
+    for (const [x, y] of M.pit || []) W.pit.push(this.nestle('pit', { x, y }));
+    for (const [i, [x, y]] of (M.gas || []).entries()) { const p = this.nestle('gas', { x, y }); pair((vx, vy) => this.vents.push({ x: vx, y: vy, i }), p.x, p.y); }
+    for (const [x, y] of M.dragon || []) W.dragon.push(this.nestle('dragon', { x, y }));
+  }
+
+  // A free spot for something wild, on the player's half; the rival's half gets the same one mirrored. spare: where it goes if nothing fits.
+  nestle(kind, spare) {
+    const M = MAPS[this.map], S = SETTLE[kind], [me, foe] = this.colonies, W = this.seats, dry = [landOf(this.map, false), landOf(this.map, true)], flip = p => ({ x: WORLD.w - p.x, y: WORLD.h - p.y });
+    // The ways armies march. Whatever bites everyone who passes stays off them.
+    const ways = S.road ? [[me, foe], [me, FLANK], [FLANK, foe], [me, flip(FLANK)], [flip(FLANK), foe]] : [];
+    const wild = [...W.beetle, ...W.pit, ...W.dragon, ...this.vents].flatMap(q => [q, flip(q)]), snaps = this.snaps();
+    for (let i = 0; i < 2500; i++) {
+      let p;
+      if (kind === 'lair') { const t = (this.rand() - 0.5) * 2 * (M.mantis ? 170 : 360), u = (this.rand() - 0.5) * 220; p = { x: LAIR.x + 0.464 * t + 0.886 * u, y: LAIR.y + 0.886 * t - 0.464 * u }; }
+      else if (kind === 'hole' && i < 1500) { const all = terrain(this.map).ice, [x, y, r] = all[floor(this.rand() * all.length)], a = this.rand() * PI * 2, d = sqrt(this.rand()) * (r - S.r - 14); p = { x: x + cos(a) * d, y: y + sin(a) * d }; }
+      else p = { x: 90 + this.rand() * (WORLD.w - 180), y: 90 + this.rand() * (WORLD.h - 180) };
+      const near = dist(p, me), far = dist(p, foe); if (near < S.home || far < S.home || (kind !== 'lair' && near > far) || (kind !== 'lair' && dist(p, flip(p)) < 260)) continue;
+      if (dry.some(G => [0, 1, 2, 3, 4, 5, 6, 7, 8].some(k => { const l = G[cellOf(p.x + (k ? cos(k * PI / 4) * S.r : 0), p.y + (k ? sin(k * PI / 4) * S.r : 0))]; return l === STREAM || (l === HIGH && !S.up); }))) continue;
+      if (this.rocks.some(k => dist(k, p) < k.r + S.r + S.gap) || this.foods.some(f => min(dist(f, p), dist(f, flip(p))) < f.r + S.food) || this.posts.some(q => dist(q, p) < S.post)) continue;
+      if (snaps.some(k => dist(k, p) < k.r + S.r + 60) || wild.some(q => dist(q, p) < S.apart) || (kind !== 'lair' && M.biscuit && min(dist(W.lair, p), dist(W.lair, flip(p))) < S.apart) || [FLANK, flip(FLANK)].some(q => dist(q, p) < S.r + 90)) continue;
+      if (ways.some(([a, b]) => { const n = dist(a, b), t = clamp(((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (n * n), 0, 1); return hypot(a.x + (b.x - a.x) * t - p.x, a.y + (b.y - a.y) * t - p.y) < S.road; })) continue;
+      return p;
+    }
+    this.stuck = (this.stuck || 0) + 1; return { x: spare.x, y: spare.y };
   }
 
   // Guards stand beside the best food.
   guards() {
-    const M = MAPS[this.map]; for (const [x, y] of M.pit || []) { this.wild('antlion', x, y, 0, 0); this.wild('antlion', WORLD.w - x, WORLD.h - y, 0, 0); }
-    this.spider = M.spider ? this.wild(M.mantis ? 'mantis' : 'spider', LAIR.x, LAIR.y, 0, -70) : null;
-    for (const [x, y] of M.dragon || []) { this.wild('dragon', x, y, 60, 0); this.wild('dragon', WORLD.w - x, WORLD.h - y, -60, 0); }
-    for (const [x, y] of M.beetle) { this.wild('beetle', x, y, -52, -30); this.wild('beetle', WORLD.w - x, WORLD.h - y, 52, 30); }
+    const M = MAPS[this.map], W = this.seats; for (const { x, y } of W.pit) { this.wild('antlion', x, y, 0, 0); this.wild('antlion', WORLD.w - x, WORLD.h - y, 0, 0); }
+    this.spider = M.spider ? this.wild(M.mantis ? 'mantis' : 'spider', W.lair.x, W.lair.y, 0, -70) : null;
+    for (const { x, y } of W.dragon) { this.wild('dragon', x, y, 60, 0); this.wild('dragon', WORLD.w - x, WORLD.h - y, -60, 0); }
+    for (const { x, y } of W.beetle) { this.wild('beetle', x, y, -52, -30); this.wild('beetle', WORLD.w - x, WORLD.h - y, 52, 30); }
   }
 
   plant() { for (const [x, y, n] of MAPS[this.map].leaf || []) { this.addFood('leaf', x, y, n * LEAF.big); this.addFood('leaf', WORLD.w - x, WORLD.h - y, n * LEAF.big); } }
@@ -355,12 +382,12 @@ export class Game {
     const p = this.spot(), T = this.trouble = { kind, x: p.x, y: p.y, from: this.time, next: this.time + TROUBLE.warn, left: [] };
     if (kind === 'glass') T.until = this.time + TROUBLE.warn + GLASS.lasts;
     else if (kind === 'steps') {
-      // One walk between the two free corners, passing the middle to one side or the other.
-      const s = this.rand() < 0.5 ? 1 : -1, off = (this.rand() - 0.5) * 320; T.a = atan2(1680 * s, 880 * s);
-      for (let i = -6; i <= 6; i++) { const w = i * STEPS.stride * s, side = off + (i % 2 ? 38 : -38), q = { x: LAIR.x + 0.464 * w + 0.886 * side, y: LAIR.y + 0.886 * w - 0.464 * side, foot: i % 2 ? 1 : -1 }; if (this.exposed(q)) T.left.push(q); }
+      // One walk across the open ground, along a new line each time.
+      const s = this.rand() < 0.5 ? 1 : -1, off = (this.rand() - 0.5) * 420, w0 = 1.088 + (this.rand() - 0.5) * 0.8, cx = cos(w0), cy = sin(w0); T.a = atan2(cy * s, cx * s);
+      for (let i = -6; i <= 6; i++) { const w = i * STEPS.stride * s, side = off + (i % 2 ? 38 : -38), q = { x: LAIR.x + cx * w + cy * side, y: LAIR.y + cy * w - cx * side, foot: i % 2 ? 1 : -1 }; if (this.exposed(q)) T.left.push(q); }
       Object.assign(T, { x: T.left[0].x, y: T.left[0].y });
     } else if (kind === 'bird') { const s = floor(this.rand() * 2); T.left = Array.from({ length: BIRD.dives }, (_, i) => i + s); }
-    else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : BURST.count }, (_, i) => i); if (kind === 'snow') Object.assign(T, this.rand() < 0.5 ? { x: 800, y: 150 } : { x: 1600, y: 1530 }); }
+    else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : BURST.count }, (_, i) => i); if (kind === 'snow') { let q; for (let i = 0; i < 30; i++) { const x = 640 + this.rand() * 620, y = 150 + this.rand() * 120; q = this.rand() < 0.5 ? { x, y } : { x: WORLD.w - x, y: WORLD.h - y + 60 }; q.y = min(q.y, 1530); if (this.rocks.every(k => dist(k, q) > k.r + 70)) break; } Object.assign(T, q); } }
     this.emit('trouble', T, { what: kind });
   }
   // The next footstep, snowball or burst. Snowballs and bursts look for ants of each colony in turn.
@@ -628,7 +655,7 @@ export class Game {
     if (MAPS[this.map].wasps && !((this.raining() || this.dark) && this.raidT <= RAID.warn && !this.raidFrom)) this.runRaid(dt);
     if (MAPS[this.map].centipede && this.time >= this.crawlAt) {
       this.crawlAt = this.time + CROSSING.every; const x = 700 + this.rand() * 1000, up = this.rand() < 0.5, a = this.spawn('centipede', WILD, x, up ? 12 : WORLD.h - 12);
-      a.a = up ? PI / 2 : -PI / 2; a.exit = { x: WORLD.w - x, y: up ? WORLD.h - 10 : 10 }; a.stay = CROSSING.stay; a.tail = Array.from({ length: 10 }, () => [a.x, a.y]); this.emit('centipede', a, {});
+      a.a = up ? PI / 2 : -PI / 2; a.exit = { x: 700 + this.rand() * 1000, y: up ? WORLD.h - 10 : 10 }; a.stay = CROSSING.stay; a.tail = Array.from({ length: 10 }, () => [a.x, a.y]); this.emit('centipede', a, {});
     }
     if (MAPS[this.map].trouble) this.runTrouble(dt);
     this.runGas(); this.runLeapers(); this.runDrift(dt); this.flow(dt); this.runTreats(dt); this.runSnaps();
@@ -1213,8 +1240,8 @@ export class Game {
   // ---------- saving ----------
   // Plain data only. Ants choose their targets again after loading, which takes a moment.
   save() {
-    const { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles } = this;
-    return { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, rand: this.rand.state(), spider: this.spider?.id,
+    const { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents } = this;
+    return { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, rand: this.rand.state(), spider: this.spider?.id,
       ants: this.ants.map(a => ({ ...a, target: null })), rocks: this.rocks,
       colonies: this.colonies.map(c => ({ ...c, visible: 0, trail: 0, explored: [...c.explored].join('') })) };
   }
@@ -1223,6 +1250,7 @@ export class Game {
     const g = new Game({ map: d.map, kinds: d.colonies.map(c => c.kind) }), { rand, spider, colonies, ...rest } = d;
     if (g.snaps().length && !rest.rocks.some(k => SNAP[k.kind])) delete rest.rocks; // saved before there were any
     for (const k of ['driftAt', 'treatAt', 'turns', 'jumps', 'jumpAt', 'drops', 'puddles']) if (rest[k] === undefined) delete rest[k];
+    if (!rest.vents) rest.vents = (MAPS[d.map].gas || []).flatMap(([x, y], i) => [{ x, y, i }, { x: WORLD.w - x, y: WORLD.h - y, i }]); // saved when vents had fixed places
     Object.assign(g, rest); g.snapL = null; g.rand.set(rand); g.shots = []; g.events = [];
     g.colonies.forEach((c, i) => { const { visible, trail, explored, ...own } = colonies[i]; own.research = { ...c.research, ...own.research }; own.stats = { ...c.stats, ...own.stats }; Object.assign(c, own); c.explored = Uint8Array.from(explored, Number); });
     if (!g.foods.some(f => f.kind === 'leaf')) g.plant(); // a match saved before there were leaves

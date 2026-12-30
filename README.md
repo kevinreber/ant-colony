@@ -59,7 +59,8 @@ npm run build      # pack everything into dist/ant-colony.html
 - On the ice field, ants run faster but slide, and it snows instead of raining.
 - The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - You only see what your ants see.
-- A spider or a mantis guards the biggest meal, in the middle of most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
+- Creatures, traps, gas vents and aphid farms settle somewhere new each match. They come in fair pairs, one for each side, and never close to a home nest.
+- A spider or a mantis guards the biggest meal, midway between the nests on most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.
 
 ## Where things are

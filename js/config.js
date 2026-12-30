@@ -185,6 +185,17 @@ export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seed
 // When a treat lands in the middle ground, about as far from one nest as the other.
 export const TREAT = { first: 130, every: 105, spread: 25, most: 2, even: 240 };
 // Things that never move but snatch an ant that comes within reach. wind: the warning. rest: how long a meal lasts. miss: the wait after an empty snap.
+// How each wild thing picks its spot. home: least distance from a home nest. r: its own size. gap: clear ground to the next rock.
+// food, post, apart: least distance from food, aphid farms and other wild things. road: how far it keeps off the ways armies march. up: may live on a hill.
+export const SETTLE = {
+  lair: { home: 520, r: 50, gap: 30, food: 178, post: 0, apart: 0, up: true },
+  beetle: { home: 470, r: 34, gap: 30, food: 130, post: 170, apart: 300, up: true },
+  flytrap: { home: 420, r: 22, gap: 50, food: 95, post: 165, apart: 170, road: 105 },
+  hole: { home: 420, r: 34, gap: 50, food: 95, post: 165, apart: 170 },
+  pit: { home: 420, r: 72, gap: 6, food: 82, post: 180, apart: 200 },
+  gas: { home: 460, r: 40, gap: 12, food: 75, post: 200, apart: 220 },
+  dragon: { home: 620, r: 40, gap: 0, food: 150, post: 200, apart: 260, up: true },
+};
 export const SNAP = {
   hole:    { body: 34, reach: 80, wind: 0.65, rest: 10, miss: 2.5, dmg: 95 },
   flytrap: { body: 20, reach: 64, wind: 0.75, rest: 14, miss: 2.5, dmg: 95, hp: 460 }, // fighters can bring a flytrap down, though not a fish
@@ -225,3 +236,5 @@ export const LEVELS = {
   tough:  { name: 'Tough',  gather: 0.92, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, traps: 4, study: 4, nests: 1, allies: { bee: 2, bomber: 1, rhino: 1, weaver: 1, fly: 2, flutter: 1 } },
   hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, traps: 7, study: 10, nests: 2, allies: { bee: 3, bomber: 2, rhino: 3, weaver: 2, champion: 1, fly: 4, flutter: 2 } },
 };
+// Rival armies go around the middle by this point or the one opposite.
+export const FLANK = { x: 660, y: 420 };

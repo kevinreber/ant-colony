@@ -72,7 +72,7 @@ const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, n
 // The chosen map in full, with what to expect there.
 const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts' };
 function risks(k) { const M = MAPS[k]; return [M.gas && 'Poison gas', M.dragon && 'Fire dragonflies', M.leapers && 'Lava centipedes', M.trouble && RISKS[M.trouble], M.birds && 'Birds', M.snap && (M.ice ? 'Fish' : 'Flytraps'), M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
-const mapWords = () => { const L = risks(field); return `<h3>${MAP_NAMES[field]}</h3><p>${MAP_ABOUT[field]}</p><p class="risks">${L.length ? `<b>Watch for</b>${L.map(r => `<span>${r}</span>`).join('')}` : '<span>No dangers</span>'}</p>`; };
+const mapWords = () => { const L = risks(field); return `<h3>${MAP_NAMES[field]}</h3><p>${MAP_ABOUT[field]}</p><p class="risks">${L.length ? `<b>Watch for</b>${L.map(r => `<span>${r}</span>`).join('')}` : '<span>No dangers</span>'}</p>${MAPS[field].calm ? '' : '<p>Creatures and hazards settle somewhere new each match, never beside a home nest.</p>'}`; };
 const previews = {};
 function showMap() {
   const c = $('mapview'); if (!c) return; $('mapabout').innerHTML = mapWords();
