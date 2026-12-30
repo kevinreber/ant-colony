@@ -11,10 +11,10 @@ export function turning(winner, loser) {
   return (i + 1) * EVERY;
 }
 
-// Both lines as a small drawing. at: a time to mark. names and colors: yours first.
+// Every colony's line as a small drawing. at: a time to mark. names and colors: yours first.
 export function graph(lines, total, at, names, colors) {
-  const W = 600, H = 170, top = 16, base = 146, most = Math.max(60, ...lines[0], ...lines[1]), x = t => 4 + t / Math.max(EVERY, total) * (W - 8), y = v => base - v / most * (base - top);
+  const W = 600, H = 170, top = 16, base = 146, most = Math.max(60, ...lines.flat()), x = t => 4 + t / Math.max(EVERY, total) * (W - 8), y = v => base - v / most * (base - top);
   const path = l => l.map((v, i) => `${i ? 'L' : 'M'}${x(i * EVERY).toFixed(1)} ${y(v).toFixed(1)}`).join('') || 'M0 0';
   const step = [60, 120, 300, 600, 1200].find(s => total / s <= 6) || 1800, marks = []; for (let t = step; t < total - step * 0.3; t += step) marks.push(t);
-  return `<figure class="graph"><figcaption><b>Army strength</b>${names.map((n, i) => `<span style="--c:${colors[i]}">${n}</span>`).join('')}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How strong each army was over the match"><path d="M4 ${base}H${W - 4}" stroke="#6b5334"/>${marks.map(t => `<path d="M${x(t).toFixed(1)} ${top}V${base}" stroke="#4a3823"/><text x="${x(t).toFixed(1)}" y="${H - 6}" text-anchor="middle">${t / 60} min</text>`).join('')}${at ? `<path d="M${x(at).toFixed(1)} ${top - 8}V${base}" stroke="#f0cd7c" stroke-width="2" stroke-dasharray="5 5"/>` : ''}${[1, 0].map(i => `<path d="${path(lines[i])}" fill="none" stroke="#15100b" stroke-width="6" stroke-linejoin="round"/><path d="${path(lines[i])}" fill="none" stroke="${colors[i]}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}</svg></figure>`;
+  return `<figure class="graph"><figcaption><b>Army strength</b>${names.map((n, i) => `<span style="--c:${colors[i]}">${n}</span>`).join('')}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="How strong each army was over the match"><path d="M4 ${base}H${W - 4}" stroke="#6b5334"/>${marks.map(t => `<path d="M${x(t).toFixed(1)} ${top}V${base}" stroke="#4a3823"/><text x="${x(t).toFixed(1)}" y="${H - 6}" text-anchor="middle">${t / 60} min</text>`).join('')}${at ? `<path d="M${x(at).toFixed(1)} ${top - 8}V${base}" stroke="#f0cd7c" stroke-width="2" stroke-dasharray="5 5"/>` : ''}${lines.map((_, i) => lines.length - 1 - i).map(i => `<path d="${path(lines[i])}" fill="none" stroke="#15100b" stroke-width="6" stroke-linejoin="round"/><path d="${path(lines[i])}" fill="none" stroke="${colors[i]}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}</svg></figure>`;
 }

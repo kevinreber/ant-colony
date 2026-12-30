@@ -5,7 +5,7 @@ import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
 import { RivalAI } from '../js/ai.js';
-import { FLANK, WORLD } from '../js/config.js';
+import { FLANK, WILD, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
 import { offer, starsFor } from '../js/campaign.js';
 import { SCENES, LASTS, stage, feed } from '../js/title.js';
@@ -379,7 +379,7 @@ test('a gnome is a statue until ants come close, warns before each swing, and a 
 });
 test('on the volcano webs, fairy dust and gnome shovels burn, and on the ice they freeze', () => {
   const make = map => { const g = new Game({ map, seed: 4 }); g.troubleAt = g.raidT = g.crawlAt = g.wetAt = g.jumpAt = 1e9; g.snapL = []; g.vents = []; g.colonies.forEach(c => { c.gather = 0; }); return g; }, still = a => { a.maxHp = a.hp = 900; a.order = { kind: 'hold', x: a.x, y: a.y }; return a; };
-  let g = make('lava'); const p = g.spider; g.ants = [p]; const v = still(g.spawn('worker', 0, p.x + 90, p.y)); let web = false; for (let i = 0; i < 90; i++) { g.step(STEP); web ||= g.webs.some(w => w.fire && w.team === 2); } assert.ok(web);
+  let g = make('lava'); const p = g.spider; g.ants = [p]; const v = still(g.spawn('worker', 0, p.x + 90, p.y)); let web = false; for (let i = 0; i < 90; i++) { g.step(STEP); web ||= g.webs.some(w => w.fire && w.team === WILD); } assert.ok(web);
   g = make('lava'); g.ants = []; const own = still(g.spawn('soldier', 0, 900, 1000)), foe = still(g.spawn('soldier', 1, 900, 1060)); g.webs.push({ x: 900, y: 1030, team: 0, fire: true, until: g.time + 5 }); own.nap = foe.nap = 1e9; g.smoulder(1); assert.equal(own.hp, 900); assert.ok(foe.hp < 900);
   for (const map of ['lava', 'ice']) {
     g = make(map); const f = g.ants.find(a => a.type === 'fairy'); g.ants = [f]; const w = still(g.spawn('soldier', 0, f.x + 80, f.y)); let iced = false; for (let i = 0; i < 300; i++) { g.step(STEP); iced ||= w.iced > g.time; } assert.ok(w.dusty > 0); assert.equal(iced, map === 'ice'); assert.equal(w.hp < 900, map === 'lava');
@@ -472,8 +472,8 @@ test('each booby trap does its job on enemies only, stays hidden until close, an
 });
 test('nobody on foot walks through rocks, food or towers, except spiders', () => {
   const g = new Game({ map: 'patch' }); g.ants = []; g.raidT = g.treatAt = g.troubleAt = g.crawlAt = 1e9; g.foods = []; const f = g.addFood('cookie', 700, 1100), k = g.rocks.find(q => q.kind !== 'flytrap'); const cross = (type, team, o) => { const a = g.spawn(type, team, o.x - 110, o.y + 4); let near = 1e9; for (let i = 0; i < 600; i++) { a.ox = a.x; a.oy = a.y; g.time += STEP; g.go(a, o.x + 130, o.y + 4, STEP); g.separate(); near = Math.min(near, Math.hypot(a.x - o.x, a.y - o.y)); } const there = a.x > o.x + 100; g.ants = []; return [near, there]; };
-  for (const [type, team] of [['soldier', 0], ['worker', 1], ['beetle', 2], ['rhino', 0]]) for (const o of [f, k]) { const [near, there] = cross(type, team, o); assert.ok(near > o.r * 0.84 + UNITS[type].r - 4, `${type} ${near}`); assert.ok(there, `${type} got round`); }
-  for (const [type, team] of [['spider', 2], ['weaver', 0]]) { const [near, there] = cross(type, team, k); assert.ok(near < 15 && there, `${type} climbs`); } assert.ok(g.perch(k.x, k.y, 26) > 15); assert.equal(g.perch(k.x + 300, 60, 26), 0);
+  for (const [type, team] of [['soldier', 0], ['worker', 1], ['beetle', WILD], ['rhino', 0]]) for (const o of [f, k]) { const [near, there] = cross(type, team, o); assert.ok(near > o.r * 0.84 + UNITS[type].r - 4, `${type} ${near}`); assert.ok(there, `${type} got round`); }
+  for (const [type, team] of [['spider', WILD], ['weaver', 0]]) { const [near, there] = cross(type, team, k); assert.ok(near < 15 && there, `${type} climbs`); } assert.ok(g.perch(k.x, k.y, 26) > 15); assert.equal(g.perch(k.x + 300, 60, 26), 0);
 });
 test('a spider crouches, leaps and lands a hard bite, but misses whoever moves away', () => {
   const set = () => { const g = new Game({ map: 'meadow' }); g.ants = []; g.raidT = g.treatAt = g.troubleAt = g.crawlAt = 1e9; const s = g.spawn('weaver', 0, 520, 1100), t = g.spawn('soldier', 1, 640, 1100); s.ready = 1e9; t.hp = t.maxHp = 500; t.order = { kind: 'hold', x: 640, y: 1100 }; g.command(0, [s.id], { targetId: t.id }); return [g, s, t]; };
@@ -484,7 +484,7 @@ test('a spider crouches, leaps and lands a hard bite, but misses whoever moves a
 test('the volcano: gas poisons and scares workers off, dragonflies breathe fire, and centipedes leap from the lava', () => {
   const make = () => { const g = new Game({ map: 'lava' }); g.ants = []; g.raidT = g.treatAt = g.troubleAt = g.crawlAt = g.jumpAt = 1e9; g.wetAt = 1e9; return g; }; let g = make(); const v = g.vents[0]; assert.equal(g.vents.length, 6); g.time = 61; while (g.fumes(v) !== 2) g.time += 0.5;
   const s = g.spawn('soldier', 0, v.x, v.y), dug = g.spawn('soldier', 0, v.x + 20, v.y); s.order = { kind: 'hold', x: v.x, y: v.y }; dug.order = { kind: 'dug', x: dug.x, y: dug.y, at: g.time - 5 }; run(g, 3); assert.ok(s.sick > g.time && s.hp < s.maxHp && !dug.sick); assert.ok(g.guarded(v)); assert.equal(g.fumes(v), g.fumes(g.vents[1]));
-  g = make(); g.time = 1; const d = g.spawn('dragon', 2, 1020, 650); d.lair = { x: 1020, y: 650 }; d.rest = d.lair; const t = g.spawn('major', 0, 1120, 700); t.order = { kind: 'hold', x: 1120, y: 700 }; let fire = false; for (let i = 0; i < 150; i++) { g.step(STEP); fire ||= !!d.fire; } assert.ok(fire && t.hp < t.maxHp - 12); t.hp = 0; run(g, 20); assert.ok(Math.hypot(d.x - 1020, d.y - 650) < 150);
+  g = make(); g.time = 1; const d = g.spawn('dragon', WILD, 1020, 650); d.lair = { x: 1020, y: 650 }; d.rest = d.lair; const t = g.spawn('major', 0, 1120, 700); t.order = { kind: 'hold', x: 1120, y: 700 }; let fire = false; for (let i = 0; i < 150; i++) { g.step(STEP); fire ||= !!d.fire; } assert.ok(fire && t.hp < t.maxHp - 12); t.hp = 0; run(g, 20); assert.ok(Math.hypot(d.x - 1020, d.y - 650) < 150);
   g = make(); const { streams } = terrain('lava'), [x, y] = streams[0][14], near = Array.from({ length: 30 }, (_, i) => { const a = g.spawn('major', 0, x - 65 - i % 3 * 22, y - 100 + (i / 3 | 0) * 24); a.order = { kind: 'hold', x: a.x, y: a.y }; return a; }); g.jumpAt = 0; g.step(STEP); assert.equal(g.jumps.length, 1); assert.ok(g.jumps[0].prey); g.jumpAt = 1e9; const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.jumps.length, 1); run(g, 4); assert.equal(g.jumps.length, 0); assert.ok(near.some(a => a.hp < a.maxHp));
   const G = new Game({ map: 'lava' }); assert.equal(G.ants.filter(a => a.type === 'dragon').length, 2); for (const c of G.colonies) for (const l of streams) assert.ok(l.every(p => Math.hypot(p[0] - c.x, p[1] - c.y) > 380)); for (const f of G.foods) assert.notEqual(G.land(f), 2, f.kind);
 });
@@ -578,4 +578,44 @@ test('exploding ants burst in a crowd, on buildings and on command, and early at
 test('research makes exploding ants reach further', () => {
   const hit = lv => { const [g, c] = ready(); g.ants = []; g.foods = []; g.snapL = []; g.builds = []; c.research.blast = lv; const p = g.spawn('popper', 0, 600, 896), foes = [100, 135, 158, 190].map(d => { const a = g.spawn('soldier', 1, 600 + d, 896); a.order = { kind: 'hold', x: a.x, y: a.y }; a.hp = a.maxHp = 500; return a; }); g.move(0, 'boom', [p.id]); run(g, 0.8); return foes.filter(a => a.hp < 500).length; };
   assert.deepEqual([0, 1, 2].map(hit), [1, 2, 3]); const [g, c] = ready(); c.age = 0; assert.match(g.learn(0, 'blast'), /mound/); c.age = 1; assert.equal(g.learn(0, 'blast'), '');
+});
+
+const crowd = (o = {}) => new Game({ kinds: ['black', 'red', 'fire', 'termite'], ...o });
+
+test('with three or four colonies every map is a square that is equally fair from each corner', () => {
+  const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (const map of Object.keys(MAPS)) for (const seed of [1, 2, 3]) {
+    const g = crowd({ map, seed }), W = WORLD.w, note = `${map} ${seed}`, turns = p => [p, { x: W - p.y, y: p.x }, { x: W - p.x, y: W - p.y }, { x: p.y, y: W - p.x }]; assert.equal(WORLD.h, W); assert.equal(g.stuck || 0, 0, note);
+    assert.equal(new Set(g.colonies.map(c => `${c.x < W / 2},${c.y < W / 2}`)).size, 4, `${note}: a nest in every corner`);
+    for (const a of g.rocks) { assert.ok(turns(a).every(q => g.rocks.some(k => d(k, q) < 2)), `${note}: a block without its twins`); assert.ok(g.colonies.every(c => d(a, c) > a.r + 60), note); for (const b of g.rocks) if (a !== b) assert.ok(d(a, b) > a.r + b.r + 45, `${note}: blocks too close ${a.x},${a.y}`); }
+    for (const f of g.foods) { assert.ok(turns(f).every(q => g.foods.some(k => k.kind === f.kind && d(k, q) < 2)), `${note}: food without its twins`); assert.ok(g.rocks.every(k => d(k, f) > k.r + f.r), `${note}: food under a block`); assert.notEqual(g.land(f), 2, `${note}: food in a stream`); }
+    for (const a of g.ants.filter(a => a.lair)) assert.ok(g.colonies.every(c => d(c, a.lair) > 400), `${note}: ${a.type} near a nest`);
+    if (seed === 1) for (let x = 10; x < W; x += 40) for (let y = 10; y < W; y += 40) { const k = g.land({ x, y }); assert.ok(turns({ x, y }).every(q => g.land(q) === k), `${note}: ground differs at ${x},${y}`); }
+  }
+  const three = new Game({ kinds: ['black', 'red', 'fire'] }); assert.equal(three.colonies.length, 3); assert.equal(WORLD.w, WORLD.h);
+});
+
+const slay = (g, id, team) => { const c = g.colonies[id]; c.fled = true; g.hurt(c, 1e6, { team, type: 'soldier', x: c.x, y: c.y }); g.step(STEP); };
+
+test('a fallen rival leaves food and the match goes on, until one colony is left or the player falls', () => {
+  const g = crowd(); run(g, 5); const food = g.foods.length; slay(g, 2, 3);
+  assert.equal(g.winner, null); assert.ok(g.colonies[2].dead); assert.ok(!g.ants.some(a => a.team === 2)); assert.ok(g.foods.length > food, 'its stores are left behind');
+  run(g, 20); assert.ok(!g.ants.some(a => a.team === 2), 'nothing hatches there again'); slay(g, 1, 0); assert.equal(g.winner, null); slay(g, 3, 0); assert.equal(g.winner, 0);
+  const h = crowd(); run(h, 5); slay(h, 0, 2); assert.equal(h.winner, 2, 'whoever takes your nest wins');
+});
+
+test('three rivals march on each other as well as on the player', () => {
+  const g = crowd({ seed: 1 }), ais = [1, 2, 3].map(i => new RivalAI(g, i, 'normal')), on = new Set();
+  for (let i = 0; i < 480 / STEP && g.winner === null; i++) { for (const a of ais) a.step(STEP); g.step(STEP); for (const e of g.events) if (e.kind === 'march') { assert.notEqual(e.team, e.on); on.add(e.on === 0 ? 'you' : 'each other'); } g.events.length = 0; }
+  assert.equal(on.size, 2);
+});
+
+test('a match with four colonies survives a save, also after one fell', () => {
+  const g = crowd({ seed: 3, map: 'lava' }); run(g, 60, ...[0, 1, 2, 3].map(i => new RivalAI(g, i))); slay(g, 3, 1); const h = Game.load(JSON.parse(JSON.stringify(g.save())));
+  assert.equal(h.colonies.length, 4); assert.ok(h.colonies[3].dead); assert.equal(h.size, 'four'); assert.deepEqual(h.colonies.map(c => [c.x, c.y, c.seat]), g.colonies.map(c => [c.x, c.y, c.seat])); assert.equal(h.ants.length, g.ants.length); run(h, 30, new RivalAI(h, 1)); assert.ok(h.time > g.time + 29);
+});
+
+test('a match saved when wild creatures were side 2 still has them wild', () => {
+  const g = new Game({ map: 'patch' }), s = JSON.parse(JSON.stringify(g.save())); delete s.wild; for (const k of [...s.ants, ...s.rocks]) if (k.team === WILD) k.team = 2; for (const c of s.colonies) delete c.seat;
+  const h = Game.load(s), n = q => q.ants.filter(a => a.team === WILD).length; assert.ok(n(g) > 0); assert.equal(n(h), n(g)); run(h, 20, new RivalAI(h, 0), new RivalAI(h, 1)); assert.ok(h.time > 19);
 });
