@@ -59,6 +59,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - On the ice field, ants run faster but slide, and it snows instead of raining.
 - At the pond, fish leap at ants near the water's edge just after it ripples, and frogs on the bank catch bugs with their tongues.
 - Garden gnomes in the vegetable patch and on the great lawn stand like statues until an ant comes close, then chase it and swing a shovel at a marked spot. Fairies in the meadow and at the pond shake dust over ants, which halves their speed for a few seconds.
+- On the volcano, spiders spin burning webs, fairies shake out embers that slow and burn, and a gnome's shovel leaves hot coals. On the ice, fairies freeze ants to the spot for a moment, and a gnome's shovel chills whoever it hits.
 - The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - On the moon everyone walks faster in the low gravity. Pairs of poles spark across the paths, robots fire lasers along a line they show first, and aliens blink to the far side of their prey.
 - You only see what your ants see.

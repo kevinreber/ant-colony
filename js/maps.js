@@ -73,14 +73,14 @@ export const MAPS = {
     food: [...HOME, [860, 960, 'seeds'], [420, 510, 'berry'], [700, 260, 'seeds'], [1230, 1230, 'berry']],
     leaf: [[530, 910, 260], [740, 1300, 320], [1330, 1090, 700]],
     snap: [[690, 960], [1086, 718], [902, 1400]],
-    treats: ['icepop', 'cookie'],
+    treats: ['icepop', 'cookie'], gnome: [[1040, 940]], fairy: [[900, 780]],
     beetle: [[1040, 1300]],
   },
   lava: {
     trouble: ['burst'], theme: { base: '#a87867', light: '214,162,140', dark: '66,36,42', grit: ['#7d5148', '#c79885', '#6a433f', '#d9ae9b', '#8c5b50'], litter: 'ash', grass: 0, blades: ['#4a3432', '#6b4a44', '#382625', '#7e5950'], bare: true }, spider: true, biscuit: true,
     weather: 'lava', showers: true, hill: [[450, 850, 110]], stream: [[1200, 800], [1085, 970], [1055, 1140], [1085, 1310], [1110, 1470], [1100, 1620]], ford: [[1200, 800, 110], [1060, 1205, 66], [1110, 1520, 58], [936, 842, 60], [868, 1372, 58]],
     more: [[[1085, 970], [980, 895], [895, 785], [850, 655]], [[1085, 1310], [1000, 1325], [900, 1350], [805, 1405], [725, 1480]]],
-    gas: [[800, 850], [945, 1235], [1305, 1265]], dragon: [[1020, 650]], leapers: true,
+    gas: [[800, 850], [945, 1235], [1305, 1265]], dragon: [[1020, 650]], leapers: true, gnome: [[1290, 1330]], fairy: [[760, 760]],
     block: [[760, 1010, 66, 'magma'], [620, 690, 58, 'basalt'], [950, 560, 64, 'basalt'], [850, 1270, 50, 'basalt'], [250, 760, 45, 'basalt'], [900, 270, 58, 'magma'], [1260, 1150, 52, 'basalt']],
     food: [...HOME, [920, 1120, 'seeds'], [420, 520, 'berry'], [770, 520, 'seeds'], [1250, 1400, 'berry'], [1180, 1010, 'berry']],
     leaf: [[530, 910, 260], [740, 1230, 320], [1300, 1040, 700]],
@@ -106,8 +106,8 @@ export const MAP_ABOUT = {
   patch: 'Rows of cabbages make narrow lanes. A few walls and towers can hold off a big army, until someone comes along with the bug spray. And did that gnome just move?',
   pond: 'A pond fills the center, so armies march around it. Guard the stony crossings, and mind the fish and frogs near the bank.',
   lawn: 'Wide open grass with a praying mantis in the middle. Listen for the lawn mower, and get off its path.',
-  ice: 'Ants run faster on the frozen ponds, but they slide. Mind the holes.',
-  lava: 'The hardest map. Lava runs everywhere, vents fill the air with poison gas, and the middle breathes fire. When the volcano rumbles, every crossing but the middle one floods.',
+  ice: 'Ants run faster on the frozen ponds, but they slide. Mind the holes, the frosty gnomes and the fairies who freeze you to the spot.',
+  lava: 'The hardest map. Lava runs everywhere, vents fill the air with poison gas, and the middle breathes fire. Even the spiders, gnomes and fairies burn. When the volcano rumbles, every crossing but the middle one floods.',
   moon: 'Everyone bounces along faster in the low gravity. Robots patrol with lasers, poles spark across the paths, and the locals can blink from place to place.',
 };
 export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetable patch', pond: 'Pond', lawn: 'Great lawn', ice: 'Ice field', lava: 'Volcano', moon: 'The moon' };

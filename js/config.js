@@ -202,6 +202,10 @@ export const MOWER = { speed: 270, half: 62, long: 52, dps: 340, step: 48, shows
 export const GNOME = { wake: 1.2, wind: 0.75, reach: 58, r: 44, dmg: 46, rest: 1.7, sees: 200, nap: 5 };
 // FAIRY: flits after the nearest ants and shakes slowing dust over them. It never hurts anyone.
 export const FAIRY = { wind: 0.7, r: 76, lasts: 4.5, slow: 0.5, rest: 6.5, hover: 60, flee: 2.2 };
+// On the volcano spiders, gnomes and fairies burn; on the ice, gnomes and fairies freeze. web, dust, coals: damage each second.
+// FROST: how long fairy frost holds an ant still, and how long a gnome's icy shovel chills it.
+export const EMBER = { web: 7, webLasts: 8, webRest: 11, dust: 4, coals: 11, coalsR: 38, coalsLast: 3.5 };
+export const FROST = { hold: 1.2, chill: 3.5 };
 // The moon. speed: how much faster everyone walks. FENCE: poles that rest, crackle as a warning, then spark. again: how soon the same ant can be zapped twice.
 // BEAM: a robot shows a red line, then fires along it. BLINK: aliens vanish and turn up beside their prey. UFO: whoever stays in its light too long is gone.
 export const MOON = { speed: 1.12 };

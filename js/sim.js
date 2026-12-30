@@ -1,6 +1,6 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
 import { EVERY } from './recap.js';
-import { GNOME, FAIRY, FLANK, SETTLE, FISH, FROG, ACID, SPRAY, MOWER, MOON, FENCE, BEAM, BLINK, UFO, METEOR, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
+import { EMBER, FROST, GNOME, FAIRY, FLANK, SETTLE, FISH, FROG, ACID, SPRAY, MOWER, MOON, FENCE, BEAM, BLINK, UFO, METEOR, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
 import { MAPS, terrain } from './maps.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
@@ -427,6 +427,14 @@ export class Game {
   }
   // Circles its home, then hovers near whoever comes close and breathes fire at them.
   // A gnome is a statue until it wakes. near: the closest ant on foot that it can see.
+  // Burning webs, and the embers a lava fairy leaves on ants.
+  smoulder(dt) {
+    const L = this.webs.filter(w => w.fire); for (const a of this.ants) {
+      if (a.hp <= 0 || a.order?.kind === 'dug' || (a.type === 'antlion' && this.buried(a))) continue;
+      const w = !this.inAir(a) && L.find(w => w.team !== a.team && dist(w, a) < MOVES.web.r); if (w) { if (!(a.singed > this.time)) this.emit('singed', a, { team: a.team }); a.singed = this.time + 1; this.hurt(a, EMBER.web * dt, { type: 'web', team: w.team }); }
+      if (a.dusty > this.time && a.team < 2) this.hurt(a, EMBER.dust * dt, { type: 'embers', team: WILD });
+    }
+  }
   runGnome(a, dt) {
     const S = a.swing, near = r => { let best = null, bd = r; for (const b of this.ants) if (this.touchable(b) && !this.inAir(b) && !(this.hidden(b) && !this.lit(b, WILD))) { const d = dist(a, b); if (d < bd && dist(b, a.lair) < GUARD.gnome.chase) { bd = d; best = b; } } return best; };
     if (!a.awake) {
@@ -438,7 +446,8 @@ export class Game {
     if (S) {
       if (this.time < S.at) return;
       a.swing = null; a.ready = this.time + GNOME.rest; this.emit('shovel', S, { r: GNOME.r });
-      for (const b of this.ants) if (this.touchable(b) && !this.inAir(b) && dist(b, S) < GNOME.r + b.r * 0.5) this.hurt(b, GNOME.dmg, a); return;
+      for (const b of this.ants) if (this.touchable(b) && !this.inAir(b) && dist(b, S) < GNOME.r + b.r * 0.5) { if (MAPS[this.map].ice) b.chill = this.time + FROST.chill; this.hurt(b, GNOME.dmg, a); }
+      if (this.hot) this.marks.push({ kind: 'coals', x: S.x, y: S.y, r: EMBER.coalsR, from: this.time, at: this.time, until: this.time + EMBER.coalsLast, hit: true }); return;
     }
     if (a.target && (a.target.hp <= 0 || !this.touchable(a.target) || this.inAir(a.target) || dist(a.target, a.lair) > GUARD.gnome.chase)) a.target = null;
     if (a.seekT <= 0) { a.seekT = 0.3; a.target = near(GNOME.sees) || a.target; }
@@ -454,7 +463,7 @@ export class Game {
   runFairy(a, dt) {
     const D = a.shake; if (this.time - a.hurtT < 0.1) { a.shyT = this.time + FAIRY.flee; a.shake = null; }
     if (D && this.time >= D.at) {
-      a.shake = null; a.ready = this.time + FAIRY.rest; this.emit('dust', D, { r: FAIRY.r }); for (const b of this.ants) if (this.touchable(b) && dist(b, D) < FAIRY.r + b.r * 0.5) { b.dusty = this.time + FAIRY.lasts; this.emit('dusted', b, { team: b.team }); }
+      a.shake = null; a.ready = this.time + FAIRY.rest; this.emit('dust', D, { r: FAIRY.r }); for (const b of this.ants) if (this.touchable(b) && dist(b, D) < FAIRY.r + b.r * 0.5) { b.dusty = this.time + FAIRY.lasts; if (MAPS[this.map].ice) b.iced = this.time + FROST.hold; this.emit('dusted', b, { team: b.team }); }
       return;
     }
     if (D) return;
@@ -499,7 +508,7 @@ export class Game {
     else if (kind === 'spray' || kind === 'mower') this.sweep(T, dt);
     else if (kind === 'ufo') this.abduct(T, dt);
     else if (this.time >= T.next && T.left.length) this.drop(T);
-    else if (!T.left.length && !this.marks.some(m => m.kind !== 'mown')) this.endTrouble();
+    else if (!T.left.length && !this.marks.some(m => m.kind !== 'mown' && m.kind !== 'coals')) this.endTrouble();
     for (const m of this.marks) {
       if (!m.hit && this.time >= m.at) {
         m.hit = true; const D = { stomp: STEPS, snowball: SNOW, burst: BURST, bird: BIRD, meteor: METEOR }[m.kind]; this.emit(m.kind, m, {});
@@ -507,6 +516,7 @@ export class Game {
         for (const a of this.ants) if (this.touchable(a) && !(this.inAir(a) && m.kind !== 'stomp') && dist(a, m) < m.r) { if (m.kind === 'snowball') a.chill = this.time + SNOW.chill; this.hurt(a, D.dmg); }
       }
       if (m.kind === 'cloud') for (const a of this.ants) if (this.touchable(a) && dist(a, m) < m.r + a.r * 0.5) { this.hurt(a, SPRAY.dps * dt); a.sick = max(a.sick || 0, this.time + SPRAY.sick); a.sickBy = WILD; if (hand(a.type) && a.order.kind === 'gather') a.flee = max(a.flee, 1.2); }
+      if (m.kind === 'coals') for (const a of this.ants) if (this.touchable(a) && !this.inAir(a) && dist(a, m) < m.r) this.hurt(a, EMBER.coals * dt);
       if (m.hit && m.kind === 'burst') for (const a of this.ants) if (this.touchable(a) && !this.inAir(a) && dist(a, m) < m.r * 0.8) this.hurt(a, BURST.dps * dt);
     }
     this.marks = this.marks.filter(m => m.until > this.time);
@@ -583,7 +593,8 @@ export class Game {
     if (T?.kind === 'ufo' && !T.off && this.time >= T.next) { const out = at(T, UFO.r + 25); if (out) return out; }
     for (const f of this.fences) if (this.sparks(f)) { const dx = a.x - f.x, dy = a.y - f.y, s = dy * cos(f.a) - dx * sin(f.a), l = dx * cos(f.a) + dy * sin(f.a), k = s < 0 ? -1 : 1; if (Math.abs(l) < FENCE.half && Math.abs(s) < FENCE.near + a.r + 10) return { x: a.x - sin(f.a) * 50 * k, y: a.y + cos(f.a) * 50 * k }; }
     if (T?.a0) { const w = T.kind === 'mower' ? MOWER.half : SPRAY.r, dx = a.x - T.a0.x, dy = a.y - T.a0.y, l = dx * cos(T.a) + dy * sin(T.a), s = dy * cos(T.a) - dx * sin(T.a); if (Math.abs(s) < w + a.r + 14 && l > T.went - 90 && l < dist(T.a0, T.b0) + 40) { const o = (s < 0 ? -1 : 1) * (w + 65); return { x: T.a0.x + cos(T.a) * l - sin(T.a) * o, y: T.a0.y + sin(T.a) * l + cos(T.a) * o }; } }
-    for (const m of this.marks) if (!m.hit || m.kind === 'burst' || m.kind === 'cloud') { const out = at(m, m.r); if (out) return out; }
+    for (const m of this.marks) if (!m.hit || m.kind === 'burst' || m.kind === 'coals' || m.kind === 'cloud') { const out = at(m, m.r); if (out) return out; }
+    for (const w of this.webs) if (w.fire && w.team !== a.team && !this.inAir(a)) { const out = at(w, MOVES.web.r); if (out) return out; }
     for (const p of this.puddles) if (p.team !== a.team && !this.inAir(a)) { const out = at(p, ACID.r * 0.8 - 12); if (out) return out; }
     return null;
   }
@@ -692,7 +703,8 @@ export class Game {
     // Nobody can be kept asleep: after a nap an ant stays awake for a while.
     for (const b of this.ants) if (b.team !== a.team && b.hp > 0 && b.type !== 'queen' && b.type !== 'mantis' && b.order?.kind !== 'dug' && !(b.fresh > this.time) && dist(a, b) < m.r + b.r) { b.nap = this.time + m.lasts; b.fresh = b.nap + m.rest; b.moving = false; }
   }
-  web(a, at) { this.webs.push({ x: at.x, y: at.y, team: a.team, until: this.time + MOVES.web.lasts }); a.ready = this.time + MOVES.web.cool; this.emit('web', at, { team: a.team }); }
+  // On the volcano webs are spun of fire.
+  web(a, at) { const wild = a.team === WILD; this.webs.push({ x: at.x, y: at.y, team: a.team, fire: this.hot, until: this.time + (wild ? EMBER.webLasts : MOVES.web.lasts) }); a.ready = this.time + (wild ? EMBER.webRest : MOVES.web.cool); this.emit('web', at, { team: a.team }); }
   // Uses a special move with every given ant that is able to. Returns '' or a reason.
   move(team, key, ids) {
     const m = MOVES[key], c = this.colonies[team], list = ids.map(i => this.byId.get(i)).filter(a => a && a.team === team && (m.by === 'any' || a.type === m.by) && a.hp > 0), when = key === 'hide' ? 'shy' : 'ready';
@@ -823,7 +835,7 @@ export class Game {
     this.runGas(); this.runFences(); this.runLeapers(); this.runDrift(dt); this.flow(dt); this.runTreats(dt); this.runSnaps();
     // Every ten seconds, write down how strong each army is.
     if (floor(this.time / EVERY) > floor((this.time - dt) / EVERY)) for (const c of this.colonies) c.stats.line.push(this.ants.reduce((s, a) => s + (a.team === c.id && !hand(a.type) ? UNITS[a.type].cost || 0 : 0), 0));
-    this.runRains(dt); this.runBuilds(dt); this.runTraps(dt); this.runPosts(dt); this.webs = this.webs.filter(w => w.until > this.time); this.runAcid(dt);
+    this.runRains(dt); this.runBuilds(dt); this.runTraps(dt); this.runPosts(dt); this.webs = this.webs.filter(w => w.until > this.time); this.runAcid(dt); if (this.hot) this.smoulder(dt);
     const dark = this.night() > 0.5; if (dark !== !!this.dark) { this.dark = dark; this.emit(dark ? 'night' : 'dawn', LAIR, {}); }
     this.load = new Map(); this.cutters = [0, 0]; this.hands = [0, 0];
     for (const a of this.ants) if (a.type === 'worker' && a.order.kind === 'gather') { this.hands[a.team]++; const id = a.order.foodId; if (id) { this.load.set(id, (this.load.get(id) || 0) + 1); if (this.byId.has(id) && leafy(this.byId.get(id))) this.cutters[a.team]++; } }
@@ -1091,7 +1103,7 @@ export class Game {
     if (a.type === 'bomber') return this.bombard(a, t, dt);
     const d = dist(a, t) - a.r - t.r; if (d < 40 && this.beyond(a, t)) { a.a = turn(a.a, atan2(t.y - a.y, t.x - a.x), dt * 12); return; }
     if (this.pounce(a, t)) return;
-    if (a.type === 'weaver' && d < 130 && a.ready <= this.time && !t.isNest && !t.isBuild) this.web(a, t);
+    if ((a.type === 'weaver' || (this.hot && a.type === 'spider')) && d < 130 && !(a.ready > this.time) && !t.isNest && !t.isBuild) this.web(a, t);
     if (d > this.reach(a)) { this.go(a, t.x, t.y, dt); return; }
     const to = atan2(t.y - a.y, t.x - a.x), slow = UNITS[a.type].turn; a.a = turn(a.a, to, dt * (slow || 12));
     if (a.cd > 0 || (slow && cos(to - a.a) < 0.8)) return;
@@ -1230,7 +1242,7 @@ export class Game {
   go(a, tx, ty, dt, mul = 1, stop = 0) {
     const walks = this.hot && !a.tail && !this.inAir(a); if (walks) { const p = this.dry(tx, ty); tx = p.x; ty = p.y; }
     let dx = tx - a.x, dy = ty - a.y; const d = hypot(dx, dy);
-    if (d < 3 || d < stop + a.r || a.stuck > this.time) return d;
+    if (d < 3 || d < stop + a.r || a.stuck > this.time || a.iced > this.time) return d;
     let via = null; if (a.team < 2 && d > 320 && !this.inAir(a) && this.tunnels(a.team).length && (via = this.shortcut(a, tx, ty, d))) {
       const [p, q] = via; if (dist(a, p) < p.r + a.r) { this.emit('burrow', p, { team: a.team }); a.x = a.ox = q.x + (tx > q.x ? 1 : -1) * (q.r + a.r); a.y = a.oy = q.y + (this.rand() - 0.5) * 30; this.emit('burrow', q, { team: a.team }); return d; }
       dx = p.x - a.x; dy = p.y - a.y;

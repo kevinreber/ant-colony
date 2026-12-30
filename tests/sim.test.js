@@ -376,6 +376,15 @@ test('a gnome is a statue until ants come close, warns before each swing, and a 
   g = make('meadow'); const f = g.ants.find(a => a.type === 'fairy'); g.ants = [f]; const w = g.spawn('soldier', 0, f.x + 90, f.y); let slow = false; for (let i = 0; i < 300; i++) { w.nap = 1e9; g.step(STEP); slow ||= w.dusty > g.time; } assert.ok(slow); assert.equal(w.hp, w.maxHp);
   assert.equal(Game.load(JSON.parse(JSON.stringify(g.save()))).ants.filter(a => a.type === 'fairy').length, 1);
 });
+test('on the volcano webs, fairy dust and gnome shovels burn, and on the ice they freeze', () => {
+  const make = map => { const g = new Game({ map, seed: 4 }); g.troubleAt = g.raidT = g.crawlAt = g.wetAt = g.jumpAt = 1e9; g.snapL = []; g.vents = []; g.colonies.forEach(c => { c.gather = 0; }); return g; }, still = a => { a.maxHp = a.hp = 900; a.order = { kind: 'hold', x: a.x, y: a.y }; return a; };
+  let g = make('lava'); const p = g.spider; g.ants = [p]; const v = still(g.spawn('worker', 0, p.x + 90, p.y)); let web = false; for (let i = 0; i < 90; i++) { g.step(STEP); web ||= g.webs.some(w => w.fire && w.team === 2); } assert.ok(web);
+  g = make('lava'); g.ants = []; const own = still(g.spawn('soldier', 0, 900, 1000)), foe = still(g.spawn('soldier', 1, 900, 1060)); g.webs.push({ x: 900, y: 1030, team: 0, fire: true, until: g.time + 5 }); own.nap = foe.nap = 1e9; g.smoulder(1); assert.equal(own.hp, 900); assert.ok(foe.hp < 900);
+  for (const map of ['lava', 'ice']) {
+    g = make(map); const f = g.ants.find(a => a.type === 'fairy'); g.ants = [f]; const w = still(g.spawn('soldier', 0, f.x + 80, f.y)); let iced = false; for (let i = 0; i < 300; i++) { g.step(STEP); iced ||= w.iced > g.time; } assert.ok(w.dusty > 0); assert.equal(iced, map === 'ice'); assert.equal(w.hp < 900, map === 'lava');
+    g = make(map); const n = g.ants.find(a => a.type === 'gnome'); g.ants = [n]; const q = still(g.spawn('soldier', 0, n.x + 60, n.y)); let coals = false; for (let i = 0; i < 150; i++) { q.nap = 1e9; g.step(STEP); coals ||= g.marks.some(m => m.kind === 'coals'); } assert.ok(q.hp < 900); assert.equal(coals, map === 'lava'); assert.equal(q.chill > 0, map === 'ice');
+  }
+});
 test('the rival steps out from under a shadow, and trouble survives a save', () => {
   const g = new Game({ map: 'pond' }); g.ants = []; const s = g.spawn('soldier', 1, 1000, 500), ai = new RivalAI(g, 1); s.order = { kind: 'guard', x: 1000, y: 500 }; g.troubleAt = 1e9;
   g.marks = [{ kind: 'stomp', x: 1010, y: 500, r: 72, from: 0, at: 2.3, until: 6, a: 0, foot: 1 }]; assert.ok(g.peril(s)); run(g, 2.6, ai); assert.equal(s.hp, s.maxHp);
