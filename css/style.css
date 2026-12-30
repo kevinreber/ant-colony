@@ -195,3 +195,4 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 @media(max-width:860px){#hatchery canvas{height:28px}}
 @media(min-width:861px) and (max-width:1290px){#nest{grid-template-columns:minmax(370px,1fr) minmax(0,1.7fr);gap:10px}#queen{padding-right:10px}#works{gap:8px}#tabs button{padding:7px 9px 7px 7px}#allies{gap:5px}#allies button{grid-template-columns:28px minmax(0,1fr);padding:4px 5px;column-gap:5px}#allies canvas,#allies svg{width:28px;height:24px}#allies b,#allies small{font-size:12px}#allies .pips i{width:9px}#allies [data-ally=fly] .pips i{width:5px}}
 @media(min-width:861px) and (max-width:1010px){#allies :is(canvas,svg){display:none}#allies button{grid-template-columns:minmax(0,1fr)}}
+.brand{display:flex;align-items:center;gap:16px}.brand svg{width:1.15em;height:1.15em;flex:none}#card .plain{margin:18px 0 0;font-size:14px;color:var(--dim)}

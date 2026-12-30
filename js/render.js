@@ -579,7 +579,19 @@ const TREATS = {
     g.rotate(0.35); oval(g, 6, 11, 30, 21, 'rgba(30,14,8,.4)'); box(g, -26, -20, 52, 42, 14, '#d9b98f'); box(g, -26, -22, 52, 38, 14, '#fff6e8'); box(g, -26, -22, 52, 12, 9, '#c98a45'); box(g, -22, -21, 40, 6, 5, '#8a5224'); oval(g, 17, 5, 5, 8, 'rgba(201,138,69,.6)'); oval(g, -14, 2, 4, 6, 'rgba(255,255,255,.9)');
   },
 };
-function paintFood(g, f) {
+// Dead bugs are gray, whatever they were in life, under a small sign that says they are food.
+const DEAD = new Set(['wasp', 'meat', 'feast', 'mantis', 'dragon', 'carcass']), bodies = new Map();
+function corpse(kind) {
+  let c = bodies.get(kind); if (c) return c;
+  const s = make(320, 320), a = s.getContext('2d'); a.translate(160, 160); a.scale(2, 2); paintFood(a, { kind, x: 0, y: 0, amount: 1, max: 1, seed: 0 }, true);
+  c = make(320, 320); const g = c.getContext('2d'); g.drawImage(s, 0, 0); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#808080'; g.fillRect(0, 0, 320, 320); g.globalCompositeOperation = 'destination-in'; g.drawImage(s, 0, 0);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(168,162,154,.5)'; g.fillRect(0, 0, 320, 320); bodies.set(kind, c); return c;
+}
+function paintFood(g, f, raw) {
+  if (!raw && DEAD.has(f.kind)) {
+    const k = 0.62 + 0.38 * f.amount / f.max, up = f.r + 13; g.save(); g.translate(f.x, f.y); g.save(); g.rotate(f.seed * 6); g.scale(k, k); g.drawImage(corpse(f.kind), -80, -80, 160, 160); g.restore();
+    oval(g, 0, -up, 10, 10, '#241a12'); g.strokeStyle = '#e8bb57'; g.lineWidth = 1.4; g.beginPath(); g.arc(0, -up, 10, 0, TAU); g.stroke(); oval(g, -2, 1.8 - up, 5, 3.6, '#a4cf4f'); oval(g, 2.6, -1.8 - up, 4.2, 3.2, '#ffd23c'); g.restore(); return;
+  }
   const left = f.amount / f.max, r = rng(f.seed * 1e9); g.save(); g.translate(f.x, f.y);
   if (f.line !== undefined) { g.strokeStyle = 'rgba(225,248,252,.7)'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 3, 33 + sin(f.x + f.y) * 2, 25, 0, 0, TAU); g.stroke(); if (f.kind !== 'raft') g.scale(0.72, 0.72); }
   if (f.kind === 'seeds') {
@@ -829,6 +841,7 @@ export class Renderer {
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.plan) this.plans(ui.plan);
     for (const p of G.posts) if (on(p) && ((ui.mouse && Math.hypot(ui.mouse.x - p.x, ui.mouse.y - p.y) < 70) || (p.owner === null && this.shown(p.x, p.y)))) { const s = 15 / Math.sqrt(cam.z), y = p.y + POST.r + 20, name = p.owner === null ? 'Aphid farm: hold it for food' : p.owner ? 'Enemy aphid farm' : 'Your aphid farm'; g.font = `800 ${s}px Alegreya, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; g.strokeText(name, p.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, p.x, y); }
+    const eat = ui.hover; if (eat?.isFood && eat.amount > 0) { const s = 15 / Math.sqrt(cam.z), name = `${FOODS[eat.kind].name}, ${Math.ceil(eat.amount)} ${eat.kind === 'leaf' || eat.kind === 'raft' ? 'leaves' : 'food'}`, y = eat.y - eat.r - (DEAD.has(eat.kind) ? 32 : 14); g.font = `800 ${s}px Alegreya, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; g.strokeText(name, eat.x, y); g.fillStyle = '#f3e6cc'; g.fillText(name, eat.x, y); }
     const h = ui.hover; if (h?.isBuild && h.kind !== 'wall' && h.hp > 0) { const s = 15 / Math.sqrt(cam.z), name = h.house ? `${CHAMBERS[h.kind].name}${h.done < 1 ? '' : `, level ${G.colonies[h.team].chambers[h.kind]}`}` : BUILDS[h.kind].name; g.font = `800 ${s}px Alegreya, Georgia, serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; const y = h.y - h.r - (h.kind === 'tower' ? 52 : 30); g.strokeText(name, h.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, h.x, y); }
     if (ui.aim === 'patrol' && ui.mouse) { const p = ui.mouse; g.strokeStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); }
     if (ui.aim === 'powder' && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.28; oval(g, p.x, p.y, MOVES.powder.r, MOVES.powder.r, '#c9a2ff'); g.globalAlpha = 1; g.strokeStyle = '#e8d4ff'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, MOVES.powder.r, 0, TAU); g.stroke(); }
@@ -1052,7 +1065,7 @@ export class Renderer {
   }
   minimap(cv, alarm) {
     const g = cv.getContext('2d'), G = this.game, s = cv.width / WORLD.w; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ground, 0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, 0, 0);
-    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { leaf: '#2fbf5a', raft: '#2fbf5a', seeds: '#4c8a1c', berry: '#8a2f98', greens: '#86c653', biscuit: '#fff0c4', carcass: '#5a4060', feast: '#b8452c', mantis: '#86c653', meat: '#e79a86', wasp: '#ffc21a' }[f.kind] || FOODS[f.kind].dot);
+    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { leaf: '#2fbf5a', raft: '#2fbf5a', seeds: '#4c8a1c', berry: '#8a2f98', greens: '#86c653', biscuit: '#fff0c4', carcass: '#b9b2a6', feast: '#b9b2a6', mantis: '#b9b2a6', meat: '#b9b2a6', wasp: '#b9b2a6', dragon: '#b9b2a6' }[f.kind] || FOODS[f.kind].dot);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
     for (const p of G.posts) { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.fillStyle = '#2b170c'; g.fillRect(-48, -48, 96, 96); g.fillStyle = p.owner === null ? '#c9ee7a' : p.owner ? SKIN[1].dot : '#6aa0ff'; g.fillRect(-35, -35, 70, 70); g.restore(); }
     for (const b of G.builds) if ((!b.team || this.shown(b.x, b.y)) && G.spots(PLAYER, b)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' || BUILDS[b.kind]?.trap ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }

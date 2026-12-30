@@ -1,3 +1,5 @@
+<img src="img/logo.svg" width="88" alt="Ant Colony logo">
+
 # Ant Colony
 
 **[Play the game](https://ant-colony.vercel.app)**

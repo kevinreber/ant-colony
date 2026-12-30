@@ -204,12 +204,12 @@ export const FOODS = {
   seeds:   { name: 'Seeds', amount: 200, r: 26 },
   berry:   { name: 'Berry', amount: 360, r: 30 },
   biscuit: { name: 'Biscuit crumb', amount: 800, r: 42 },
-  meat:    { name: 'Beetle meat', amount: 160, r: 24 },
+  meat:    { name: 'Dead beetle', amount: 160, r: 24 },
   wasp:    { name: 'Dead wasp', amount: 40, r: 16 },
   feast:   { name: 'Dead centipede', amount: 480, r: 34 },
   mantis:  { name: 'Dead mantis', amount: 560, r: 34 },
   dragon:  { name: 'Dead dragonfly', amount: 340, r: 28, dot: '#ff7a2c' },
-  carcass: { name: 'Spider carcass', amount: 300, r: 28 },
+  carcass: { name: 'Dead spider', amount: 300, r: 28 },
 };
 
 // towers and study: how many towers the rival builds and how many research levels it takes.

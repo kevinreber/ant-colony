@@ -21,6 +21,7 @@ const wrap = name => {
 // Leaves first: each file may only use the ones before it.
 const code = ['config', 'maps', 'sim', 'ai', 'audio', 'render', 'campaign', 'coach', 'main'].map(wrap).join('\n');
 const html = read('index.html', 'utf8')
+  .replace(/<!-- site only -->[^]*<!-- \/site only -->\n/, '') // links to files the single page doesn't carry
   .replace('<link rel="stylesheet" href="css/style.css">', () => `<style>\n${read('css/style.css', 'utf8')}</style>`)
   .replace('<script type="module" src="js/main.js"></script>', () => `<script type="module">\n${code}</script>`);
 mkdirSync('dist', { recursive: true });
