@@ -75,6 +75,7 @@ npm run build      # pack everything into dist/ant-colony.html
 | `js/config.js` | Every balance number |
 | `js/maps.js` | The battlefields. Each lists half a map, and the other half is mirrored |
 | `js/campaign.js` | The gardens, traits and stars |
+| `js/title.js` | The staged battles behind the title screen |
 | `js/coach.js` | The lessons in the first garden |
 | `js/sim.js` | The whole game world. No drawing or browser code, so it runs in tests |
 | `js/ai.js` | The rival, using the same orders as the player |

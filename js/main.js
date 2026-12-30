@@ -4,6 +4,7 @@ import { RivalAI } from './ai.js';
 import { Renderer, antSprite, allySprite, antPortrait, mapPicture, mapPreview, teamDot, TEAMS } from './render.js';
 import { GARDENS, TRAITS, fresh, offer, starsFor } from './campaign.js';
 import { Coach } from './coach.js';
+import { SCENES, LASTS, stage, feed } from './title.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from './maps.js';
 import { UNITS, FOODS, CHAMBERS, AGES, LEVELS, POWERS, KINDS, BUILDS, BUILD, RESEARCH, MOVES, STEP, PLAYER, RIVAL, WORLD, EXILE } from './config.js';
 import { play, unlock, setMuted, context } from './audio.js';
@@ -13,7 +14,7 @@ import { EVERY, turning, graph } from './recap.js';
 
 const $ = id => document.getElementById(id), app = $('app'), cv = $('world'), mini = $('mini');
 const view = new Renderer(cv), ui = { selected: new Set(), box: null, hover: null };
-let game, ais, mode = 'menu', match = { level: 'normal', foe: 'red' }, paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0;
+let game, ais, mode = 'menu', match = { level: 'normal', foe: 'red' }, paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0, scene = 0;
 const coach = new Coach($('coach'));
 const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'major' }, CAST = { t: 'frenzy', y: 'alarm', u: 'brood', i: 'rain' };
 let own = 'black', foe = 'red', field = 'meadow', size = 'large', zapAt = 0, dustAt = 0, singeAt = 0, gnomes = false;
@@ -29,16 +30,30 @@ function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
   coach.stop(); hideTip(); toast('');
   const demo = kind === 'menu', G = GARDENS[what.garden]; if (G) { match.level = G.level; match.foe = G.foe; }
   const lv = LEVELS[match.level];
-  game = saved ? Game.load(saved.game) : new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : lv.gather], kinds: [match.own || 'black', match.foe], map: G ? G.map : what.map || 'meadow', size: G ? 'small' : what.size || 'small', traits: G ? campaign.traits : {} });
-  ais = demo ? [new RivalAI(game, PLAYER, 'hard'), new RivalAI(game, RIVAL, 'hard')] : [new RivalAI(game, RIVAL, match.level)];
+  game = demo ? stage(scene) : saved ? Game.load(saved.game) : new Game({ seed: (Math.random() * 1e9) | 0, gather: [1, lv.gather], kinds: [match.own || 'black', match.foe], map: G ? G.map : what.map || 'meadow', size: G ? 'small' : what.size || 'small', traits: G ? campaign.traits : {} });
+  ais = demo ? [] : [new RivalAI(game, RIVAL, match.level)];
   if (saved) { Object.assign(ais[0], saved.ai); }
-  if (demo) for (let i = 0; i < 3900; i++) { tick(); game.events.length = 0; }
-  app.classList.toggle('menu', demo); view.fogOn = !demo; view.colours = demo ? null : wear(); view.start(game); view.resize();
-  const c = game.colonies[PLAYER]; Object.assign(view.cam, { x: c.x + (demo ? 160 : 60), y: c.y - (demo ? 60 : 40), z: innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam();
+  app.classList.toggle('menu', demo); view.fogOn = !demo; view.film = demo; view.colours = demo ? null : wear(); view.start(game); view.resize();
+  const c = game.colonies[PLAYER]; if (demo) film(); else { Object.assign(view.cam, { x: c.x + 60, y: c.y - 40, z: innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam(); }
   rate = { t: game.time, was: c.stats.gathered, leaf: c.stats.leaves, v: 0 }; put($('rate'), ''); put($('leafrate'), ''); if (!demo) keep(); showPause(); buildNest(); panel();
   if (demo) home(); else { $('veil').hidden = true; cv.focus(); if (!saved) { if (G) banner(G.name, G.about); if (what.garden === 0) coach.start(); else if (!store.get('ants-leaves')) { store.set('ants-leaves', 1); setTimeout(() => { if (mode === 'play') toast('New here: leaves. Workers cut them from leafy plants to pay for building, research and bigger chambers'); }, 4500); } } }
 }
-const tick = () => { for (const a of ais) a.step(STEP); game.step(STEP); };
+const tick = () => { for (const a of ais) a.step(STEP); if (mode === 'menu') feed(game); game.step(STEP); };
+// ---------- the battles behind the title ----------
+const still = matchMedia('(prefers-reduced-motion:reduce)');
+// Points the view so the fight fills the part of the window the menu leaves free, creeping closer as the scene goes on.
+function film() {
+  const s = game.stage, side = innerWidth > 760, c = view.cam; c.z = (side ? Math.max(1.05, Math.min(2.2, innerWidth / 1150)) : 0.8) * (still.matches ? 1.04 : 1 + 0.08 * Math.min(1, endT / LASTS));
+  c.x = s.x - (side ? view.w * 0.2 / c.z : 0); c.y = s.y + (side ? 0 : view.h * 0.24 / c.z); view.clampCam();
+}
+// Dips to dark, changes the map and comes back. Waits while the player is busy on another menu page.
+function reel(dt) {
+  const title = $('card').classList.contains('title'); if (title || endT < LASTS - 1) endT += dt;
+  app.classList.toggle('cut', title && endT > LASTS - 0.45);
+  if (title && endT > LASTS) { scene = (scene + 1) % SCENES.length; endT = 0; game = stage(scene); view.start(game); caption(); bank = 0; then = performance.now(); }
+  film();
+}
+function caption() { const b = $('where'); if (b) b.textContent = MAP_NAMES[SCENES[scene].map]; }
 const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 // ---------- what the browser remembers ----------
@@ -69,7 +84,7 @@ const sides = () => `<div class="sides"><div><h2>You</h2>${kinds('own', own)}</d
 // Two colonies of the same kind always wear team colours, or nobody could tell them apart.
 const twins = () => (mode === 'play' ? game.colonies[PLAYER].kind === game.colonies[RIVAL].kind : own === foe);
 const wear = () => (tint.on || twins() ? [tint.mine, tint.theirs] : null);
-const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}<button data-lucky><svg aria-hidden="true" viewBox="0 0 44 44"><rect x="8" y="8" width="28" height="28" rx="6" fill="#d9a441"/><g fill="#2b170c"><circle cx="15" cy="15" r="3"/><circle cx="29" cy="15" r="3"/><circle cx="22" cy="22" r="3"/><circle cx="15" cy="29" r="3"/><circle cx="29" cy="29" r="3"/></g></svg>Surprise me</button></div>`;
+const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="288" height="288"></canvas>${name}</button>`).join('')}<button data-lucky><svg aria-hidden="true" viewBox="0 0 44 44"><rect x="8" y="8" width="28" height="28" rx="6" fill="#d9a441"/><g fill="#2b170c"><circle cx="15" cy="15" r="3"/><circle cx="29" cy="15" r="3"/><circle cx="22" cy="22" r="3"/><circle cx="15" cy="29" r="3"/><circle cx="29" cy="29" r="3"/></g></svg>Surprise me</button></div>`;
 const sizes = () => `<div class="levels gfx sizes" role="group" aria-label="Map size">${[['small', 'Small', 'Shorter marches, quicker fights'], ['large', 'Large', 'Twice the ground, with more on it']].map(([k, name, note]) => `<button data-size="${k}" aria-pressed="${k === size}"><b>${name}</b>${note}</button>`).join('')}</div>`;
 // The chosen map in full, with what to expect there.
 const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts', bird: 'Birds', spray: 'Bug spray', mower: 'Lawn mower', ufo: 'Flying saucer', meteor: 'Meteors' };
@@ -83,7 +98,7 @@ function showMap() {
 }
 const swatches = (who, label) => `<div class="swatches" role="group" aria-label="${label}"><span>${label}</span>${Object.entries(TEAMS).map(([k, t]) => `<button data-${who}="${k}" aria-label="${t.name}" aria-pressed="${tint[who] === k}" style="--c:${t.dot}"></button>`).join('')}</div>`;
 const colours = () => `<div class="colours"><h2>Ant colors</h2><div class="levels gfx"><button data-tint="0" aria-pressed="${!wear()}"${twins() ? ' disabled' : ''}><b>Natural</b>${twins() ? 'Both sides would look the same' : 'Each kind keeps its own look'}</button><button data-tint="1" aria-pressed="${!!wear()}"><b>Team colors</b>One bold color for each side</button></div>${wear() ? swatches('mine', 'You') + swatches('theirs', 'Rival') : ''}</div>`;
-const redye = () => { const box = $('card').querySelector('.colours'); if (box) box.outerHTML = colours(); };
+const redye = () => { const box = $('card').querySelector('.colours'); if (box) box.outerHTML = colours(); if ($('outfit')) $('outfit').textContent = outfit(); };
 function setTint(d) {
   if (d.tint) tint.on = d.tint === '1';
   // Taking the other side's colour trades with it, so the two are never the same.
@@ -93,17 +108,21 @@ function setTint(d) {
 }
 const nextGarden = () => Math.min(campaign.stars.length, GARDENS.length - 1);
 const button = (go, title, note, main) => `<button data-go="${go}"${main ? ' class="main"' : ''}><b>${title}</b>${note}</button>`;
-function card(html, wide) {
-  $('card').innerHTML = html; $('card').classList.toggle('wide', !!wide); $('veil').hidden = false; $('veil').scrollTop = 0;
+function card(html, wide, title) {
+  $('card').innerHTML = html; $('card').classList.toggle('wide', !!wide); $('card').classList.toggle('title', !!title); $('veil').hidden = false; $('veil').scrollTop = 0;
   for (const b of $('card').querySelectorAll('[data-foe], [data-own]')) antPortrait(b.firstChild, b.dataset.foe || b.dataset.own);
   for (const b of $('card').querySelectorAll('[data-field]')) mapPicture(b.firstChild, b.dataset.field);
   showMap();
 }
 function home() {
-  const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()];
-  card(`<h1 class="brand">${LOGO}Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p><div class="choices">${s ? button('continue', 'Continue your match', `${GARDENS[s.match.garden]?.name || `Single battle, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)}`, true) : ''}${button('campaign', 'Campaign', won === GARDENS.length ? 'Every garden is yours. Go back for more stars' : won ? `Next: ${g.name}, garden ${won + 1} of ${GARDENS.length}` : 'Start here. Learn the game and take over the garden, one colony at a time', !s)}${button('battle', 'Single battle', 'Choose your ants, your rival and the map')}${button('how', 'How to play', 'Controls and tips')}</div><p class="plain">Free to play. No sign-up, no ads and nothing to download. Your progress stays in this browser.</p><button class="back tuneon" data-tune="next"></button>`); showTune();
+  const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()], all = won === GARDENS.length, old = s || won;
+  const lead = s ? ['continue', 'Continue', `${GARDENS[s.match.garden]?.name || `${MAP_NAMES[s.game.map]}, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)} played`] : all ? ['campaign', 'Continue', 'Every garden is yours. Go back for more stars'] : won ? ['next', 'Continue', campaign.pick ? 'Choose a trait for your colony' : `${g.name}, garden ${won + 1} of ${GARDENS.length}`] : ['next', 'Play', 'Learn as you go in the first garden'];
+  card(`<h1 class="brand">${LOGO}Ant Colony</h1><p class="hook">Start with one nest. Take over the garden. <em>Then the moon.</em></p><div class="choices">${button(...lead, true)}</div><div class="more">${old && !(all && !s) ? '<button data-go="campaign">Campaign</button>' : ''}<button data-go="battle">Single battle</button><button data-go="how">How to play</button></div><p class="plain">Free in your browser. No sign-up, no ads, nothing to download.</p><button class="back tuneon" data-tune="next"></button><p id="where" aria-hidden="true"></p>`, false, true); showTune(); caption();
 }
-const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div>${sides()}${colours()}</div><div><h2>Map</h2>${fields()}${sizes()}<div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div></div><h2>Start a match</h2>${levels()}`, true);
+// What the Customize row says while it is closed.
+const outfit = () => `${KIND_NAMES[own]} against ${KIND_NAMES[foe].toLowerCase()}, ${wear() ? 'team' : 'natural'} colors`;
+let dressing = false;
+const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Map</h2>${fields()}${sizes()}</div><div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div><details class="custom"${dressing ? ' open' : ''}><summary><b>Customize</b><span id="outfit">${outfit()}</span></summary><div class="dress">${sides()}${colours()}</div></details><h2>Choose a difficulty to start</h2>${levels()}`, true);
 const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
 let spotOn = 0;
 function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
@@ -145,9 +164,10 @@ function finish() {
 }
 const UP = { easy: 'normal', normal: 'hard' };
 const GO = {
-  home, battle, how: () => how(), campaign: () => garden(), resume: () => setPause(false), quit: () => { keep(); begin('menu'); }, 'menu-home': () => begin('menu'), restart: () => begin('play', match),
+  home, battle, how: () => how(), campaign: () => garden(), next: () => (campaign.pick ? garden() : begin('play', { garden: nextGarden() })), resume: () => setPause(false), quit: () => { keep(); begin('menu'); }, 'menu-home': () => begin('menu'), restart: () => begin('play', match),
   menu: () => menu(), mute: () => { flipSound(); menu(); }, continue: () => { const s = kept(); if (s) { begin('play', s.match, s); if (s.coach >= 0) coach.start(s.coach); } },
 };
+$('card').addEventListener('toggle', e => { if (e.target.matches('.custom')) dressing = e.target.open; }, true);
 $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); const d = b.dataset;
   if (d.go) GO[d.go]();
@@ -756,12 +776,7 @@ function frame(now) {
   let mx = 0, my = 0; for (const k of keys) { mx += MOVE[k][0]; my += MOVE[k][1]; }
   const [ex, ey] = pull(now, dt); if (ex || ey) nudge(ex, ey);
   if (mx || my) { view.cam.x += mx * 720 * dt / view.cam.z; view.cam.y += my * 720 * dt / view.cam.z; view.clampCam(); }
-  if (mode === 'menu') {
-    // Behind the menu, drift along with whichever army is out.
-    const a = game.byId.get(ais[0].wave[0]) || game.byId.get(ais[1].wave[0]) || game.colonies[PLAYER], k = Math.min(1, dt * 0.8);
-    view.cam.x += (a.x + (view.w > 900 ? view.w * 0.36 / view.cam.z : 0) - view.cam.x) * k; view.cam.y += (a.y - view.cam.y) * k; view.clampCam();
-    if (game.winner !== null && (endT += dt) > 5) begin('menu');
-  }
+  if (mode === 'menu') reel(dt);
   if (mode === 'play' && game.winner !== null) { if (!endT) { const c = game.colonies[1 - game.winner]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); } if ((endT += dt) > 2.4) finish(); }
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
   if (coach.on && !paused) { coach.seen.moved += Math.hypot(view.cam.x - was.x, view.cam.y - was.y); } was.x = view.cam.x; was.y = view.cam.y;
