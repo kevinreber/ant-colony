@@ -53,7 +53,17 @@ export const FRENZY = { speed: 1.35, dmg: 1.25 };
 export const BUILDS = {
   wall:  { name: 'Wall',  age: 0, cost: 12, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
   tower: { name: 'Tower', age: 1, cost: 90, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
+  nest:  { name: 'New nest', age: 1, cost: 220, time: 55, hp: 1300, r: 38, max: 2, sight: 270, room: 15, reach: 95, dmg: 10, does: 'A second home. Workers drop food here, one more egg hatches at a time, and it holds 15 more ants' },
 };
+// Chambers that stand beside the home nest once dug. at: the direction, measured from the way the colony faces.
+// Losing one costs a level of that chamber.
+export const HOUSES = {
+  den:     { at: -1.4, r: 33, hp: 560 },
+  acid:    { at: 1.4, r: 31, hp: 480 },
+  nursery: { at: 2.2, r: 32, hp: 480 },
+  larder:  { at: -2.2, r: 34, hp: 520 },
+};
+export const HOUSE = { far: 186, perLevel: 140, mend: 6, fromNest: 400 };
 export const BUILD = { gap: 29, fromFoe: 440, fromNest: 95, repair: 22 };
 
 // Hills: slow to climb, but ants on top see further and hit harder than anyone below. Streams: slow to wade.
@@ -116,10 +126,10 @@ export const FOODS = {
 // towers and study: how many towers the rival builds and how many research levels it takes.
 // menu: shown when picking a single battle. The rest are steps used by the campaign.
 export const LEVELS = {
-  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0 },
-  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2 },
-  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4 },
-  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 7, grow: 5, think: 1,   workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 5, think: 1, workers: 24, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
-  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 9 },
+  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0, nests: 0 },
+  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0 },
+  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1 },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 6, grow: 4, think: 1.3,  workers: 19, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1 },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 6, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1 },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 9, nests: 2 },
 };

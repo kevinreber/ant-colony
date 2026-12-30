@@ -1,7 +1,7 @@
 // Plays computer-against-computer matches and prints how they went. Usage: npm run balance [matches] [side side [red|termite]]
 // "novice" stands in for a first-time player: slow to react, few workers, first attack after six minutes.
 import { Game } from '../js/sim.js'; import { RivalAI } from '../js/ai.js'; import { LEVELS, STEP } from '../js/config.js';
-LEVELS.novice = { gather: 1, firstWave: 360, wave: 14, grow: 4, think: 6, workers: 14, powers: ['frenzy'], towers: 1, study: 3 };
+LEVELS.novice = { gather: 1, firstWave: 360, wave: 14, grow: 4, think: 6, workers: 14, powers: ['frenzy'], towers: 1, study: 3, nests: 1 };
 const n = +process.argv[2] || 6;
 if (process.argv[3] === 'garden') {
   // One campaign garden, played by the novice with the traits it would have by then: npm run balance 8 garden 3

@@ -1,15 +1,15 @@
 // The rival colony. It plays by the player's rules through the same orders;
 // only LEVELS.gather in config.js bends them, and the menu says so.
-import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, KINDS } from './config.js';
+import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, HOUSE, KINDS } from './config.js';
 
 export const FLANK = { x: 660, y: 420 };
 
 export class RivalAI {
   constructor(game, team, level = 'normal') {
-    Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team });
+    Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team, waves: 0 });
   }
   step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.study(); this.fight(); this.queen(); this.tricks(); } }
-  save() { const { t, wave, waveSize, sent, lane } = this; return { t, wave, waveSize, sent, lane }; }
+  save() { const { t, wave, waveSize, sent, lane, waves, prize } = this; return { t, wave, waveSize, sent, lane, waves, prize }; }
 
   // The next chamber worth digging, or null.
   plan(workers, fighters) {
@@ -55,7 +55,20 @@ export class RivalAI {
       const an = Math.atan2(WORLD.h / 2 - c.y, WORLD.w / 2 - c.x) + [0.35, -0.45, 0.95, -1.05][towers % 4], at = d => ({ x: c.x + Math.cos(an) * d, y: c.y + Math.sin(an) * d });
       for (const d of [200, 230, 170, 260]) if (!g.build(me, 'tower', [at(d)], hands)) return;
     }
-    const hurt = mine.find(b => b.done < 1 || b.hp < b.maxHp * 0.7); if (hurt && !g.ants.some(a => a.team === me && a.order.kind === 'build')) g.command(me, hands, { buildId: hurt.id });
+    const nests = mine.filter(b => b.kind === 'nest').length, site = c.age > 0 && g.time > 300 + 240 * nests && nests < (this.level.nests || 0) && c.food >= BUILDS.nest.cost + 40 && this.settle();
+    if (site && !g.build(me, 'nest', [site], hands)) return;
+    const hurt = mine.find(b => b.done < 1 ? !b.house : b.hp < b.maxHp * 0.7); if (hurt && !g.ants.some(a => a.team === me && a.order.kind === 'build')) g.command(me, hands, { buildId: hurt.id });
+  }
+  // The best place for a new nest: beside plenty of food, away from home, on our side of the map.
+  settle() {
+    const g = this.game, me = this.team, c = g.colonies[me], foe = g.colonies[1 - me], far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y); let best = null, bs = 250;
+    for (const f of g.foods) {
+      const d = far(f, c); if (d < HOUSE.fromNest || d > 1000 || far(f, foe) < d + 80 || !g.knows(me, f.x, f.y) || g.guarded(f)) continue;
+      let s = -d * 0.4; for (const q of g.foods) if (far(q, f) < 330 && far(q, c) > 330 && !g.guarded(q)) s += q.amount;
+      if (s <= bs) continue;
+      for (let i = 0; i < 8; i++) { const an = Math.atan2(c.y - f.y, c.x - f.x) + [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 3.1][i], p = { x: f.x + Math.cos(an) * (f.r + 62), y: f.y + Math.sin(an) * (f.r + 62) }; if (!g.canBuild(me, 'nest', p.x, p.y)) { best = p; bs = s; break; } }
+    }
+    return best;
   }
   // Special moves in the thick of a fight.
   tricks() {
@@ -76,8 +89,8 @@ export class RivalAI {
     }
   }
   threat() {
-    const g = this.game, c = g.colonies[this.team]; let best = null, bd = 380;
-    for (const a of g.ants) if (a.team === 1 - this.team && a.type !== 'worker') { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
+    const g = this.game, homes = g.bases(this.team); let best = null, bd = 380;
+    for (const a of g.ants) if (a.team === 1 - this.team && a.type !== 'worker') for (const c of homes) { const d = Math.hypot(a.x - c.x, a.y - c.y); if (d < bd) { bd = d; best = a; } }
     return best;
   }
   fight() {
@@ -93,7 +106,7 @@ export class RivalAI {
       this.wave = this.wave.filter(id => g.byId.has(id));
       if (this.wave.length < this.sent * 0.3 && foe.hp > foe.maxHp * 0.25) { g.command(me, this.wave, { retreat: true }); this.wave = []; return; }
       const idle = this.wave.filter(id => g.byId.get(id).order.kind === 'guard' && !g.byId.get(id).target);
-      if (idle.length) g.command(me, idle, { nest: foe.id });
+      const prize = g.byId.get(this.prize); if (idle.length) g.command(me, idle, prize ? { targetId: prize.id } : { nest: foe.id });
       return;
     }
     if (!t && g.time > this.level.firstWave && home.length >= this.waveSize) {
@@ -101,7 +114,11 @@ export class RivalAI {
       this.lane = 1 - this.lane;
       const via = this.lane ? FLANK : { x: WORLD.w - FLANK.x, y: WORLD.h - FLANK.y };
       this.wave = home.slice(0, this.waveSize).map(a => a.id); this.sent = this.wave.length; this.waveSize = Math.min(34, this.waveSize + Math.round(this.level.grow * (KINDS[c.kind].wave || 1)));
-      g.command(me, this.wave, { x: foe.x + (me ? 90 : -90), y: foe.y + (me ? -90 : 90), path: [via] });
+      // Now and then go for a new nest it has found, or for a chamber, instead of the home nest.
+      const out = g.builds.find(b => b.team !== me && b.kind === 'nest' && g.knows(me, b.x, b.y)), soft = g.builds.filter(b => b.team !== me && b.house && g.knows(me, b.x, b.y)), raid = this.waves++;
+      const to = this.level.study < 4 ? null : out && raid % 2 ? out : raid % 3 === 1 ? soft[raid % soft.length] : null; this.prize = to?.id;
+      if (to && to === out) g.command(me, this.wave, { x: to.x + (me ? 80 : -80), y: to.y + (me ? -60 : 60) });
+      else g.command(me, this.wave, { x: foe.x + (me ? 90 : -90), y: foe.y + (me ? -90 : 90), path: [via] });
       g.emit('march', c, { team: me });
     }
   }

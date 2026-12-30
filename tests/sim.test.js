@@ -166,6 +166,26 @@ test('research needs a den and stacks, and wings carry soldiers over walls and r
   assert.equal(g.learn(0, 'wings'), ''); run(g, 46); const k = g.rocks[0]; s.x = k.x - k.r - 60; s.y = k.y; g.command(0, [s.id], { x: k.x + k.r + 60, y: k.y }); assert.equal(g.move(0, 'fly', [s.id]), '');
   let over = false; for (let i = 0; i < 100; i++) { g.step(STEP); over ||= Math.hypot(s.x - k.x, s.y - k.y) < k.r - 20; } assert.ok(over); assert.equal(s.air, 0); assert.match(g.move(0, 'fly', [s.id]), /Ready in/);
 });
+test('chambers stand beside the nest, and losing one costs a level at a time', () => {
+  const g = new Game(), c = g.colonies[0]; c.food = 5000; assert.equal(g.dig(0, 'den'), ''); const b = g.house(0, 'den'); assert.ok(b && b.done < 1); run(g, 13); assert.equal(b.done, 1); assert.equal(c.chambers.den, 1);
+  c.age = 1; assert.equal(g.dig(0, 'den'), ''); run(g, 19); assert.equal(c.chambers.den, 2); assert.equal(g.builds.length, 1);
+  const foe = { type: 'soldier', team: 1, id: 1 }; g.hurt(b, 1e5, foe); assert.equal(c.chambers.den, 1); assert.equal(b.hp, b.maxHp); g.hurt(b, 1e5, foe); g.step(STEP); assert.equal(c.chambers.den, 0); assert.equal(g.builds.length, 0); assert.match(g.hatch(0, 'soldier'), /den/);
+  assert.equal(g.dig(0, 'den'), ''); g.hurt(g.house(0, 'den'), 1e5, foe); g.step(STEP); assert.equal(c.dig, null); assert.equal(c.chambers.den, 0);
+});
+test('every map has dry, open ground for all four chambers of both colonies', () => {
+  for (const map of Object.keys(MAPS)) for (const team of [0, 1]) {
+    const g = new Game({ map }); for (const k of ['den', 'acid', 'nursery', 'larder']) g.found(team, k);
+    for (const b of g.builds) { assert.notEqual(g.land(b), 2, map); assert.ok(g.rocks.every(k => Math.hypot(k.x - b.x, k.y - b.y) > k.r + b.r), `${map} ${b.kind}`); assert.ok(g.builds.every(q => q === b || Math.hypot(q.x - b.x, q.y - b.y) > q.r + b.r), `${map} ${b.kind}`); assert.ok(Math.hypot(b.x - g.colonies[team].x, b.y - g.colonies[team].y) < 260, `${map} ${b.kind}`); }
+  }
+});
+test('a new nest takes in food, hatches a second egg and adds room, but does not keep a fallen colony alive', () => {
+  const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), was = g.cap(0);
+  assert.match(g.build(0, 'nest', [{ x: 560, y: 1180 }], ids), /another nest/); assert.equal(g.build(0, 'nest', [{ x: 460, y: 620 }], ids), ''); run(g, 45);
+  assert.equal(g.bases(0).length, 2); assert.equal(g.cap(0), was + 15); const n = g.bases(0)[1]; assert.equal(g.base(0, { x: 450, y: 600 }), n);
+  const w = g.spawn('worker', 0, 430, 540); w.carry = 5; const got = c.stats.gathered; run(g, 2.5); assert.ok(c.stats.gathered >= got + 5, 'food dropped at the new nest');
+  g.hatch(0, 'soldier'); g.hatch(0, 'soldier'); run(g, 1); assert.ok(c.queue[0].t > 0 && c.queue[1].t > 0);
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.bases(0).length, 2); g.hurt(c, 1e6, { type: 'soldier', team: 1 }); assert.equal(g.winner, 1);
+});
 test('builds, research and flight survive a save', () => {
   const [g, c] = ready(); g.build(0, 'tower', [{ x: 520, y: 950 }], [g.ants[0].id]); c.research.armor = 2; g.learn(0, 'attack'); run(g, 3);
   const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.builds.length, 1); assert.equal(h.byId.get(h.builds[0].id), h.builds[0]); assert.equal(h.colonies[0].research.armor, 2); assert.equal(h.colonies[0].study.key, 'attack'); run(h, 5);

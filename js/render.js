@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { WORLD, UNITS, NEST, POWERS, PIT, BUILDS, FOG_CELL, PLAYER, WILD } from './config.js';
+import { WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { FW, FH, TW, TH, rng } from './sim.js';
 
@@ -106,6 +106,37 @@ function paintBuild(g, b, t) {
     oval(g, 0, -h, R * 0.66, R * 0.42, '#7a4520'); oval(g, 0, -h - 1, R * 0.52, R * 0.31, b.done < 1 ? '#3a200f' : '#a5e01f'); if (b.done >= 1) oval(g, -3 + sin(t * 2 + b.id) * 2, -h - 3, 4, 1.8, '#f3ffc0');
     g.strokeStyle = '#5b3115'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(R * 0.55, -h + 2); g.lineTo(R * 0.55, -h - 26); g.stroke(); g.fillStyle = skin.dot; g.beginPath(); g.moveTo(R * 0.55, -h - 27); g.lineTo(R * 0.55 + 19, -h - 20 + sin(t * 3 + b.id) * 2); g.lineTo(R * 0.55, -h - 12); g.fill();
   }
+  g.restore();
+}
+// Chambers that stand beside the nest. They fill up and gain parts with every level, and rise out of the ground while being dug.
+function paintHouse(g, b, lv, t) {
+  const skin = SKIN[b.team], r = rng(b.seed * 1e9), R = b.r, q = 0.3 + 0.7 * b.done, n = max(1, lv); g.save(); g.translate(b.x, b.y);
+  const line = (w, col, ...p) => { g.lineCap = 'round'; g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke(); };
+  oval(g, 6, 9, R * 1.2, R * 0.98, 'rgba(70,34,10,.4)'); oval(g, 0, 3, R * 1.14, R * 0.96, '#8a5228'); oval(g, -1, 0, R * 1.06, R * 0.86, '#a9672f');
+  for (let i = 0; i < 26; i++) { const a = r() * TAU, d = R * (0.85 + r() * 0.3); oval(g, cos(a) * d, sin(a) * d * 0.85 + 1, 1.6 + r() * 2.8, 1.4 + r() * 2, ['#6e3d18', '#e6bd85', '#c98544', '#7d4b24'][floor(r() * 4)]); }
+  if (b.done < 1) { oval(g, 0, 0, R * 0.8 * q, R * 0.6 * q, '#5b3115'); oval(g, 0, 2, R * 0.62 * q, R * 0.44 * q, '#1d0d05'); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + t; oval(g, cos(a) * R * 0.95, sin(a) * R * 0.8, 3.4, 2.8, '#d9985a'); } g.restore(); return; }
+  if (b.kind === 'den') {
+    // A strong dome with a jaw gate, and one row of thorns for each level
+    const h = R * (0.72 + 0.12 * n); oval(g, 0, -h * 0.3, R * 0.95, R * 0.8, '#b9763c'); oval(g, -2, -h * 0.55, R * 0.76, R * 0.6, '#d4934f'); oval(g, -5, -h * 0.75, R * 0.45, R * 0.32, '#edba78');
+    for (let k = 0; k < n; k++) for (let i = 0; i < 7; i++) { const a = Math.PI * (1.04 + 0.92 * i / 6), d = R * (0.92 - k * 0.24), x = cos(a) * d, y = sin(a) * d * 0.75 - h * (0.22 + k * 0.22); g.fillStyle = '#5b3115'; g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + cos(a) * 7, y - 14); g.lineTo(x + 4, y); g.fill(); }
+    oval(g, 0, R * 0.42, R * 0.42, R * 0.36, '#5b3115'); oval(g, 0, R * 0.46, R * 0.33, R * 0.28, '#1d0d05');
+    for (const s of [-1, 1]) { line(10, '#5b3115', s * R * 0.62, R * 0.1, s * R * 0.72, R * 0.8, s * R * 0.12, R * 0.86); line(6, '#f1d9a8', s * R * 0.62, R * 0.1, s * R * 0.72, R * 0.8, s * R * 0.12, R * 0.86); }
+  } else if (b.kind === 'acid') {
+    const p = R * (0.6 + 0.09 * n); oval(g, 0, -4, p + 9, p * 0.8 + 7, '#6e3d18'); oval(g, 0, -6, p + 5, p * 0.8 + 3, '#c98544'); oval(g, 0, -4, p, p * 0.76, '#5f8f12'); oval(g, 0, -2, p - 3, p * 0.68, '#a5e01f'); oval(g, -p * 0.3, -p * 0.24, p * 0.36, p * 0.16, '#e6ff8c');
+    for (let i = 0; i < 3 + n * 2; i++) { const k = (t * 0.5 + i * 0.37) % 1, x = sin(i * 2.4) * p * 0.6, y = cos(i * 3.1) * p * 0.36 - 2; g.globalAlpha = 1 - k; oval(g, x, y - k * 9, 2 + k * 4.5, 2 + k * 4, '#f3ffc0'); } g.globalAlpha = 1;
+    for (let i = 0; i < n * 2; i++) { const s = i % 2 ? 1 : -1, x = s * R * (0.86 - (i > 1 ? 0.26 : 0)), y = -R * (0.3 + (i > 1 ? 0.35 : 0)); oval(g, x, y, 9, 7, '#8a5228'); oval(g, x, y - 9, 6, 9, '#d4934f'); oval(g, x, y - 16, 5, 3, '#a5e01f'); }
+  } else if (b.kind === 'nursery') {
+    // A mossy bowl of eggs
+    oval(g, 0, -5, R * 0.96, R * 0.78, '#7d4b24'); oval(g, 0, -4, R * 0.86, R * 0.68, '#5d7f2c'); oval(g, 0, -2, R * 0.76, R * 0.58, '#86a83e');
+    for (let i = 0; i < 3 + n * 4; i++) { const d = R * 0.6 * Math.sqrt((i + 0.4) / (3 + n * 4)), a = i * 2.4, x = cos(a) * d, y = sin(a) * d * 0.7 - 3, w = sin(t * 2 + i) * 0.12; g.save(); g.translate(x, y); g.rotate(w + i); oval(g, 1.5, 2.5, 5.2, 7.4, 'rgba(50,40,10,.4)'); oval(g, 0, 0, 5.2, 7.4, '#fff6df'); oval(g, -1.5, -2.4, 1.6, 2.4, '#fff'); g.restore(); }
+    for (let i = 0; i < 5; i++) { const a = Math.PI * (1.1 + 0.8 * i / 4), x = cos(a) * R, y = sin(a) * R * 0.75 - 4; line(3, '#5d7f2c', x, y, x + cos(a) * 4, y - 8, x + cos(a) * 9 + sin(t * 1.6 + i) * 1.6, y - 15); }
+  } else {
+    // A store that fills with seeds and berries, under a leaf roof
+    oval(g, 0, -4, R * 0.98, R * 0.8, '#7d4b24'); oval(g, 0, -2, R * 0.84, R * 0.64, '#3a200f');
+    const m = 8 + n * 9; for (let i = 0; i < m; i++) { const d = R * 0.7 * Math.sqrt(1 - i / m), a = i * 2.4, up = i / m * (5 + n * 4), x = cos(a) * d, y = sin(a) * d * 0.7 - up; oval(g, x + 1, y + 2, 6, 4.6, 'rgba(40,20,6,.45)'); if (i % 5 === 4) { oval(g, x, y, 6.2, 6, '#9736a3'); oval(g, x - 2, y - 2, 1.8, 1.5, '#e6b0ee'); } else { oval(g, x, y, 6.4, 4.4, i % 3 ? '#a4cf4f' : '#ffd23c', a); oval(g, x - 1, y - 1.4, 2.4, 1, 'rgba(255,255,255,.55)', a); } }
+    g.fillStyle = '#4c8a1c'; g.beginPath(); g.moveTo(-R * 1.05, -R * 0.2); g.quadraticCurveTo(-R * 0.5, -R * 1.35, R * 0.95, -R * 0.75); g.quadraticCurveTo(R * 0.1, -R * 0.45, -R * 1.05, -R * 0.2); g.fill(); line(2.4, '#8cc63a', -R * 1.02, -R * 0.22, -R * 0.2, -R * 0.85, R * 0.9, -R * 0.74);
+  }
+  line(3, '#5b3115', R * 0.95, 0, R * 0.95, -14, R * 0.95, -30); g.fillStyle = skin.dot; g.beginPath(); g.moveTo(R * 0.95, -31); g.lineTo(R * 0.95 + 17, -24 + sin(t * 3 + b.id) * 2); g.lineTo(R * 0.95, -17); g.fill();
   g.restore();
 }
 // The pit is always there to see. The antlion itself only shows while it fights.
@@ -393,10 +424,10 @@ export class Renderer {
     g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.water(t); this.trails(dt);
     if (this.rich) this.grass(t, on);
     for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / 2400);
-    for (const c of G.colonies) if (on(c)) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
+    this.paths(); for (const c of G.colonies) if (on(c)) { if (this.rich) cast(g, c.x, c.y, 58 + c.age * 24, 0.45 + c.age * 0.25, 0.3); this.nest(c, t); if (!c.id || this.shown(c.x, c.y)) this.worn(c.x, c.y, 66 + c.age * 22, c.hp / c.maxHp, c.id + 1, t); }
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) { g.globalAlpha = min(1, (b.life - b.t) / 3) * 0.75; this.ant(b.body.type, b.body.team, b.x, b.y, b.body.a, 0, true); g.globalAlpha = 1; }
-    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (this.rich && b.kind === 'tower') cast(g, b.x, b.y, b.r * 0.9, 1.6 * b.done, 0.36); paintBuild(g, b, t); if (b.done >= 1) this.worn(b.x, b.y - (b.kind === 'tower' ? 26 : 5), b.r * 1.1, b.hp / b.maxHp, b.id, t); }
+    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (this.rich && b.kind !== 'wall') cast(g, b.x, b.y, b.r * 0.9, (b.kind === 'tower' ? 1.6 : 0.55) * b.done, 0.36); this.build(b, t); if (b.done >= 1) this.worn(b.x, b.y - (b.kind === 'tower' ? 26 : 5), b.r * 1.1, b.hp / b.maxHp, b.id, t); }
     // Glow under rallied fighters, and a pulse around a nest on alarm
     for (const a of G.ants) if (a.team < 2 && a.type !== 'worker' && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
     for (const c of G.colonies) if (c.fx.alarm > t && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
@@ -431,7 +462,7 @@ export class Renderer {
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
     for (const a of G.ants) if (on(a) && a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (a.type === 'wasp' ? 26 : 5), a.lair || a.tail ? 60 : a.type === 'major' ? 34 : 22, a.hp / a.maxHp, a.team);
-    for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (b.done < 1) { this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
+    for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (b.house && G.colonies[b.team].dig?.key === b.kind) this.bar(b.x, b.y + b.r + 14, 44, G.colonies[b.team].dig.t / G.colonies[b.team].dig.total, WILD); if (b.done < 1) { if (!b.house) this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
     for (const c of G.colonies) if (on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) { this.air(dt); this.flutter(t, min(dt, 0.05)); }
     if (this.fogOn) this.fog(dt);
@@ -440,6 +471,7 @@ export class Renderer {
     this.cheer(dt);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.plan) this.plans(ui.plan);
+    const h = ui.hover; if (h?.isBuild && h.kind !== 'wall' && h.hp > 0) { const s = 15 / Math.sqrt(cam.z), name = h.house ? `${CHAMBERS[h.kind].name}${h.done < 1 ? '' : `, level ${G.colonies[h.team].chambers[h.kind]}`}` : BUILDS[h.kind].name; g.font = `${s}px "Lilita One", Figtree, sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = '#2b170c'; g.lineWidth = s / 3.5; const y = h.y - h.r - (h.kind === 'tower' ? 52 : 30); g.strokeText(name, h.x, y); g.fillStyle = '#ffe27a'; g.fillText(name, h.x, y); }
     if (ui.aim === 'patrol' && ui.mouse) { const p = ui.mouse; g.strokeStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); }
     if (ui.aim === 'rain' && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.25; oval(g, p.x, p.y, POWERS.rain.r, POWERS.rain.r, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, POWERS.rain.r, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.rally) { const p = ui.rally; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - 30); g.stroke(); g.fillStyle = '#3f7bff'; g.beginPath(); g.moveTo(p.x, p.y - 31); g.lineTo(p.x + 19, p.y - 24); g.lineTo(p.x, p.y - 16); g.fill(); }
@@ -468,7 +500,19 @@ export class Renderer {
     for (const id of sel) { const o = this.game.byId.get(id)?.order; if (o?.kind !== 'patrol' || seen.some(p => Math.hypot(p.x - o.ends[1].x, p.y - o.ends[1].y) < 90)) continue; seen.push(o.ends[1]); g.beginPath(); g.moveTo(o.ends[0].x, o.ends[0].y); g.lineTo(o.ends[1].x, o.ends[1].y); g.stroke(); }
     g.setLineDash([]);
   }
-  // Where a wall or tower would go: green if it can, red if it can't.
+  build(b, t) {
+    const g = this.g, c = this.game.colonies[b.team];
+    if (b.house) { paintHouse(g, b, c.chambers[b.kind], t); return; }
+    if (b.kind !== 'nest') { paintBuild(g, b, t); return; }
+    const k = 0.45 + 0.55 * b.done; g.save(); g.translate(b.x, b.y); g.scale(k, k); g.translate(-b.x, -b.y);
+    this.nest({ id: b.team, kind: c.kind, x: b.x, y: b.y, age: 0, chambers: {}, hp: b.done < 1 ? 0 : 1 }, t); g.restore();
+  }
+  // Trodden earth between a nest and its chambers.
+  paths() {
+    const g = this.g, G = this.game; g.lineCap = 'round';
+    for (const b of G.builds) if (b.house && (!b.team || this.shown(b.x, b.y))) { const c = G.colonies[b.team]; for (const [w, col] of [[26, 'rgba(110,62,26,.35)'], [15, 'rgba(235,190,130,.45)']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(c.x, c.y); g.quadraticCurveTo((c.x + b.x) / 2 + (b.y - c.y) * 0.12, (c.y + b.y) / 2 - (b.x - c.x) * 0.12, b.x, b.y); g.stroke(); } }
+  }
+  // Where a wall, tower or new nest would go: green if it can, red if it can't.
   plans(plan) {
     const g = this.g; for (const p of plan.spots) { const col = p.ok ? '#b8f04a' : '#ff5a3c', R = BUILDS[plan.kind].r; g.globalAlpha = 0.35; oval(g, p.x, p.y, R, R, col); g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, R, 0, TAU); g.stroke(); if (plan.kind === 'tower') { g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, BUILDS.tower.range, 0, TAU); g.stroke(); g.setLineDash([]); } }
   }
@@ -497,13 +541,8 @@ export class Renderer {
     }
     for (let i = 0; i < 90 + age * 40; i++) { const a = r() * TAU, d = R * (0.46 + r() * 0.56); oval(g, c.x + cos(a) * d, c.y + sin(a) * d * 0.87 - 3, 1.5 + r() * 3.4, 1.5 + r() * 2.4, ['#8a5122', '#f0bf7d', '#b87436', '#6e3d18'][floor(r() * 4)]); }
     if (age) for (const [a, d] of age > 1 ? [[2.5, 0.72], [0.75, 0.74], [3.7, 0.7]] : [[2.4, 0.72]]) { const x = c.x + cos(a) * R * d, y = c.y + sin(a) * R * d * 0.85; oval(g, x, y, 14, 11, '#5b3115'); oval(g, x, y + 2, 11, 8, '#1d0d05'); }
-    // Chambers show above ground: seeds by the larder, a jaw arch for the den, a pool for the acid pit
-    for (let i = 0; i < c.chambers.larder * 5; i++) { const a = 1.5 + i * 0.13, d = R * 0.93 + (i % 2) * 9; oval(g, c.x + cos(a) * d, c.y + sin(a) * d * 0.87, 5.5, 3.6, i % 3 ? '#8cc63a' : '#ffd23c', a); }
-    if (c.chambers.acid) { const x = c.x - R * 0.88, y = c.y - R * 0.42, q = 11 + c.chambers.acid * 4; oval(g, x, y, q + 4, q, '#6e3d18'); oval(g, x, y, q, q - 4, '#a5e01f'); oval(g, x - 3 + sin(t * 2) * 2, y - 2, q * 0.35, q * 0.2, '#f3ffc0'); }
-    for (let i = 0; i < c.chambers.nursery * 3; i++) { const a = 5.25 + i * 0.15, d = R * 0.82; oval(g, c.x + cos(a) * d + 1.5, c.y + sin(a) * d * 0.87 + 2, 5, 7, 'rgba(70,34,10,.4)'); oval(g, c.x + cos(a) * d, c.y + sin(a) * d * 0.87, 5, 7, '#fff6df'); }
     if (c.chambers.gate) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; oval(g, c.x + cos(a) * 37, top + sin(a) * 31 + 2, 9, 8, '#6d6470'); oval(g, c.x + cos(a) * 37 - 1, top + sin(a) * 31, 7.5, 6, c.chambers.gate > 1 ? '#cfc6c9' : '#a59ba3'); }
     oval(g, c.x, top, 27, 22, '#5b3115'); oval(g, c.x, top + 3, 23, 17, '#1d0d05');
-    for (let i = 0; i < c.chambers.den; i++) { const y = top + 24 + i * 7, w = 17 + i * 5; g.strokeStyle = '#5b3115'; g.lineWidth = 6; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(c.x + s * w, y - 8); g.quadraticCurveTo(c.x + s * w, y + 5, c.x + s * 4, y + 5); g.stroke(); } g.strokeStyle = '#f1d9a8'; g.lineWidth = 3.4; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(c.x + s * w, y - 8); g.quadraticCurveTo(c.x + s * w, y + 5, c.x + s * 4, y + 5); g.stroke(); } }
     if (c.hp <= 0) return;
     // A leaf flag for each age
     for (let k = 0; k <= age; k++) {
@@ -524,7 +563,7 @@ export class Renderer {
     const g = cv.getContext('2d'), G = this.game, s = cv.width / WORLD.w; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ground, 0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, 0, 0);
     for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { seeds: '#4c8a1c', berry: '#8a2f98', biscuit: '#fff0c4', carcass: '#5a4060', feast: '#b8452c', mantis: '#86c653', meat: '#e79a86', wasp: '#ffc21a' }[f.kind]);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
-    for (const b of G.builds) if (!b.team || this.shown(b.x, b.y)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; const q = b.kind === 'tower' ? 26 : 15; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }
+    for (const b of G.builds) if (!b.team || this.shown(b.x, b.y)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }
     for (const a of G.ants) if (!a.team || this.shown(a.x, a.y)) oval(g, a.x, a.y, a.lair || a.tail ? 42 : 19, a.lair || a.tail ? 42 : 19, a.type === 'wasp' ? '#ffc21a' : a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
     for (const c of G.colonies) if (!c.id || G.knows(PLAYER, c.x, c.y)) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }
     if (alarm && alarm.t > 0) { g.strokeStyle = '#ff2b14'; g.lineWidth = 24; g.beginPath(); g.arc(alarm.x, alarm.y, 60 + (alarm.t % 0.7) * 260, 0, TAU); g.stroke(); }
