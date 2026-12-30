@@ -1,3 +1,4 @@
+import { SOUNDS, soundOf } from '../js/nature.js';
 import { turning } from '../js/recap.js';
 import { TUNES, melody } from '../js/music.js';
 import nodeTest from 'node:test';
@@ -449,4 +450,8 @@ test('a match writes down army strength, kills and its turning point', () => {
 });
 test('melodies repeat themselves and stay in their scale', () => {
   for (const t of Object.values(TUNES)) { const m = melody(t); assert.equal(m.length, 64); assert.deepEqual(m.slice(16, 28), m.slice(0, 12)); assert.ok(m.every(n => n === null || t.scale.includes(((n % 12) + 12) % 12))); assert.ok(m.filter(n => n !== null).length > 12); }
+});
+
+test('every hazard and creature that makes an event has a sound', () => {
+  for (const [kind, what] of [['bird'], ['trouble', 'bird'], ['trouble', 'glass'], ['trouble', 'steps'], ['trouble', 'snow'], ['trouble', 'burst'], ['snap', 'hole'], ['snap', 'flytrap'], ['hiss'], ['inhale'], ['bubble'], ['surge'], ['burst'], ['stomp'], ['snowball'], ['wasps'], ['centipede'], ['rumble']]) assert.ok(SOUNDS[soundOf({ kind, what })], `${kind} ${what}`);
 });

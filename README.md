@@ -76,6 +76,7 @@ npm run build      # pack everything into dist/ant-colony.html
 | `js/main.js` | Menus, nest panel, mouse, touch and keyboard |
 | `js/audio.js` | Synthesised sounds |
 | `js/music.js` | The music, played note by note, with a battle layer that fades in |
+| `js/nature.js` | Animals, weather and hazards: one-off sounds and background loops |
 | `js/recap.js` | The army graph and turning point at the end of a match |
 
 `sim.js` knows nothing about who gives the orders. A later single-ant game could reuse the same world by driving one ant directly.
