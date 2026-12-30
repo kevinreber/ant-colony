@@ -40,11 +40,12 @@ export class RivalAI {
     }
     const want = Math.min(this.level.workers, 10 + g.time / 14);
     // Recruit another bug now and then, saving a little for it.
-    const pal = c.age > 0 && fighterCount(g, me) >= 4 && !this.threat() && Object.entries(this.level.allies || {}).find(([k, most]) => UNITS[k].needsAge <= c.age && g.count(me, k) + c.queue.filter(q => q.type === k).length < most);
+    const pal = c.age > 0 && fighterCount(g, me) >= 4 && !this.threat() && Object.entries(this.level.allies || {}).find(([k, most]) => UNITS[k].needsAge <= c.age && (!UNITS[k].needs || c.chambers[UNITS[k].needs]) && g.count(me, k) + c.queue.filter(q => q.type === k).length < most);
     if (pal && g.pop(me) < g.cap(me)) { const cost = g.cost(me, pal[0]); if (c.food >= cost) g.hatch(me, pal[0]); else if (c.food > cost * 0.45 && c.queue.length) return; }
+    const bombed = g.ants.some(a => a.team === 1 - me && a.type === 'bomber' && g.canSee(me, a.x, a.y)); // only spitters reach those
     for (let i = 0; i < 3 && c.queue.length < 3; i++) {
       const queued = c.queue.filter(q => q.type === 'worker').length;
-      const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.age === 2 && majors * 5 < soldiers ? 'major' : c.chambers.acid && spitters * 2 < soldiers ? 'spitter' : 'soldier';
+      const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.age === 2 && majors * 5 < soldiers ? 'major' : c.chambers.acid && spitters * (bombed ? 1 : 2) < soldiers ? 'spitter' : 'soldier';
       if (g.hatch(me, type)) break;
     }
   }
@@ -86,7 +87,7 @@ export class RivalAI {
   }
   // Step out from under a shadow. Slower rivals think less often, so they are caught more.
   dodge() {
-    const g = this.game; if (this.level.study < 4 || (!g.trouble && !g.marks.length)) return;
+    const g = this.game; if (this.level.study < 4 || (!g.trouble && !g.marks.length && !g.puddles.length)) return;
     for (const a of g.ants) if (a.team === this.team && UNITS[a.type].aggro && !a.target && a.order.kind !== 'settle') { const out = g.peril(a); if (out) g.command(this.team, [a.id], out); }
   }
   // Send a few workers after a treat, once for each.

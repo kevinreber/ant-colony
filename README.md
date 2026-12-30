@@ -37,7 +37,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, slower and tougher termites, or fire ants that swarm.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
-- From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
+- From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, bombardier beetles drop acid from the air, ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
 - Aphid farms pay food to whoever holds the ground around them.
 - Research poison bites or thorny shells, but not both.
 - Night falls every few minutes and shortens everyone's sight. Fireflies light it up and reveal hidden ants.

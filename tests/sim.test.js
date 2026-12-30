@@ -422,3 +422,12 @@ test('the volcano: gas poisons and scares workers off, dragonflies breathe fire,
   g = make(); const { streams } = terrain('lava'), [x, y] = streams[0][14], near = Array.from({ length: 30 }, (_, i) => { const a = g.spawn('major', 0, x - 65 - i % 3 * 22, y - 100 + (i / 3 | 0) * 24); a.order = { kind: 'hold', x: a.x, y: a.y }; return a; }); g.jumpAt = 0; g.step(STEP); assert.equal(g.jumps.length, 1); assert.ok(g.jumps[0].prey); g.jumpAt = 1e9; const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.jumps.length, 1); run(g, 4); assert.equal(g.jumps.length, 0); assert.ok(near.some(a => a.hp < a.maxHp));
   const G = new Game({ map: 'lava' }); assert.equal(G.ants.filter(a => a.type === 'dragon').length, 2); for (const c of G.colonies) for (const l of streams) assert.ok(l.every(p => Math.hypot(p[0] - c.x, p[1] - c.y) > 380)); for (const f of G.foods) assert.notEqual(G.land(f), 2, f.kind);
 });
+
+test('acid bombers splash crowds and buildings from out of reach, and only some can hit back', () => {
+  const [g, c] = ready(); g.ants = []; g.foods = []; g.snapL = []; g.builds = []; c.age = 1; c.food = 999; assert.match(g.hatch(0, 'bomber'), /great hill/); c.age = 2; c.chambers.acid = 0; assert.match(g.hatch(0, 'bomber'), /acid pit/); c.chambers.acid = 1; assert.equal(g.hatch(0, 'bomber'), ''); c.queue = [];
+  const b = g.spawn('bomber', 0, 560, 896), foe = Array.from({ length: 4 }, (_, i) => { const a = g.spawn('soldier', 1, 680 + i * 14, 896); a.order = { kind: 'hold', x: a.x, y: a.y }; return a; }), mate = g.spawn('worker', 0, 690, 920); mate.order = { kind: 'move', x: 690, y: 920, wait: -99 };
+  mate.hp = mate.maxHp = 9e3; for (const a of foe) a.hp = a.maxHp = 500; run(g, 12); assert.ok(foe.filter(a => a.hp < 460).length >= 3, 'a splash hits many'); assert.equal(b.hp, b.maxHp, 'soldiers cannot reach it'); assert.ok(g.puddles.every(p => p.team === 0));
+  const s = g.spawn('spitter', 1, b.x + 60, b.y); s.hp = s.maxHp = 900; run(g, 4); assert.ok(b.hp < b.maxHp, 'spitters can');
+  const h = new Game({ map: 'patch' }), e = h.colonies[1]; h.ants = []; const f = h.spawn('bomber', 0, e.x - 260, e.y); h.command(0, [f.id], { nest: 1 }); const hp = e.hp; e.chambers.gate = 0; let low = hp; for (let i = 0; i < 400; i++) { h.step(STEP); low = Math.min(low, e.hp); } assert.ok(low < hp - 10, 'it bombs nests'); assert.ok(f.hp < f.maxHp, 'nests bite back');
+  const k = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.ok(Array.isArray(k.drops) && Array.isArray(k.puddles)); run(k, 1);
+});

@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
+import { ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { FW, FH, TW, TH, rng, hand } from './sim.js';
 
@@ -262,7 +262,18 @@ function paintLadybug(g, a, t, skin) {
   oval(g, -3, 0, 17, 15, '#a01c14'); oval(g, -3, -1, 15.5, 13.5, '#e23a26'); oval(g, -6, -7, 8, 3, '#ff8a72', -0.2); g.lineWidth = 1.8; g.beginPath(); g.moveTo(13, 0); g.lineTo(-19, 0); g.stroke(); for (const [x, y, r] of [[5, 6.5, 3], [-5, 8, 3.2], [-13, 4.6, 2.6], [5, -6.5, 3], [-5, -8, 3.2], [-13, -4.6, 2.6]]) oval(g, x, y, r, r, '#1c1418');
   oval(g, -3, 0, 6.6, 6.6, '#fff'); g.fillStyle = '#e23a26'; g.fillRect(-7.5, -1.5, 9, 3); g.fillRect(-4.5, -4.5, 3, 9); sash(g, 9, 2, 5, skin);
 }
+function paintBomber(g, a, t, skin) {
+  const drop = t - a.biteT < 0.3 ? sin((t - a.biteT) / 0.3 * Math.PI) : 0; g.lineCap = 'round'; g.strokeStyle = '#5a2408'; g.lineWidth = 2.4;
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(9 - i * 7, s * 7); g.lineTo(9 - i * 10, s * 13); g.lineTo(4 - i * 11, s * 17); g.stroke(); }
+  flaps(g, a, t, 0, 30, 8, 55); oval(g, -23 - drop * 4, 0, 6 + drop * 3, 5 + drop * 3, '#7fb512'); oval(g, -24 - drop * 4, -1.5, 3, 2, '#efffa8');
+  oval(g, -9, 0, 17, 11.5, '#c9571a'); g.strokeStyle = '#7c300c'; g.lineWidth = 1.6; for (const x of [-20, -14, -8]) { g.beginPath(); g.moveTo(x, -8); g.quadraticCurveTo(x - 3, 0, x, 8); g.stroke(); }
+  // Its wing cases stand open in flight
+  for (const s of [-1, 1]) { g.save(); g.translate(4, s * 5); g.rotate(-s * 0.5); oval(g, -13, s * 5, 17, 7.5, '#122650'); oval(g, -13, s * 4.4, 15, 5.8, '#2b56a8'); oval(g, -9, s * 2.6, 8, 1.8, '#8fbcff'); g.restore(); }
+  oval(g, 9, 0, 8, 8.5, '#d9651f'); oval(g, 8, -3, 4.5, 2.6, '#ffb070'); sash(g, 6, 3, 5, skin); oval(g, 18, 0, 6, 5.6, '#c9571a');
+  for (const s of [-1, 1]) { oval(g, 20, s * 3.4, 1.9, 1.9, '#1a0d06'); g.strokeStyle = '#5a2408'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(22, s * 2); g.quadraticCurveTo(29, s * 4, 32, s * 10); g.stroke(); }
+}
 const ALLY = {
+  bomber: paintBomber,
   bee: paintBee, fly: paintFly, flutter: paintFlutter, firefly: paintFirefly, ladybug: paintLadybug,
   rhino: (g, a, t, skin) => { paintBeetle(g, a, t); const j = t - a.biteT < 0.25 ? 6 : 0; g.lineJoin = 'round'; g.strokeStyle = '#0c2423'; g.lineWidth = 9; g.beginPath(); g.moveTo(20, 0); g.quadraticCurveTo(36 + j, 0, 46 + j, -7); g.stroke(); g.strokeStyle = '#6fd8bd'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(24, -2); g.quadraticCurveTo(36 + j, -2, 43 + j, -7); g.stroke(); sash(g, -4, 5, 15, skin); },
   weaver: (g, a, t, skin, pose) => { g.scale(0.74, 0.74); paintSpider(g, a, t, pose); sash(g, -3, 4, 10, skin); },
@@ -694,6 +705,7 @@ export class Renderer {
     if (e.kind === 'bird') { this.puff(e.x, e.y, 26, ['#c58a45', '#fff1cf', '#7d5a3a'], 150, 0.7); this.ring(e.x, e.y, 70); this.shake = max(this.shake, 4); }
     if (e.kind === 'burst') { this.puff(e.x, e.y, 60, ['#ff5a1c', '#ffb02e', '#ffe27a', '#5a1a10'], 170, 1); this.shake = max(this.shake, 6); this.ring(e.x, e.y, 80); }
     if (e.kind === 'snap') { this.puff(e.x, e.y, 16, e.what === 'hole' ? ['#fff', '#8fd0ee', '#cfeaf8'] : ['#c9ee7a', '#e2445c', '#fff'], 100, 0.5); this.ring(e.x, e.y, 45); }
+    if (e.kind === 'acid') { this.ring(e.x, e.y, 46); this.puff(e.x, e.y, 18, ['#d8ff3e', '#a5e01f', '#5f8f0c'], 110, 0.5); }
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
     if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? (e.type === 'wasp' ? 14 : 40) : 9, e.type === 'wasp' ? ['#ffc21a', '#2a1a10', '#fdf6e4'] : e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 2.4, vx: 0, vy: 0 }); }
     if (e.kind === 'build') this.puff(e.x, e.y, 3, ['#c58a45', '#8a5a30'], 40, 0.4);
@@ -786,6 +798,7 @@ export class Renderer {
       const dip = t - a.biteT < 0.25 ? sin((t - a.biteT) / 0.25 * Math.PI) * 14 : 0, x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 20 + sin(t * 5 + a.id) * 3 - dip;
       g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); if (G.hidden(a)) g.globalAlpha = 0.38; if (a.type === 'wasp') { g.scale(1.15, 1.15); paintWasp(g, a, t); } else if (a.type === 'dragon') { g.scale(1.2, 1.2); paintDragon(g, a, t, a.fire && t < a.fire.at ? 1 - (a.fire.at - t) / FIRE.wind : 0); } else ALLY[a.type](g, a, t, SKIN[a.team]); g.restore();
     }
+    for (const d of G.drops) if (this.shown(d.x, d.y)) { const q = clamp((t - d.from) / (d.at - d.from), 0, 1), x = d.fx + (d.x - d.fx) * q, y = d.fy + (d.y - d.fy) * q, h = 26 * (1 - q * q); oval(g, x, y + 3, 4 + q * 5, 2 + q * 3, 'rgba(40,30,10,.35)'); g.save(); g.translate(x, y - h); oval(g, 0, 0, 6.5, 8.5, '#5f8f0c'); oval(g, 0, 0.5, 5, 6.8, '#a5e01f'); oval(g, -1.6, -2, 1.8, 2.6, '#f3ffc0'); g.restore(); }
     this.volcano(t, on);
     // Dust behind marching fighters, and a flash where a bite lands
     if (this.rich && !(this.wetness > 0.3)) for (const a of G.ants) if (a.moving && !hand(a.type) && a.team < 2 && !(a.air > t) && Math.random() < 0.07 && on(a) && this.shown(a.x, a.y) && this.bits.length < 260) this.bits.push({ x: a.x - cos(a.a) * a.r, y: a.y - sin(a.a) * a.r, vx: (Math.random() - 0.5) * 14, vy: -9, t: 0, life: 0.8, c: 'rgba(236,196,136,.6)', r: 2 + Math.random() * 3.4 });
@@ -934,7 +947,13 @@ export class Renderer {
     g.restore();
   }
   webbing(t, on) {
-    const g = this.g; for (const w of this.game.webs) if (on(w)) { const R = MOVES.web.r, k = min(1, (w.until - t) / 2, (MOVES.web.lasts - (w.until - t)) * 4); if (k <= 0) continue; g.save(); g.translate(w.x, w.y); g.globalAlpha = 0.16 * k; oval(g, 0, 0, R, R, '#fff'); g.globalAlpha = 0.8 * k; g.strokeStyle = '#fdfcf6'; g.lineWidth = 1.7; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.moveTo(0, 0); g.lineTo(cos(a) * R, sin(a) * R); } for (let q = 1; q < 6; q++) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, r = R * q / 5.4; g.moveTo(cos(a) * r, sin(a) * r); g.quadraticCurveTo(cos((a + b) / 2) * r * 0.86, sin((a + b) / 2) * r * 0.86, cos(b) * r, sin(b) * r); } g.stroke(); g.restore(); }
+    const g = this.g;
+    for (const p of this.game.puddles) if (on(p) && this.shown(p.x, p.y)) {
+      const k = min(1, (p.until - t) / 1.2, (t - p.from) * 7 + 0.2), R = ACID.r * 0.8 * (0.85 + 0.15 * min(1, (t - p.from) * 5)); if (k <= 0) continue; g.save(); g.translate(p.x, p.y); g.globalAlpha = 0.75 * k;
+      for (const [m, c] of [[1, '#5f8f0c'], [0.88, '#a5e01f'], [0.6, '#c9f24a']]) { g.fillStyle = c; g.beginPath(); for (let i = 0; i <= 14; i++) { const u = i / 14 * TAU, r = R * m * (0.9 + 0.1 * sin(u * 3 + p.x) + 0.07 * sin(u * 5 + p.y)); g[i ? 'lineTo' : 'moveTo'](cos(u) * r, sin(u) * r * 0.86); } g.fill(); }
+      for (let i = 0; i < 5; i++) { const q = (t * 1.3 + i * 0.29) % 1, u = i * 2.4 + p.x; g.globalAlpha = k * (1 - q); g.strokeStyle = '#f3ffc0'; g.lineWidth = 1.4; g.beginPath(); g.arc(cos(u) * R * 0.55, sin(u) * R * 0.45, 1 + q * 5, 0, TAU); g.stroke(); } g.restore();
+    }
+    for (const w of this.game.webs) if (on(w)) { const R = MOVES.web.r, k = min(1, (w.until - t) / 2, (MOVES.web.lasts - (w.until - t)) * 4); if (k <= 0) continue; g.save(); g.translate(w.x, w.y); g.globalAlpha = 0.16 * k; oval(g, 0, 0, R, R, '#fff'); g.globalAlpha = 0.8 * k; g.strokeStyle = '#fdfcf6'; g.lineWidth = 1.7; g.beginPath(); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.moveTo(0, 0); g.lineTo(cos(a) * R, sin(a) * R); } for (let q = 1; q < 6; q++) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, b = (i + 1) / 12 * TAU, r = R * q / 5.4; g.moveTo(cos(a) * r, sin(a) * r); g.quadraticCurveTo(cos((a + b) / 2) * r * 0.86, sin((a + b) / 2) * r * 0.86, cos(b) * r, sin(b) * r); } g.stroke(); g.restore(); }
   }
   // Things far bigger than any ant, drawn over the fog so nobody is caught without warning.
   giants(t) {

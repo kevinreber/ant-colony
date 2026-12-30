@@ -302,10 +302,10 @@ const PALS = Object.keys(UNITS).filter(k => UNITS[k].ally), WORM = '<svg viewBox
 function allies(c) {
   for (const b of $('allies').children) {
     const k = b.dataset.ally, worm = k === 'hole', u = worm ? BUILDS.hole : UNITS[k], need = worm ? u.age : u.needsAge, most = worm ? u.max / 2 : u.max, cost = worm ? u.cost : game.cost(PLAYER, k);
-    const have = worm ? game.builds.filter(q => !q.team && q.kind === 'hole').length / 2 : game.count(PLAYER, k), eggs = worm ? 0 : c.queue.filter(q => q.type === k).length, old = need > c.age, full = have + eggs >= most, can = !old && !full && c.food >= cost;
+    const have = worm ? game.builds.filter(q => !q.team && q.kind === 'hole').length / 2 : game.count(PLAYER, k), eggs = worm ? 0 : c.queue.filter(q => q.type === k).length, old = need > c.age, full = have + eggs >= most, dry = u.needs && !c.chambers[u.needs], can = !old && !dry && !full && c.food >= cost;
     b.classList.toggle('dug', have > 0); b.classList.toggle('can', can); b.classList.toggle('aim', worm && ui.aim === 'hole'); [...b.querySelectorAll('i')].forEach((p, i) => p.classList.toggle('on', i < have));
-    put(b.lastChild, old ? `Needs ${AGES[need].name.toLowerCase()}` : eggs ? 'On its way' : full ? 'Full' : `${cost} food`);
-    tip(b, u.name, '', u.does, old ? `Grow into a ${AGES[need].name.toLowerCase()} first` : full ? `You have all ${most > 1 ? most : 'you can keep'}` : can ? 'Ready' : `Needs ${Math.ceil(cost - c.food)} more food`, can);
+    put(b.lastChild, old ? `Needs ${AGES[need].name.toLowerCase()}` : dry ? 'Needs acid pit' : eggs ? 'On its way' : full ? 'Full' : `${cost} food`);
+    tip(b, u.name, '', u.does, old ? `Grow into a ${AGES[need].name.toLowerCase()} first` : dry ? 'Dig an acid pit first' : full ? `You have all ${most > 1 ? most : 'you can keep'}` : can ? 'Ready' : `Needs ${Math.ceil(cost - c.food)} more food`, can);
   }
   tip($('tabs').children[2], 'Bugs', '', 'Bigger bugs to hatch for your colony and army', c.age ? 'Ready to hatch' : 'Grow into a mound first', !!c.age);
 }
@@ -327,7 +327,7 @@ function studies(c) {
   $('tabs').children[0].classList.toggle('busy', !!c.dig); $('tabs').children[1].classList.toggle('busy', !!c.study);
   tip($('tabs').children[0], 'Chambers', '', 'Rooms you dig in the nest', c.dig ? 'Digging now' : 'Your diggers are free', true); tip($('tabs').children[1], 'Research', '', 'Lasting improvements for every ant, alive now or hatched later', c.study ? 'Researching now' : 'Nothing being researched', true);
 }
-function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
+function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
 function buildNest() {
   $('research').innerHTML = Object.entries(RESEARCH).map(([k, d]) => `<button data-learn="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${STUDY_ICON[k]}</svg><b>${d.name}</b><span class="pips">${d.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join(''); showTab('chambers');
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><small></small></button>`).join('');
@@ -592,6 +592,8 @@ function hear() {
     else if (e.kind === 'die' && e.team < 2) { if (view.shown(e.x, e.y)) play('die'); }
     else if (e.kind === 'built' && !e.team) { play('dug'); if (e.what === 'tower') toast('Your tower is ready'); if (e.what === 'hole') { play('win'); toast('Your tunnel is open. Ants use it whenever it is quicker'); } if (e.what === 'nest') { play('win'); view.say(e.x, e.y, 'New nest'); toast('Your new nest is open. Workers drop food there, and eggs hatch there too'); } }
     else if (e.kind === 'broke') { if (view.shown(e.x, e.y)) play('dug'); if (!e.team && e.what !== 'wall') toast(e.left ? `Your ${CHAMBERS[e.what].name.toLowerCase()} was damaged and fell to level ${e.left}` : `You lost your ${(CHAMBERS[e.what] || BUILDS[e.what]).name.toLowerCase()}`, true, e); if (e.team && e.what === 'nest') toast(`You destroyed the new ${rival().adj} nest`); }
+    else if (e.kind === 'acid') { if (view.shown(e.x, e.y)) play('sizzle'); }
+    else if (e.kind === 'bombed' && e.team === PLAYER) { play('alarm'); toast('Acid bombers overhead! Only spitters, towers and your nest can hit them', true, e); }
     else if (e.kind === 'choke' && e.team === PLAYER) { play('alarm'); toast('Your ants are choking on poison gas. Move them out', true, e); }
     else if (e.kind === 'scald' && e.team === PLAYER) toast('A lava centipede leapt at your ants. Stay back from the banks when the lava bubbles', true, e);
     else if (['hiss', 'inhale', 'bubble', 'surge'].includes(e.kind)) { if (view.shown(e.x, e.y)) play({ hiss: 'sizzle', inhale: 'sizzle', bubble: 'splash', surge: 'stomp' }[e.kind]); }
