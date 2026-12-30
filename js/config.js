@@ -160,7 +160,10 @@ export const CROSSING = { first: 300, every: 230, stay: 130 };
 export const RAID = { first: 300, every: 180, warn: 10, size: 2, max: 4, stay: 18 };
 
 // Leafy plants never run out: they grow back, all of it in LEAF.regrow seconds. share: the part of the workers that cuts leaves for each choice.
-export const LEAF = { regrow: 480, bare: 3, worth: 40, start: 40, share: { food: 0.08, even: 0.28, leaves: 0.6 }, plenty: 260 };
+// big: how much larger plants are than the maps say. load: leaves count for this much more than what a worker carries. short: with this much food and few leaves, workers sort it out themselves.
+export const LEAF = { regrow: 300, bare: 3, worth: 40, start: 80, big: 1.5, load: 1.5, share: { food: 0.08, even: 0.38, leaves: 0.7 }, short: { food: 200, share: 0.55 }, plenty: 320 };
+// After you order fighters out of a fight: how far apart they may be to leave together, and what they still react to once they get there.
+export const PART = { near: 90, together: 500, wary: 80, lasts: 12, leash: 140 };
 // Trouble from outside, one kind per map. It only strikes the middle ground: at least safe from either home, and no more than off
 // nearer to one than to the other. It never harms buildings, wild bugs or ants under the ground.
 export const TROUBLE = { first: 260, every: 170, spread: 50, safe: 520, off: 620, warn: 5 };
@@ -219,6 +222,6 @@ export const LEVELS = {
   easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, traps: 1, study: 2, nests: 0, allies: { bee: 1, fly: 1 } },
   medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, traps: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
   normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, traps: 3, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1, fly: 2 } },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, traps: 4, study: 4, nests: 1, allies: { bee: 2, bomber: 1, rhino: 1, weaver: 1, fly: 2, flutter: 1 } },
+  tough:  { name: 'Tough',  gather: 0.92, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, traps: 4, study: 4, nests: 1, allies: { bee: 2, bomber: 1, rhino: 1, weaver: 1, fly: 2, flutter: 1 } },
   hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, traps: 7, study: 10, nests: 2, allies: { bee: 3, bomber: 2, rhino: 3, weaver: 2, champion: 1, fly: 4, flutter: 2 } },
 };

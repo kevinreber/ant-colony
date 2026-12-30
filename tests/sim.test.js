@@ -1,3 +1,5 @@
+import { turning } from '../js/recap.js';
+import { TUNES, melody } from '../js/music.js';
 import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
@@ -296,7 +298,7 @@ test('a rival queen finds a place and rebuilds when left alone, on every map', (
 test('workers cut leaves, split themselves as asked, and plants grow back', () => {
   const got = lean => { const g = new Game({ map: 'meadow' }), c = g.colonies[0]; c.explored.fill(1); for (let i = 0; i < 12; i++) g.spawn('worker', 0, c.x + 80 + i * 4, c.y); c.lean = lean; run(g, 90); assert.ok(g.foods.filter(f => f.kind === 'leaf').length === 6); return c.stats; };
   const f = got('food'), e = got('even'), l = got('leaves'); assert.ok(f.leaves < e.leaves && e.leaves < l.leaves, `${f.leaves} ${e.leaves} ${l.leaves}`); assert.ok(f.gathered > e.gathered && e.gathered > l.gathered);
-  const g = new Game({ map: 'meadow' }), p = g.foods.find(q => q.kind === 'leaf'); g.ants = []; p.amount = 0; run(g, 60); assert.ok(p.amount > p.max * 0.1 && p.amount < p.max * 0.2);
+  const g = new Game({ map: 'meadow' }), p = g.foods.find(q => q.kind === 'leaf'); g.ants = []; p.amount = 0; run(g, 60); assert.ok(p.amount > p.max * 0.15 && p.amount < p.max * 0.25);
 });
 test('leaves pay for building and research, except in the first garden, where food pays for everything', () => {
   const [g, c] = ready(); c.leaves = 20; assert.match(g.learn(0, 'attack'), /10 more leaves/); assert.match(g.dig(0, 'gate'), /leaves/); c.leaves = 100; assert.equal(g.learn(0, 'attack'), ''); assert.equal(c.leaves, 70); assert.equal(c.food, 4950);
@@ -430,4 +432,21 @@ test('acid bombers splash crowds and buildings from out of reach, and only some 
   const s = g.spawn('spitter', 1, b.x + 60, b.y); s.hp = s.maxHp = 900; run(g, 4); assert.ok(b.hp < b.maxHp, 'spitters can');
   const h = new Game({ map: 'patch' }), e = h.colonies[1]; h.ants = []; const f = h.spawn('bomber', 0, e.x - 260, e.y); h.command(0, [f.id], { nest: 1 }); const hp = e.hp; e.chambers.gate = 0; let low = hp; for (let i = 0; i < 400; i++) { h.step(STEP); low = Math.min(low, e.hp); } assert.ok(low < hp - 10, 'it bombs nests'); assert.ok(f.hp < f.maxHp, 'nests bite back');
   const k = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.ok(Array.isArray(k.drops) && Array.isArray(k.puddles)); run(k, 1);
+});
+
+test('fighters sent out of a fight leave it, and stay out of it', () => {
+  const start = () => { const g = new Game({ map: 'step' }); g.ants = []; const L = Array.from({ length: 6 }, (_, i) => g.spawn('soldier', 0, 1100 + i * 12, 800)); g.spawn('major', 1, 1150, 850); g.see(); run(g, 1.5); return [g, L]; };
+  const [g, L] = start(); assert.ok(L.some(a => a.target)); g.command(0, L.map(a => a.id), { x: 700, y: 800, heed: true }); run(g, 4); for (const a of L.filter(q => q.hp > 0)) { assert.equal(a.target, null); assert.ok(a.x < 1000, `still at ${a.x}`); }
+  // Clicking on the enemy's ground still means fight.
+  const [h, K] = start(), foe = h.ants.find(a => a.team === 1); h.command(0, K.map(a => a.id), { x: foe.x + 30, y: foe.y, heed: true }); assert.ok(K.every(a => !a.order.leave)); run(h, 1); assert.ok(K.some(a => a.target));
+});
+test('workers turn to leaves by themselves when food piles up', () => {
+  const g = new Game({ map: 'meadow' }), c = g.colonies[0]; c.explored.fill(1); g.hands = [4, 0]; c.food = 1100; c.leaves = 20; assert.ok(g.wantCutters(0) >= 2); c.leaves = 900; assert.ok(g.wantCutters(0) < 1);
+});
+test('a match writes down army strength, kills and its turning point', () => {
+  const g = new Game({ map: 'step' }); g.ants = []; const a = g.spawn('major', 0, 1200, 800); g.spawn('soldier', 1, 1230, 800).hp = 5; run(g, 21); const s = g.colonies[0].stats; assert.equal(s.line.length, 2); assert.equal(s.line[0], 110); assert.deepEqual(s.best, { type: 'major', kills: 1 }); assert.equal(s.by.major, 1); assert.equal(a.kills, 1);
+  assert.equal(turning([0, 10, 10, 50, 90, 90], [0, 30, 40, 20, 10, 0]), 30); assert.equal(turning([5, 10, 20, 30], [0, 0, 0, 0]), 0); assert.equal(turning([5, 5, 5, 5], [9, 9, 9, 9]), null);
+});
+test('melodies repeat themselves and stay in their scale', () => {
+  for (const t of Object.values(TUNES)) { const m = melody(t); assert.equal(m.length, 64); assert.deepEqual(m.slice(16, 28), m.slice(0, 12)); assert.ok(m.every(n => n === null || t.scale.includes(((n % 12) + 12) % 12))); assert.ok(m.filter(n => n !== null).length > 12); }
 });

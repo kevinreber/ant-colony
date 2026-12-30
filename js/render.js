@@ -23,7 +23,7 @@ export const TEAMS = {
 };
 // The skins of the two colonies on the map, set when a match starts.
 export const SKIN = [SKINS.black, SKINS.red];
-const DARK = '#24140c';
+const DARK = '#160d07', RIM = 480;
 const make = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 const oval = (g, x, y, rx, ry, fill, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, TAU); g.fillStyle = fill; g.fill(); };
 
@@ -358,6 +358,8 @@ function paintGround(rocks, scale, theme, map) {
   for (let i = 0; i < theme.grass; i++) { const x = r() * WORLD.w, y = r() * WORLD.h; if (wet.some(p => Math.hypot(p[0] - x, p[1] - y) < 42)) continue; oval(g, x + 4, y + 2, 17, 6, 'rgba(70,40,12,.3)'); tuft(x, y, 7, 26); }
   for (let x = 0; x < WORLD.w; x += 17) { tuft(x, 8 + r() * 14, 4, 20); tuft(x, WORLD.h + 4, 5, 42); }
   for (let y = 0; y < WORLD.h; y += 24) { tuft(4, y, 4, 30); tuft(WORLD.w - 4, y, 4, 30); }
+  // The last stretch darkens towards the edge, to meet the undergrowth outside.
+  for (const [x0, y0, x1, y1] of [[0, 0, 80, 0], [WORLD.w, 0, WORLD.w - 80, 0], [0, 0, 0, 80], [0, WORLD.h, 0, WORLD.h - 80]]) { const k = g.createLinearGradient(x0, y0, x1, y1); k.addColorStop(0, 'rgba(22,13,7,.3)'); k.addColorStop(1, 'rgba(22,13,7,0)'); g.fillStyle = k; g.fillRect(0, 0, WORLD.w, WORLD.h); }
   for (const k of rocks) if (k.kind !== 'water' && k.kind !== 'magma' && !SNAP[k.kind]) cast(g, k.x, k.y, k.r, k.kind === 'cabbage' ? 0.55 : k.kind === 'stump' ? 0.4 : 0.9);
   for (const k of rocks) if (k.kind !== 'flytrap') (BLOCKS[k.kind] || paintRock)(g, k); // flytraps can be destroyed, so they are drawn live
   return c;
@@ -651,7 +653,19 @@ export class Renderer {
     }
   }
   start(game) { this.game = game; this.dress(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
-  paintAll() { this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map); this.shade ||= paintShade(); }
+  // What lies past the edge of the map: more of the same ground, overgrown and in shadow, so the view never ends in a black strip.
+  paintRim() {
+    const T = MAPS[this.game.map].theme, M = RIM, r = rng(19), c = make((WORLD.w + M * 2) / 2, (WORLD.h + M * 2) / 2), g = c.getContext('2d'); g.scale(0.5, 0.5); g.translate(M, M); g.fillStyle = T.base; g.fillRect(-M, -M, WORLD.w + M * 2, WORLD.h + M * 2);
+    const spots = Array.from({ length: 2600 }, () => { const side = r() < 0.6, d = r() * r() * M; return side ? [r() * (WORLD.w + M * 2) - M, r() < 0.5 ? -d : WORLD.h + d + 20] : [r() < 0.5 ? -d - 6 : WORLD.w + d + 6, r() * (WORLD.h + M * 2) - M]; }).sort((a, b) => a[1] - b[1]);
+    for (const [x, y] of spots) {
+      if (T.bare || (T.litter === 'snow' && r() < 0.6)) { const s = 9 + r() * 24; oval(g, x + 4, y + 7, s, s * 0.7, 'rgba(20,10,12,.4)'); oval(g, x, y, s, s * 0.75, T.grit[floor(r() * 5)]); oval(g, x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.25, 'rgba(255,255,255,.16)'); continue; }
+      for (let i = 0; i < 7; i++) { const an = -Math.PI / 2 + (r() - 0.5) * 1.9, L = 26 + r() * 40, bx = x + (r() - 0.5) * 24, ex = bx + cos(an) * L, ey = y + sin(an) * L; g.beginPath(); g.moveTo(bx - 4, y); g.quadraticCurveTo(bx - 2, y - L * 0.6, ex, ey); g.quadraticCurveTo(bx + 4, y - L * 0.5, bx + 4, y); g.fillStyle = (T.blades || ['#5c8a2c', '#7aa83c', '#3f6b24', '#8fbf4c'])[floor(r() * 4)]; g.fill(); }
+    }
+    // Darker the further out you look.
+    for (const [x0, y0, x1, y1] of [[0, 0, -M, 0], [WORLD.w, 0, WORLD.w + M, 0], [0, 0, 0, -M], [0, WORLD.h, 0, WORLD.h + M]]) { const k = g.createLinearGradient(x0, y0, x1, y1); k.addColorStop(0, 'rgba(22,13,7,.3)'); k.addColorStop(0.35, 'rgba(22,13,7,.72)'); k.addColorStop(1, 'rgba(22,13,7,1)'); g.fillStyle = k; if (x1 !== x0) g.fillRect(min(x0, x1), -M, M, WORLD.h + M * 2); else g.fillRect(-M, min(y0, y1), WORLD.w + M * 2, M); }
+    return c;
+  }
+  paintAll() { this.rim = this.paintRim(); this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map); this.shade ||= paintShade(); }
   setRich(on) { if (on === this.rich) return; this.rich = on; if (this.game) { this.paintAll(); this.resize(); } }
   resize() {
     const d = min(window.devicePixelRatio || 1, this.rich ? 2 : 1), b = this.cv.getBoundingClientRect(); this.w = b.width || 1; this.h = b.height || 1; this.d = d;
@@ -776,7 +790,7 @@ export class Renderer {
     g.setTransform(cam.z * d, 0, 0, cam.z * d, (this.w / 2 - cam.x * cam.z + sx) * d, (this.h / 2 - cam.y * cam.z + sy) * d);
     const vx0 = cam.x - this.w / 2 / cam.z - 60, vx1 = cam.x + this.w / 2 / cam.z + 60, vy0 = cam.y - this.h / 2 / cam.z - 60, vy1 = cam.y + this.h / 2 / cam.z + 60;
     const on = p => p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1;
-    g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.water(t); this.trails(dt);
+    g.drawImage(this.rim, -RIM, -RIM, WORLD.w + RIM * 2, WORLD.h + RIM * 2); g.drawImage(this.ground, 0, 0, WORLD.w, WORLD.h); this.water(t); this.trails(dt);
     if (this.rich) this.grass(t, on);
     for (const p of G.posts) if (on(p)) this.post(p, t); this.webbing(t, on);
     for (const a of G.ants) if (a.type === 'antlion' && on(a)) paintPit(g, a.x, a.y, MAPS[G.map].theme, a.x / 2400);

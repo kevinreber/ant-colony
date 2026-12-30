@@ -6,7 +6,7 @@
 
 A real-time strategy game for the browser. Feed your nest, dig chambers, raise an army and destroy the rival red colony.
 
-Play a campaign across six gardens, or a single battle against a rival of your choice. The first garden teaches the controls as you go.
+Play a campaign across eight gardens, or a single battle against a rival of your choice. The first garden teaches the controls as you go.
 
 ## Run it
 
@@ -38,6 +38,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Ants and ground bugs can dig in to hide. Buried fighters burst out when an enemy comes close, and their first bite hits twice as hard. Fireflies spot them, and so does anyone who walks right over them.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, slower and tougher termites, or fire ants that swarm.
+- Save part of your army with Shift and a number, then press the number to select it again. Fighters sent away from a fight leave it.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
 - From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, bombardier beetles drop acid from the air, ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
 - Aphid farms pay food to whoever holds the ground around them.
@@ -74,5 +75,7 @@ npm run build      # pack everything into dist/ant-colony.html
 | `js/render.js` | Drawing: ants, scenery, fog, minimap |
 | `js/main.js` | Menus, nest panel, mouse, touch and keyboard |
 | `js/audio.js` | Synthesised sounds |
+| `js/music.js` | The music, played note by note, with a battle layer that fades in |
+| `js/recap.js` | The army graph and turning point at the end of a match |
 
 `sim.js` knows nothing about who gives the orders. A later single-ant game could reuse the same world by driving one ant directly.

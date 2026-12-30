@@ -1,6 +1,7 @@
 // A few short synthesised sounds, so there are no audio files to load.
 let ac = null, muted = false; const last = {};
 export const setMuted = m => { muted = m; };
+export const context = () => ac;
 export function unlock() { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => {}); } catch { /* the game is fine without sound */ } }
 const NOTES = {
   hatch: [[520, 0, 0.09], [780, 0.07, 0.12]], dug: [[180, 0, 0.16], [240, 0.12, 0.2]], bite: [[150, 0, 0.04]], splash: [[320, 0, 0.06]], die: [[300, 0, 0.09], [170, 0.06, 0.16]],
