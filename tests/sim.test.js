@@ -75,7 +75,7 @@ test('the same seed always plays out the same way', () => {
 });
 
 test('ages must come in order, need a den, and toughen living ants', () => {
-  const g = new Game(), c = g.colonies[0], a = g.ants[0], hp = a.maxHp; c.food = 5000;
+  const g = new Game(), c = g.colonies[0], a = g.ants[0], hp = a.maxHp; c.food = c.leaves = 5000;
   assert.match(g.advance(0), /den/); assert.match(g.dig(0, 'acid'), /mound/);
   c.chambers.den = 1; assert.equal(g.advance(0), ''); assert.match(g.dig(0, 'larder'), /Already/);
   run(g, 21); assert.equal(c.age, 1); assert.ok(a.maxHp > hp); assert.equal(g.dig(0, 'acid'), '');
@@ -144,10 +144,10 @@ test('traits stack and the campaign offers three different ones', () => {
   assert.deepEqual(starsFor({ par: 10 }, 9, 0.4), [true, true, false]);
 });
 
-const ready = () => { const g = new Game(), c = g.colonies[0]; c.food = 5000; c.chambers.den = 1; c.age = 2; c.explored.fill(1); return [g, c]; };
+const ready = () => { const g = new Game(), c = g.colonies[0]; g.foods = g.foods.filter(f => f.kind !== 'leaf'); c.food = c.leaves = 5000; c.chambers.den = 1; c.age = 2; c.explored.fill(1); return [g, c]; };
 test('workers build walls that stop enemy fighters but not their own', () => {
   const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), line = Array.from({ length: 9 }, (_, i) => ({ x: 480, y: 780 + i * 29 }));
-  assert.match(g.build(0, 'wall', [{ x: c.x, y: c.y }], ids), /nest/); assert.equal(g.build(0, 'wall', line, ids), ''); assert.equal(g.builds.length, 9); assert.equal(c.food, 5000 - 108);
+  assert.match(g.build(0, 'wall', [{ x: c.x, y: c.y }], ids), /nest/); assert.equal(g.build(0, 'wall', line, ids), ''); assert.equal(g.builds.length, 9); assert.equal(c.leaves, 5000 - 90); assert.equal(c.food, 5000);
   run(g, 60); assert.ok(g.builds.every(b => b.done === 1 && b.hp === b.maxHp)); assert.ok(g.ants.filter(a => !a.team && a.type === 'worker').every(a => a.order.kind === 'gather'));
   const own = g.spawn('soldier', 0, 440, 896); g.command(0, [own.id], { x: 560, y: 896 }); run(g, 3); assert.ok(own.x > 520, 'own ants climb over'); own.hp = 0;
   const foe = g.spawn('soldier', 1, 560, 880); foe.order = { kind: 'move', x: 300, y: 880, path: [] }; foe.hp = foe.maxHp = 1e6;
@@ -167,7 +167,7 @@ test('research needs a den and stacks, and wings carry soldiers over walls and r
   let over = false; for (let i = 0; i < 100; i++) { g.step(STEP); over ||= Math.hypot(s.x - k.x, s.y - k.y) < k.r - 20; } assert.ok(over); assert.equal(s.air, 0); assert.match(g.move(0, 'fly', [s.id]), /Ready in/);
 });
 test('chambers stand beside the nest, and losing one costs a level at a time', () => {
-  const g = new Game(), c = g.colonies[0]; c.food = 5000; assert.equal(g.dig(0, 'den'), ''); const b = g.house(0, 'den'); assert.ok(b && b.done < 1); run(g, 13); assert.equal(b.done, 1); assert.equal(c.chambers.den, 1);
+  const g = new Game(), c = g.colonies[0]; c.food = c.leaves = 5000; assert.equal(g.dig(0, 'den'), ''); const b = g.house(0, 'den'); assert.ok(b && b.done < 1); run(g, 13); assert.equal(b.done, 1); assert.equal(c.chambers.den, 1);
   c.age = 1; assert.equal(g.dig(0, 'den'), ''); run(g, 19); assert.equal(c.chambers.den, 2); assert.equal(g.builds.length, 1);
   const foe = { type: 'soldier', team: 1, id: 1 }; g.hurt(b, 1e5, foe); assert.equal(c.chambers.den, 1); assert.equal(b.hp, b.maxHp); g.hurt(b, 1e5, foe); g.step(STEP); assert.equal(c.chambers.den, 0); assert.equal(g.builds.length, 0); assert.match(g.hatch(0, 'soldier'), /den/);
   assert.equal(g.dig(0, 'den'), ''); g.hurt(g.house(0, 'den'), 1e5, foe); g.step(STEP); assert.equal(c.dig, null); assert.equal(c.chambers.den, 0);
@@ -224,7 +224,7 @@ test('a centipede crosses every map it visits and leaves', () => {
   for (const map of Object.keys(MAPS).filter(m => MAPS[m].centipede)) { const g = new Game({ map }); g.colonies.forEach(c => { c.gather = 0; }); g.ants = g.ants.filter(a => a.lair); g.time = 299; let seen = 0; while (g.time < 460) { g.step(STEP); if (g.ants.some(a => a.tail)) seen = g.time; } assert.ok(seen > 310 && seen < 445, `${map}: ${seen}`); }
 });
 
-const camp = () => { const g = new Game({ map: 'meadow' }), c = g.colonies[0]; c.age = 2; c.food = 5000; c.chambers.den = 1; c.chambers.larder = 3; c.explored.fill(1); return [g, c]; };
+const camp = () => { const g = new Game({ map: 'meadow' }), c = g.colonies[0]; c.age = 2; c.food = c.leaves = 5000; c.chambers.den = 1; c.chambers.larder = 3; c.explored.fill(1); return [g, c]; };
 test('allies need an age and have a limit, bees gather and ladybugs heal', () => {
   const [g, c] = camp(); c.age = 0; assert.match(g.hatch(0, 'bee'), /mound/); c.age = 2; for (let i = 0; i < UNITS.bee.max; i++) assert.equal(g.hatch(0, 'bee'), ''); assert.notEqual(g.hatch(0, 'bee'), ''); c.queue = [];
   g.ants = g.ants.filter(a => a.team !== 0); const b = g.spawn('bee', 0, c.x + 90, c.y - 60), had = c.stats.gathered; run(g, 60); assert.ok(b.hp > 0 && c.stats.gathered > had + 20, `${c.stats.gathered - had}`);
@@ -258,7 +258,7 @@ test('ants cross lava only where it is safe, and an eruption burns the outer cro
   const walk = (from, to, at = 0) => { const g = new Game({ map: 'lava' }); g.ants = []; g.foods = []; g.colonies.forEach(c => { c.gather = 0; }); g.time = at; const s = g.spawn('soldier', 0, from.x, from.y); g.command(0, [s.id], to); let t = 0; while (Math.hypot(s.x - to.x, s.y - to.y) > 40 && t < 60) { g.step(STEP); t += STEP; } return [s, t, g]; };
   for (const [a, b] of [[[900, 1050], [1350, 1300]], [[560, 1180], [1700, 1000]], [[950, 1340], [1230, 1520]], [[1500, 900], [700, 1250]]]) { const [s, t] = walk({ x: a[0], y: a[1] }, { x: b[0], y: b[1] }); assert.ok(t < 60, `${a} to ${b} took too long, at ${s.x},${s.y}`); assert.equal(s.hp, s.maxHp); }
   const [s, t, g] = walk({ x: 900, y: 1200 }, { x: 1300, y: 1200 }, 171); assert.ok(g.wet > 0); assert.ok(t < 60 && s.hp === s.maxHp);
-  const h = new Game({ map: 'lava' }), q = h.spawn('soldier', 0, 1060, 1205); q.order = { kind: 'hold', x: q.x, y: q.y }; h.time = 168; run(h, 5); assert.ok(h.erupting() && !h.raining()); assert.ok(q.hp < q.maxHp); h.colonies[0].age = 2; h.colonies[0].food = 999; assert.match(h.canBuild(0, 'tower', 1060, 1205), /Lava|see/);
+  const h = new Game({ map: 'lava' }), q = h.spawn('soldier', 0, 1060, 1205); q.order = { kind: 'hold', x: q.x, y: q.y }; h.time = 168; run(h, 5); assert.ok(h.erupting() && !h.raining()); assert.ok(q.hp < q.maxHp); h.colonies[0].age = 2; h.colonies[0].leaves = 500; h.colonies[0].food = 999; assert.match(h.canBuild(0, 'tower', 1060, 1205), /Lava|see/);
 });
 test('ice makes ants fast but slow to turn and stop', () => {
   const g = new Game({ map: 'ice' }); g.ants = []; const s = g.spawn('soldier', 0, 1050, 840), top = UNITS.soldier.speed; g.command(0, [s.id], { x: 1350, y: 840 }); run(g, 1); assert.ok(s.x - 1050 > top * 1.1); assert.ok(s.glide > 0);
@@ -287,4 +287,18 @@ test('killing the queen ends the match, and she can move into a second nest', ()
 });
 test('a rival queen finds a place and rebuilds when left alone, on every map', () => {
   for (const map of Object.keys(MAPS)) { const g = new Game({ map }); g.ants = g.ants.filter(a => a.team); g.colonies[1].food = 200; g.hurt(g.colonies[1], 1e6, { type: 'soldier', team: 0 }); run(g, 75, new RivalAI(g, 1)); assert.ok(!g.colonies[1].out && g.colonies[1].hp > 0, `${map}: still wandering`); }
+});
+
+test('workers cut leaves, split themselves as asked, and plants grow back', () => {
+  const got = lean => { const g = new Game({ map: 'meadow' }), c = g.colonies[0]; c.explored.fill(1); for (let i = 0; i < 12; i++) g.spawn('worker', 0, c.x + 80 + i * 4, c.y); c.lean = lean; run(g, 90); assert.ok(g.foods.filter(f => f.kind === 'leaf').length === 6); return c.stats; };
+  const f = got('food'), e = got('even'), l = got('leaves'); assert.ok(f.leaves < e.leaves && e.leaves < l.leaves, `${f.leaves} ${e.leaves} ${l.leaves}`); assert.ok(f.gathered > e.gathered && e.gathered > l.gathered);
+  const g = new Game({ map: 'meadow' }), p = g.foods.find(q => q.kind === 'leaf'); g.ants = []; p.amount = 0; run(g, 60); assert.ok(p.amount > p.max * 0.1 && p.amount < p.max * 0.2);
+});
+test('leaves pay for building and research, except in the first garden, where food pays for everything', () => {
+  const [g, c] = ready(); c.leaves = 20; assert.match(g.learn(0, 'attack'), /10 more leaves/); assert.match(g.dig(0, 'gate'), /leaves/); c.leaves = 100; assert.equal(g.learn(0, 'attack'), ''); assert.equal(c.leaves, 70); assert.equal(c.food, 4950);
+  const h = new Game({ map: 'step' }), d = h.colonies[0]; d.chambers.den = 1; d.food = 79; assert.ok(!h.foods.some(f => f.kind === 'leaf')); assert.match(h.learn(0, 'attack'), /1 more food/); d.food = 80; assert.equal(h.learn(0, 'attack'), ''); assert.equal(d.food, 0);
+});
+test('a match saved before there were leaves still loads and plays', () => {
+  const g = new Game({ map: 'pond' }), s = JSON.parse(JSON.stringify(g.save())); s.foods = s.foods.filter(f => f.kind !== 'leaf'); for (const c of s.colonies) { delete c.leaves; delete c.lean; delete c.stats.leaves; }
+  const h = Game.load(s); assert.equal(h.foods.filter(f => f.kind === 'leaf').length, 6); run(h, 60, new RivalAI(h, 0), new RivalAI(h, 1)); assert.ok(h.colonies.every(c => c.leaves >= 0 && c.stats.leaves >= 0));
 });

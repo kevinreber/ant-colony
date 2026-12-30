@@ -31,8 +31,10 @@ export class RivalAI {
   grow() {
     const g = this.game, me = this.team, c = g.colonies[me], workers = g.count(me, 'worker'), soldiers = g.count(me, 'soldier'), spitters = g.count(me, 'spitter'), majors = g.count(me, 'major');
     const next = c.dig ? null : this.plan(workers, soldiers + spitters + majors);
-    if (next) {
-      if (!(next === 'age' ? g.advance(me) : g.dig(me, next))) return;
+    const age = next === 'age', dear = next && !age && g.price(CHAMBERS[next], c.chambers[next]).leaves > c.leaves;
+    c.lean = workers < 9 || (c.leaves > 220 && !dear) ? 'food' : dear || (g.time > 260 && c.leaves < 60) ? 'leaves' : 'even';
+    if (next && !dear) {
+      if (!(age ? g.advance(me) : g.dig(me, next))) return;
       if (!this.threat() && workers >= 6) return; // save up for it
     }
     const want = Math.min(this.level.workers, 10 + g.time / 14);
@@ -49,18 +51,19 @@ export class RivalAI {
   study() {
     const g = this.game, me = this.team, c = g.colonies[me], r = c.research, spare = g.time > 420 ? 40 : 110;
     if (!c.chambers.den || g.time < 170 || this.threat()) return;
+    const wants = c.age > 0 && g.time > 270 + 240 * g.builds.filter(b => b.team === me && b.kind === 'nest').length && g.bases(me).length <= (this.level.nests || 0), keep = wants ? 60 : 0; // leaves set aside for a new nest
     const known = Object.values(r).reduce((a, b) => a + b, 0);
     if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'legs', g.rocks[0]?.seed < 0.5 ? 'venom' : 'thorns', 'wings', 'cloak'].sort((a, b) => r[a] - r[b])) {
-      const d = RESEARCH[k]; if (r[k] < d.cost.length && d.age[r[k]] <= c.age) { if (c.food >= d.cost[r[k]] + spare) g.learn(me, k); break; }
+      const d = RESEARCH[k]; if (r[k] < d.cost.length && d.age[r[k]] <= c.age) { const p = g.price(d, r[k]); if (c.food >= p.food + spare && c.leaves >= p.leaves + keep) g.learn(me, k); break; }
     }
     const mine = g.builds.filter(b => b.team === me), towers = mine.filter(b => b.kind === 'tower').length, hands = g.ants.filter(a => a.team === me && a.type === 'worker' && a.order.kind === 'gather' && !a.carry).slice(0, 3).map(a => a.id);
     if (hands.length < 3) return;
-    if (c.age > 0 && towers < this.level.towers && c.food >= BUILDS.tower.cost + spare) {
+    if (c.age > 0 && towers < this.level.towers && !g.lack(me, g.price(BUILDS.tower)) && c.leaves >= 80 + keep) {
       // Fan the towers out on the side that faces the other colony.
       const an = Math.atan2(WORLD.h / 2 - c.y, WORLD.w / 2 - c.x) + [0.35, -0.45, 0.95, -1.05][towers % 4], at = d => ({ x: c.x + Math.cos(an) * d, y: c.y + Math.sin(an) * d });
       for (const d of [200, 230, 170, 260]) if (!g.build(me, 'tower', [at(d)], hands)) return;
     }
-    const nests = mine.filter(b => b.kind === 'nest').length, site = c.age > 0 && g.time > 300 + 240 * nests && nests < (this.level.nests || 0) && c.food >= BUILDS.nest.cost + 40 && this.settle();
+    const nests = mine.filter(b => b.kind === 'nest').length, site = c.age > 0 && g.time > 300 + 240 * nests && nests < (this.level.nests || 0) && !g.lack(me, g.price(BUILDS.nest)) && this.settle();
     if (site && !g.build(me, 'nest', [site], hands)) return;
     const hurt = mine.find(b => b.done < 1 ? !b.house : b.hp < b.maxHp * 0.7); if (hurt && !g.ants.some(a => a.team === me && a.order.kind === 'build')) g.command(me, hands, { buildId: hurt.id });
   }

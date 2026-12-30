@@ -39,12 +39,13 @@ export const AGE_HP = 0.15; // extra health per age
 export const AGE_NEST_HP = 500;
 
 // age: the age each level needs.
+// cost is food and leaf is leaves. On a calm map, which has no leaves, both are paid in food.
 export const CHAMBERS = {
-  larder:  { name: 'Larder',      cost: [40, 80, 120, 160], time: [10, 14, 18, 22], age: [0, 0, 1, 2], does: ['Room for 15 more ants', 'Room for 15 more ants', 'Room for 15 more ants', 'Room for 15 more ants'] },
-  nursery: { name: 'Nursery',     cost: [60, 110, 170],     time: [14, 18, 24], age: [0, 1, 2], does: ['Eggs hatch 50% faster', 'Eggs hatch twice as fast', 'Eggs hatch 2.5 times as fast'] },
-  den:     { name: 'Soldier den', cost: [60, 130, 200],     time: [12, 18, 24], age: [0, 1, 2], does: ['Lets you hatch soldiers', 'Soldiers bite 25% harder', 'Soldiers bite 50% harder'] },
-  acid:    { name: 'Acid pit',    cost: [100, 160],         time: [16, 22], age: [1, 2], does: ['Lets you hatch spitters, who fight from range', 'Spitters reach 30% further'] },
-  gate:    { name: 'Stone gate',  cost: [80, 150],          time: [14, 20], age: [1, 2], does: ['Nest is tougher and spits acid at attackers', 'Nest is tougher still and spits twice as fast'] },
+  larder:  { name: 'Larder',      cost: [40, 60, 80, 100], leaf: [0, 20, 40, 60], time: [10, 14, 18, 22], age: [0, 0, 1, 2], does: ['Room for 15 more ants', 'Room for 15 more ants', 'Room for 15 more ants', 'Room for 15 more ants'] },
+  nursery: { name: 'Nursery',     cost: [60, 75, 110], leaf: [0, 35, 60], time: [14, 18, 24], age: [0, 1, 2], does: ['Eggs hatch 50% faster', 'Eggs hatch twice as fast', 'Eggs hatch 2.5 times as fast'] },
+  den:     { name: 'Soldier den', cost: [60, 85, 125], leaf: [0, 45, 75], time: [12, 18, 24], age: [0, 1, 2], does: ['Lets you hatch soldiers', 'Soldiers bite 25% harder', 'Soldiers bite 50% harder'] },
+  acid:    { name: 'Acid pit',    cost: [100, 100], leaf: [0, 60], time: [16, 22], age: [1, 2], does: ['Lets you hatch spitters, who fight from range', 'Spitters reach 30% further'] },
+  gate:    { name: 'Stone gate',  cost: [50, 90], leaf: [30, 60], time: [14, 20], age: [1, 2], does: ['Nest is tougher and spits acid at attackers', 'Nest is tougher still and spits twice as fast'] },
 };
 
 export const NEST = { hp: 3200, gateHp: 1000, dmg: 13, gateDmg: 9, cd: 0.7, reach: 120, r: 46, sight: 330, regen: 4, cap: 20, larderCap: 15, spit: { range: 240, dmg: 8, cd: 1.3 }, repair: 4 };
@@ -60,9 +61,9 @@ export const FRENZY = { speed: 1.35, dmg: 1.25 };
 
 // Things workers can build. Your own ants climb over them, and enemy workers slip past, but enemy fighters must break through.
 export const BUILDS = {
-  wall:  { name: 'Wall',  age: 0, cost: 12, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
-  tower: { name: 'Tower', age: 1, cost: 90, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
-  nest:  { name: 'New nest', age: 1, cost: 220, time: 55, hp: 1300, r: 38, max: 2, sight: 270, room: 15, reach: 95, dmg: 10, does: 'A second home. Workers drop food here, one more egg hatches at a time, and it holds 15 more ants' },
+  wall:  { name: 'Wall',  age: 0, cost: 0, leaf: 10, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
+  tower: { name: 'Tower', age: 1, cost: 0, leaf: 80, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
+  nest:  { name: 'New nest', age: 1, cost: 0, leaf: 180, time: 55, hp: 1300, r: 38, max: 2, sight: 270, room: 15, reach: 95, dmg: 10, does: 'A second home. Workers drop food here, one more egg hatches at a time, and it holds 15 more ants' },
   hole:  { name: 'Worm tunnel', age: 1, cost: 180, time: 16, hp: 420, r: 23, max: 4, sight: 170, does: 'An earthworm digs a tunnel from your nest to a spot you pick. Your ants take it by themselves whenever it is quicker' },
 };
 export const TUNNEL = { min: 420, fromFoe: 330 };
@@ -87,14 +88,14 @@ export const ICE = { speed: 1.25, grip: 2.6, glide: 0.8, snow: 0.88 };
 
 // Studied one at a time, without keeping the diggers busy.
 export const RESEARCH = {
-  attack: { name: 'Sharper bites',  cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['All your ants hit 10% harder', 'All your ants hit 20% harder', 'All your ants hit 30% harder'] },
-  armor:  { name: 'Thicker shells', cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters take 8% less damage', 'Workers and fighters take 16% less damage', 'Workers and fighters take 24% less damage'] },
-  legs:   { name: 'Quicker legs',   cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters walk 6% faster', 'Workers and fighters walk 12% faster', 'Workers and fighters walk 18% faster'] },
-  venom:  { name: 'Poison bites',   cost: [160],          time: [35],         age: [1],       rules: 'thorns', does: ['Bitten enemies keep losing health for 4 seconds. Choosing this gives up thorny shells'] },
-  thorns: { name: 'Thorny shells',  cost: [160],          time: [35],         age: [1],       rules: 'venom', does: ['Enemies that bite your ants get hurt too. Choosing this gives up poison bites'] },
-  forage: { name: 'Bigger loads',   cost: [90, 180],      time: [25, 40],     age: [0, 1],    does: ['Workers carry one more piece each trip', 'Workers carry two more pieces each trip'] },
-  wings:  { name: 'Wings',          cost: [260],          time: [45],         age: [2],       does: ['Soldiers can fly over walls, rocks and water for a short time'] },
-  cloak:  { name: 'Scent cloak',    cost: [220],          time: [45],         age: [2],       does: ['Any of your ants can hide for a short time. Nothing can see or attack them until they bite'] },
+  attack: { name: 'Sharper bites',  cost: [50, 90, 140], leaf: [30, 60, 100], time: [25, 35, 45], age: [0, 1, 2], does: ['All your ants hit 10% harder', 'All your ants hit 20% harder', 'All your ants hit 30% harder'] },
+  armor:  { name: 'Thicker shells', cost: [50, 90, 140], leaf: [30, 60, 100], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters take 8% less damage', 'Workers and fighters take 16% less damage', 'Workers and fighters take 24% less damage'] },
+  legs:   { name: 'Quicker legs',   cost: [50, 90, 140], leaf: [30, 60, 100], time: [25, 35, 45], age: [0, 1, 2], does: ['Workers and fighters walk 6% faster', 'Workers and fighters walk 12% faster', 'Workers and fighters walk 18% faster'] },
+  venom:  { name: 'Poison bites',   cost: [100], leaf: [60], time: [35],         age: [1],       rules: 'thorns', does: ['Bitten enemies keep losing health for 4 seconds. Choosing this gives up thorny shells'] },
+  thorns: { name: 'Thorny shells',  cost: [100], leaf: [60], time: [35],         age: [1],       rules: 'venom', does: ['Enemies that bite your ants get hurt too. Choosing this gives up poison bites'] },
+  forage: { name: 'Bigger loads',   cost: [60, 110], leaf: [30, 70], time: [25, 40],     age: [0, 1],    does: ['Workers carry one more piece each trip', 'Workers carry two more pieces each trip'] },
+  wings:  { name: 'Wings',          cost: [150], leaf: [110], time: [45],         age: [2],       does: ['Soldiers can fly over walls, rocks and water for a short time'] },
+  cloak:  { name: 'Scent cloak',    cost: [130], leaf: [90], time: [45],         age: [2],       does: ['Any of your ants can hide for a short time. Nothing can see or attack them until they bite'] },
 };
 export const STUDY = { attack: 0.1, armor: 0.08, legs: 0.06, venom: 3, sick: 4, thorns: 0.3 };
 
@@ -143,7 +144,10 @@ export const CROSSING = { first: 300, every: 230, stay: 130 };
 // Wasps hit both colonies at once, in equal numbers, so a raid never decides who is ahead by luck.
 export const RAID = { first: 300, every: 180, warn: 10, size: 2, max: 4, stay: 18 };
 
+// Leafy plants never run out: they grow back, all of it in LEAF.regrow seconds. share: the part of the workers that cuts leaves for each choice.
+export const LEAF = { regrow: 480, bare: 3, worth: 40, start: 40, share: { food: 0.08, even: 0.28, leaves: 0.6 }, plenty: 260 };
 export const FOODS = {
+  leaf:    { name: 'Leafy plant', amount: 260, r: 30 },
   seeds:   { name: 'Seeds', amount: 200, r: 26 },
   berry:   { name: 'Berry', amount: 360, r: 30 },
   biscuit: { name: 'Biscuit crumb', amount: 800, r: 42 },
@@ -160,7 +164,7 @@ export const LEVELS = {
   first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0, nests: 0, allies: {} },
   easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2, nests: 0, allies: { bee: 1 } },
   medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4, nests: 1, allies: { bee: 1, rhino: 1 } },
-  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 9, grow: 6, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1 } },
-  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 6, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1 } },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 10, grow: 7, think: 1,  workers: 21, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 1, rhino: 1, weaver: 1 } },
+  tough:  { name: 'Tough',  gather: 1, firstWave: 210, wave: 7, grow: 4, think: 1, workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4, nests: 1, allies: { bee: 2, rhino: 1, weaver: 1 } },
   hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 10, nests: 2, allies: { bee: 3, rhino: 3, weaver: 2, champion: 1 } },
 };

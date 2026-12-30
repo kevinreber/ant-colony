@@ -345,12 +345,26 @@ function paintShade() {
   }
   const b = make(350, 250), h = b.getContext('2d'); h.filter = 'blur(3px)'; h.drawImage(c, 0, 0, 350, 250); return b;
 }
+// A leaf along the x axis, from x = a to x = b.
+function leafShape(g, a, b, w, fill, vein) {
+  const m = a + (b - a) * 0.45; g.fillStyle = fill; g.beginPath(); g.moveTo(a, 0); g.quadraticCurveTo(m, -w * 1.5, b, 0); g.quadraticCurveTo(m, w * 1.5, a, 0); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(a, 0); g.quadraticCurveTo(m, -w * 1.5, b, 0); g.fill(); g.strokeStyle = vein; g.lineWidth = 1.2; g.beginPath(); g.moveTo(a, 0); g.lineTo(b - 3, 0); g.stroke();
+}
 function paintFood(g, f) {
   const left = f.amount / f.max, r = rng(f.seed * 1e9); g.save(); g.translate(f.x, f.y);
   if (f.kind === 'seeds') {
     const n = max(1, Math.ceil(left * 22));
     for (let i = 0; i < 22; i++) { const d = 25 * Math.sqrt(i / 22), t = i * 2.4 + r(), x = cos(t) * d, y = sin(t) * d * 0.85, an = r() * 3; if (i >= n) continue;
       oval(g, x + 1.5, y + 3, 7, 4.2, 'rgba(80,40,14,.4)', an); oval(g, x, y, 7, 4.2, '#5d8f2c', an); oval(g, x - 0.8, y - 1, 5, 2.4, '#a4cf4f', an); }
+  } else if (f.kind === 'leaf') {
+    // A rosette seen from above. Cut leaves leave their stalks, and grow back.
+    const n = Math.ceil(left * 13), S = 0.8 + 0.35 * min(1, f.max / 700); g.scale(S, S); oval(g, 4, 7, 32, 28, 'rgba(60,35,14,.3)');
+    for (let i = 0; i < 13; i++) {
+      const inner = i > 7, an = i * 2.4 + f.seed * 6, len = inner ? 24 : 39; g.save(); g.rotate(an); g.strokeStyle = '#3f7a2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(i < n ? len - 6 : 13, 0); g.stroke();
+      if (i < n) { leafShape(g, 7, len, inner ? 8 : 11, inner ? '#7ed058' : '#55a83c', '#2f6d1e'); }
+      g.restore();
+    }
+    oval(g, 0, 0, 5, 5, '#b9ec7c');
   } else if (f.kind === 'berry') {
     const R = 12 + 20 * Math.sqrt(left); oval(g, 4, 8, R, R * 0.92, 'rgba(80,40,14,.4)'); oval(g, 0, 0, R, R * 0.96, '#6d1f7c'); oval(g, -R * 0.1, -R * 0.12, R * 0.82, R * 0.76, '#9736a3'); oval(g, -R * 0.34, -R * 0.4, R * 0.3, R * 0.18, '#eab0ee', -0.6);
     g.fillStyle = '#4e9430'; for (let i = 0; i < 5; i++) { g.save(); g.rotate(i / 5 * TAU + 0.3); g.beginPath(); g.moveTo(0, -2.5); g.lineTo(R * 0.5, 0); g.lineTo(0, 2.5); g.fill(); g.restore(); }
@@ -513,7 +527,7 @@ export class Renderer {
       if (a.tail) paintCentipede(g, a, x, y, t);
       else if (UNITS[a.type].ally) { g.save(); g.translate(x + 5, y + 8); g.rotate(a.a); oval(g, -3, 0, a.r * 1.5, a.r, 'rgba(60,30,10,.36)'); g.restore(); if (a.type === 'ladybug') { g.strokeStyle = 'rgba(255,150,140,.45)'; g.lineWidth = 2; g.setLineDash([7, 9]); g.beginPath(); g.arc(x, y, NURSE.r, 0, TAU); g.stroke(); g.setLineDash([]); } g.save(); g.translate(x, y); g.rotate(a.a); ALLY[a.type](g, a, t, SKIN[a.team]); g.restore(); }
       else if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
-      else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
+      else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry && a.carryKind === 'leaf') { g.save(); g.translate(x + cos(a.a) * 5, y + sin(a.a) * 5 - 5); oval(g, 2, 8, 11, 5, 'rgba(50,28,10,.22)'); g.rotate(a.a + 0.5 + Math.sin(t * 9 + a.id) * 0.09); leafShape(g, -12, 16, 8, '#63bb44', '#2f6d1e'); g.restore(); } else if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
       g.globalAlpha = 1;
     }
     this.spirits(on);
@@ -715,7 +729,7 @@ export class Renderer {
   }
   minimap(cv, alarm) {
     const g = cv.getContext('2d'), G = this.game, s = cv.width / WORLD.w; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ground, 0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, 0, 0);
-    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { seeds: '#4c8a1c', berry: '#8a2f98', biscuit: '#fff0c4', carcass: '#5a4060', feast: '#b8452c', mantis: '#86c653', meat: '#e79a86', wasp: '#ffc21a' }[f.kind]);
+    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { leaf: '#2fbf5a', seeds: '#4c8a1c', berry: '#8a2f98', biscuit: '#fff0c4', carcass: '#5a4060', feast: '#b8452c', mantis: '#86c653', meat: '#e79a86', wasp: '#ffc21a' }[f.kind]);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
     for (const p of G.posts) { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.fillStyle = '#2b170c'; g.fillRect(-48, -48, 96, 96); g.fillStyle = p.owner === null ? '#c9ee7a' : p.owner ? SKIN[1].dot : '#6aa0ff'; g.fillRect(-35, -35, 70, 70); g.restore(); }
     for (const b of G.builds) if (!b.team || this.shown(b.x, b.y)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }

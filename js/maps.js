@@ -1,5 +1,5 @@
 // Every battlefield. Lists hold one half of the map; the other half is mirrored through the centre, so it is always fair.
-// block: [x, y, radius, kind]. Kinds are rock, water, cabbage, pot and stump. food: [x, y, kind]. beetle: [x, y], with a large berry.
+// block: [x, y, radius, kind]. Kinds are rock, water, cabbage, pot and stump. food: [x, y, kind]. leaf: [x, y, amount] of a leafy plant. beetle: [x, y], with a large berry.
 // hill: [x, y, radius]. stream: points from the middle to an edge. ford: dry crossings, [x, y, radius].
 // ice: [x, y, radius] of slippery ground. weather: what a shower is, snow or lava instead of rain. On a lava map the streams burn.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
@@ -14,6 +14,7 @@ export const MAPS = {
     pit: [[690, 1290]], centipede: true,
     block: [[780, 1090, 62], [640, 700, 74], [1010, 590, 50], [1150, 1240, 70], [290, 850, 44], [980, 240, 58], [130, 470, 60], [780, 1460, 40]],
     food: [...HOME, [920, 900, 'seeds'], [400, 540, 'berry'], [720, 300, 'seeds'], [1420, 1450, 'seeds']],
+    leaf: [[530, 910, 260], [820, 1210, 320], [1320, 1100, 700]],
     beetle: [[960, 1380]],
   },
   step: {
@@ -29,6 +30,7 @@ export const MAPS = {
     pit: [[600, 880]],
     block: [[760, 1180, 58, 'cabbage'], [760, 960, 58, 'cabbage'], [760, 740, 58, 'cabbage'], [960, 1180, 58, 'cabbage'], [960, 960, 58, 'cabbage'], [960, 740, 58, 'cabbage'], [1160, 1180, 58, 'cabbage']],
     food: [...HOME, [860, 850, 'seeds'], [420, 560, 'berry'], [700, 280, 'seeds']],
+    leaf: [[480, 970, 260], [760, 1300, 320], [1330, 1090, 700]],
     beetle: [[980, 1400]],
   },
   pond: {
@@ -37,6 +39,7 @@ export const MAPS = {
     hill: [[410, 690, 100]], stream: [[1180, 960], [1100, 1120], [1115, 1300], [1130, 1450], [1130, 1620]], ford: [[1108, 1225, 60], [1130, 1510, 55]], showers: true,
     block: [[620, 720, 95, 'water'], [1000, 1350, 80, 'water'], [800, 1010, 45], [240, 700, 50], [960, 260, 60]],
     food: [...HOME, [900, 1180, 'seeds'], [420, 520, 'berry'], [880, 600, 'seeds'], [1250, 1440, 'berry']],
+    leaf: [[530, 910, 260], [760, 1230, 320], [1330, 1090, 700]],
     beetle: [[1180, 1160]],
   },
   roses: {
@@ -45,6 +48,7 @@ export const MAPS = {
     pit: [[640, 1150]], centipede: true,
     block: [[700, 880, 80, 'pot'], [1010, 1150, 80, 'pot'], [1010, 640, 70, 'pot'], [480, 560, 60, 'pot'], [900, 330, 55], [760, 1440, 45]],
     food: [...HOME, [860, 1010, 'seeds'], [800, 620, 'berry'], [250, 760, 'seeds'], [1270, 1410, 'berry']],
+    leaf: [[530, 910, 260], [770, 1240, 320], [1330, 1090, 700]],
     beetle: [[1000, 1400]],
   },
   stump: {
@@ -54,6 +58,7 @@ export const MAPS = {
     centipede: true,
     block: [[700, 980, 60], [620, 680, 65], [1000, 1260, 60], [900, 380, 55], [260, 780, 45]],
     food: [...HOME, [880, 1100, 'seeds'], [400, 500, 'berry'], [860, 640, 'berry'], [1240, 1400, 'seeds']],
+    leaf: [[530, 910, 260], [760, 1230, 320], [1330, 1090, 700]],
     beetle: [[1150, 1120]],
   },
   lawn: {
@@ -62,6 +67,7 @@ export const MAPS = {
     pit: [[700, 930]], centipede: true, mantis: true,
     block: [[780, 1080, 55], [700, 740, 50], [1050, 480, 60], [1080, 1270, 65], [240, 620, 50]],
     food: [...HOME, [920, 900, 'seeds'], [420, 500, 'berry'], [700, 260, 'seeds'], [1420, 1440, 'seeds']],
+    leaf: [[530, 910, 260], [760, 1230, 320], [1270, 1030, 700]],
     beetle: [[940, 1420]],
   },
   ice: {
@@ -69,6 +75,7 @@ export const MAPS = {
     weather: 'snow', showers: true, hill: [[430, 740, 110]], ice: [[1200, 800, 240], [690, 960, 125], [930, 1370, 100]],
     block: [[620, 690, 62, 'pine'], [900, 600, 60, 'berg'], [980, 1110, 58, 'berg'], [780, 1190, 52, 'pine'], [250, 780, 46, 'pine'], [900, 270, 60, 'pine'], [1160, 1440, 58, 'berg']],
     food: [...HOME, [860, 960, 'seeds'], [420, 510, 'berry'], [700, 260, 'seeds'], [1230, 1230, 'berry']],
+    leaf: [[530, 910, 260], [740, 1300, 320], [1330, 1090, 700]],
     beetle: [[1040, 1300]],
   },
   lava: {
@@ -76,6 +83,7 @@ export const MAPS = {
     weather: 'lava', showers: true, hill: [[450, 850, 110]], stream: [[1200, 800], [1085, 970], [1055, 1140], [1085, 1310], [1110, 1470], [1100, 1620]], ford: [[1200, 800, 110], [1060, 1205, 66], [1110, 1520, 58]],
     block: [[760, 1010, 66, 'magma'], [620, 690, 58, 'basalt'], [950, 560, 64, 'basalt'], [850, 1270, 50, 'basalt'], [250, 760, 45, 'basalt'], [900, 270, 58, 'magma'], [1260, 1150, 52, 'basalt']],
     food: [...HOME, [920, 1120, 'seeds'], [420, 520, 'berry'], [770, 520, 'seeds'], [1250, 1400, 'berry'], [1180, 1010, 'berry']],
+    leaf: [[530, 910, 260], [740, 1230, 320], [1300, 1040, 700]],
     beetle: [[940, 1430]],
   },
 };
