@@ -414,6 +414,31 @@ function paintSnowman(g, T, t, arm) {
   g.fillStyle = '#22303c'; g.fillRect(-27, -103, 54, 7); g.fillRect(-17, -132, 34, 32); g.fillStyle = '#d8432e'; g.fillRect(-17, -109, 34, 6); g.restore();
 }
 // The lens hangs over its hot spot on a long handle.
+// A robin from above, facing right. spread: 0 with folded wings, 1 in full flight. shade: paint only its shadow.
+function paintBird(g, spread, peck, shade) {
+  const c = (x, y, rx, ry, col, a = 0) => oval(g, x, y, rx, ry, shade || col, a); g.lineCap = 'round';
+  g.fillStyle = shade || '#5a4028'; g.beginPath(); g.moveTo(-40, -9); g.lineTo(-92, -20); g.lineTo(-86, 0); g.lineTo(-92, 20); g.lineTo(-40, 9); g.fill();
+  for (const s of [-1, 1]) {
+    const w = 30 + spread * 88; g.fillStyle = shade || '#6b4c30'; g.beginPath(); g.moveTo(24, s * 14); g.quadraticCurveTo(26 - spread * 6, s * w * 0.9, -8 - spread * 12, s * w); g.quadraticCurveTo(-50 + spread * 8, s * w * 0.72, -44, s * 14); g.fill();
+    if (!shade) { g.strokeStyle = '#4a3220'; g.lineWidth = 2.5; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(-6 - i * 7, s * 18); g.lineTo(-4 - i * 9, s * (18 + (w - 24) * (0.9 - i * 0.1))); g.stroke(); } }
+  }
+  c(-6, 0, 46, 25, '#7d5a3a'); c(-10, -7, 30, 9, '#94704c'); const x = 40 + peck * 15;
+  c(26, 0, 20, 20, '#e2602a'); c(x, 0, 19, 17, '#7d5a3a'); g.fillStyle = shade || '#ffc22e'; g.beginPath(); g.moveTo(x + 15, -7); g.lineTo(x + 38, 0); g.lineTo(x + 15, 7); g.fill();
+  if (!shade) { c(x + 6, 0, 11, 13, '#e2602a'); for (const s of [-1, 1]) { c(x + 5, s * 10, 4.4, 4.2, '#fff'); c(x + 6, s * 10.6, 2.8, 2.8, '#14100c'); } }
+}
+// It circles as a shadow, drops onto a mark, pecks, and climbs away.
+function paintBirds(g, T, m, t) {
+  const place = (x, y, a, size, high, spread, peck, k) => {
+    if (k <= 0) return; g.save(); g.globalAlpha = 0.34 * k; g.translate(x + 12 + high * 0.25, y + 14 + high * 0.2); g.rotate(a); g.scale(size, size); paintBird(g, spread, peck, '#1d1108'); g.restore();
+    if (high < 600) { g.save(); g.globalAlpha = min(1, (600 - high) / 260) * k; g.translate(x, y - high); g.rotate(a); g.scale(size, size); paintBird(g, spread, peck); g.restore(); }
+  }, flap = 0.8 + 0.2 * sin(t * 13);
+  if (m) {
+    const q = (t - m.from) / (m.at - m.from), s = t - m.at, a = -0.7;
+    if (q < 1) { g.setLineDash([10, 9]); g.lineWidth = 4; g.strokeStyle = `rgba(255,70,30,${0.4 + 0.5 * q})`; g.beginPath(); g.arc(m.x, m.y, m.r, 0, TAU); g.stroke(); g.setLineDash([]); const f = max(0, (1 - q) / 0.45); place(m.x - 25, m.y + 20, a, 1.3 + min(1, f) * 0.5, f * 620, flap, 0, min(1, q * 3)); }
+    else if (s < 1.3) place(m.x - 25, m.y + 20, a, 1.3, 0, s < 0.2 ? 0.6 - s * 3 : 0, max(0, sin(s * 15)), 1);
+    else { const u = (s - 1.3) / 1.1; place(m.x - 25 + u * 420, m.y + 20 - u * 220, a + 0.4, 1.3 + u * 0.4, u * 420, flap, 0, 1 - u); }
+  } else if (T) { const p = t * 1.1, k = min(1, (t - T.from) / 1.2); place(T.x + cos(p) * 130, T.y + sin(p) * 95, p + Math.PI / 2, 1.8, 900, 0.95, 0, k); }
+}
 function paintGlass(g, T, t) {
   const warm = min(1, max(0, (t - T.from) / (T.next - T.from))), out = min(1, max(0, (T.until - t) / 1.2)), k = min(warm * 1.4, 1) * out, x = T.x - 46 - (1 - k) * 260, y = T.y - 104 - (1 - k) * 320, R = 92;
   if (warm > 0.4) {
@@ -575,6 +600,7 @@ export class Renderer {
     if (e.kind === 'bite') { this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25); if (this.nips.length < 60) this.nips.push({ x: e.x, y: e.y, a: Math.random() * TAU, t: 0, r: e.big ? 17 : 9 }); }
     if (e.kind === 'stomp') { this.puff(e.x, e.y, 46, ['#c58a45', '#fff1cf', '#8a5a30'], 190, 0.8); this.shake = max(this.shake, 9); this.ring(e.x, e.y, 100); }
     if (e.kind === 'snowball') { this.puff(e.x, e.y, 26, ['#fff', '#dcebf6', '#b9d4e8'], 130, 0.6); this.ring(e.x, e.y, 60); }
+    if (e.kind === 'bird') { this.puff(e.x, e.y, 26, ['#c58a45', '#fff1cf', '#7d5a3a'], 150, 0.7); this.ring(e.x, e.y, 70); this.shake = max(this.shake, 4); }
     if (e.kind === 'burst') { this.puff(e.x, e.y, 60, ['#ff5a1c', '#ffb02e', '#ffe27a', '#5a1a10'], 170, 1); this.shake = max(this.shake, 6); this.ring(e.x, e.y, 80); }
     if (e.kind === 'snap') { this.puff(e.x, e.y, 16, e.what === 'hole' ? ['#fff', '#8fd0ee', '#cfeaf8'] : ['#c9ee7a', '#e2445c', '#fff'], 100, 0.5); this.ring(e.x, e.y, 45); }
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
@@ -784,6 +810,7 @@ export class Renderer {
   giants(t) {
     const g = this.g, T = this.game.trouble;
     if (T?.kind === 'glass') paintGlass(g, T, t);
+    if (T?.kind === 'bird') paintBirds(g, T, this.game.marks.find(m => m.kind === 'bird'), t);
     for (const m of this.game.marks) {
       const q = (t - m.from) / (m.at - m.from);
       if (m.kind === 'stomp') { const up = q < 1 ? max(0, (1 - q) * 4) : max(0, (t - m.at - 0.55) * 2.6); if (up < 1) paintShoe(g, m, up); }

@@ -1,5 +1,5 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
-import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, STEP, DRIFT, SNAP, TROUBLE, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
+import { WORLD, FOG_CELL, TRAIL_CELL, PLAYER, RIVAL, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, STEP, DRIFT, SNAP, BIRD, TROUBLE, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
 import { MAPS, terrain } from './maps.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
@@ -61,7 +61,7 @@ export class Game {
   constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', traits = {} } = {}) {
     this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.map = map; this.hot = MAPS[map].weather === 'lava'; this.crawlAt = CROSSING.first; this.wetAt = SHOWER.first; this.wet = 0; this.ants = []; this.foods = []; this.rocks = []; this.builds = []; this.shots = []; this.rains = []; this.webs = []; this.posts = []; this.events = [];
-    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.trouble = null; this.troubleAt = TROUBLE.first; this.marks = [];
+    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.trouble = null; this.turns = 0; this.troubleAt = TROUBLE.first; this.marks = [];
     this.colonies = [this.makeColony(PLAYER, 360, 1240, gather[0], kinds[0], traits), this.makeColony(RIVAL, WORLD.w - 360, WORLD.h - 1240, gather[1], kinds[1], {})];
     this.layout();
     for (const c of this.colonies) for (let i = 0; i < 6 + 3 * this.has(c.id, 'brood'); i++) this.spawn('worker', c.id, c.x + cos(i) * 55, c.y + sin(i) * 55);
@@ -259,24 +259,28 @@ export class Game {
   // Whether trouble can touch an ant.
   touchable(a) { return a.team < 2 && a.hp > 0 && a.order.kind !== 'dug'; }
   runTrouble(dt) {
-    const kind = MAPS[this.map].trouble, T = this.trouble;
+    const M = MAPS[this.map], T = this.trouble, kind = T ? T.kind : M.birds && this.turns % 2 ? 'bird' : M.trouble;
     if (!T) {
-      const wait = kind === 'glass' ? this.raining() || this.dark || this.night() > 0 : this.hot && (this.erupting() || this.wetAt - this.time < 32);
+      const wait = kind === 'glass' || kind === 'bird' ? this.raining() || this.dark || this.night() > 0 : this.hot && (this.erupting() || this.wetAt - this.time < 32);
       if (this.time >= this.troubleAt) { if (wait) this.troubleAt = this.time + 8; else this.startTrouble(kind); }
     } else if (kind === 'glass') this.burn(T, dt);
     else if (this.time >= T.next && T.left.length) this.drop(T);
     else if (!T.left.length && !this.marks.length) this.endTrouble();
     for (const m of this.marks) {
       if (!m.hit && this.time >= m.at) {
-        m.hit = true; const D = { steps: STEPS, snow: SNOW, burst: BURST }[kind]; this.emit(m.kind, m, {});
-        for (const a of this.ants) if (this.touchable(a) && !(this.inAir(a) && kind !== 'steps') && dist(a, m) < m.r) { if (kind === 'snow') a.chill = this.time + SNOW.chill; this.hurt(a, D.dmg); }
+        m.hit = true; const D = { stomp: STEPS, snowball: SNOW, burst: BURST, bird: BIRD }[m.kind]; this.emit(m.kind, m, {});
+        if (m.kind === 'bird') { for (const a of this.ants.filter(a => this.touchable(a) && !this.covered(a) && dist(a, m) < m.r + a.r).sort((a, b) => dist(a, m) - dist(b, m)).slice(0, BIRD.takes)) this.hurt(a, D.dmg); continue; }
+        for (const a of this.ants) if (this.touchable(a) && !(this.inAir(a) && m.kind !== 'stomp') && dist(a, m) < m.r) { if (m.kind === 'snowball') a.chill = this.time + SNOW.chill; this.hurt(a, D.dmg); }
       }
-      if (m.hit && kind === 'burst') for (const a of this.ants) if (this.touchable(a) && !this.inAir(a) && dist(a, m) < m.r * 0.8) this.hurt(a, BURST.dps * dt);
+      if (m.hit && m.kind === 'burst') for (const a of this.ants) if (this.touchable(a) && !this.inAir(a) && dist(a, m) < m.r * 0.8) this.hurt(a, BURST.dps * dt);
     }
     this.marks = this.marks.filter(m => m.until > this.time);
   }
   endTrouble() { this.trouble = null; this.troubleAt = this.time + TROUBLE.every + (this.rand() - 0.5) * 2 * TROUBLE.spread; }
+  // A bird can't land beside anything tall, so ants there are safe from it.
+  covered(p) { return this.rocks.some(k => k.kind !== 'water' && !SNAP[k.kind] && dist(k, p) < k.r + BIRD.cover); }
   startTrouble(kind) {
+    this.turns++;
     const p = this.spot(), T = this.trouble = { kind, x: p.x, y: p.y, from: this.time, next: this.time + TROUBLE.warn, left: [] };
     if (kind === 'glass') T.until = this.time + TROUBLE.warn + GLASS.lasts;
     else if (kind === 'steps') {
@@ -284,17 +288,23 @@ export class Game {
       const s = this.rand() < 0.5 ? 1 : -1, off = (this.rand() - 0.5) * 320; T.a = atan2(1680 * s, 880 * s);
       for (let i = -6; i <= 6; i++) { const w = i * STEPS.stride * s, side = off + (i % 2 ? 38 : -38), q = { x: LAIR.x + 0.464 * w + 0.886 * side, y: LAIR.y + 0.886 * w - 0.464 * side, foot: i % 2 ? 1 : -1 }; if (this.exposed(q)) T.left.push(q); }
       Object.assign(T, { x: T.left[0].x, y: T.left[0].y });
-    } else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : BURST.count }, (_, i) => i); if (kind === 'snow') Object.assign(T, this.rand() < 0.5 ? { x: 800, y: 150 } : { x: 1600, y: 1530 }); }
+    } else if (kind === 'bird') { const s = floor(this.rand() * 2); T.left = Array.from({ length: BIRD.dives }, (_, i) => i + s); }
+    else { T.left = Array.from({ length: kind === 'snow' ? SNOW.balls : BURST.count }, (_, i) => i); if (kind === 'snow') Object.assign(T, this.rand() < 0.5 ? { x: 800, y: 150 } : { x: 1600, y: 1530 }); }
     this.emit('trouble', T, { what: kind });
   }
   // The next footstep, snowball or burst. Snowballs and bursts look for ants of each colony in turn.
   drop(T) {
-    const D = { steps: STEPS, snow: SNOW, burst: BURST }[T.kind], q = T.left.shift(); let p = q;
-    if (T.kind !== 'steps') {
+    const D = { steps: STEPS, snow: SNOW, burst: BURST, bird: BIRD }[T.kind], q = T.left.shift(); let p = q;
+    if (T.kind === 'bird') {
+      // It goes for the thickest crowd in the open, of each colony in turn.
+      const open = this.ants.filter(a => this.touchable(a) && this.exposed(a) && !this.covered(a)); let bs = 0; p = null;
+      for (const a of open) { const n = open.filter(b => dist(a, b) < BIRD.crowd).length + (a.team === q % 2 ? 100 : 0); if (n > bs) { bs = n; p = a; } }
+      for (let i = 0; i < 20 && (!p || this.covered(p)); i++) p = this.spot(); T.x = p.x; T.y = p.y;
+    } else if (T.kind !== 'steps') {
       const near = this.rand() < 0.75 ? this.ants.filter(a => a.team === q % 2 && this.touchable(a) && this.exposed(a)) : []; p = this.spot();
       if (near.length) { const a = near[floor(this.rand() * near.length)], t = { x: a.x + (this.rand() - 0.5) * 70, y: a.y + (this.rand() - 0.5) * 70 }; if (this.exposed(t)) p = t; }
     }
-    this.marks.push({ kind: { steps: 'stomp', snow: 'snowball', burst: 'burst' }[T.kind], x: p.x, y: p.y, r: D.r, from: this.time, at: this.time + D.lead, until: this.time + D.lead + D.shows, a: T.a, foot: p.foot, sx: T.x, sy: T.y });
+    this.marks.push({ kind: { steps: 'stomp', snow: 'snowball', burst: 'burst', bird: 'bird' }[T.kind], x: p.x, y: p.y, r: D.r, from: this.time, at: this.time + D.lead, until: this.time + D.lead + D.shows, a: T.a, foot: p.foot, sx: T.x, sy: T.y });
     T.next = this.time + D.gap;
   }
   // The hot spot under a magnifying glass creeps toward the thickest crowd it can reach.
@@ -1006,8 +1016,8 @@ export class Game {
   // ---------- saving ----------
   // Plain data only. Ants choose their targets again after loading, which takes a moment.
   save() {
-    const { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt } = this;
-    return { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, rand: this.rand.state(), spider: this.spider?.id,
+    const { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, turns } = this;
+    return { map, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, turns, rand: this.rand.state(), spider: this.spider?.id,
       ants: this.ants.map(a => ({ ...a, target: null })), rocks: this.rocks,
       colonies: this.colonies.map(c => ({ ...c, visible: 0, trail: 0, explored: [...c.explored].join('') })) };
   }

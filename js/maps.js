@@ -3,6 +3,7 @@
 // hill: [x, y, radius]. stream: points from the middle to an edge. ford: dry crossings, [x, y, radius].
 // ice: [x, y, radius] of slippery ground. weather: what a shower is, snow or lava instead of rain. On a lava map the streams burn.
 // trouble: what now and then strikes the middle ground: a magnifying glass, footsteps, snowballs or lava bursts.
+// birds: a bird takes turns with that trouble.
 // snap: [x, y] of a flytrap, or on the ice of a hole with a fish in it.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
@@ -11,7 +12,7 @@ const SAND = { base: '#dba45c', light: '255,214,140', dark: '176,108,52', grit: 
 
 export const MAPS = {
   meadow: {
-    trouble: 'glass', theme: SAND, wasps: true, spider: true, biscuit: true,
+    trouble: 'glass', birds: true, theme: SAND, wasps: true, spider: true, biscuit: true,
     hill: [[430, 720, 115]], stream: [[1200, 800], [1060, 960], [1000, 1130], [1040, 1300], [1090, 1450], [1100, 1620]], ford: [[1200, 800, 105], [1003, 1155, 58], [1097, 1535, 55]], showers: true,
     pit: [[690, 1290]], centipede: true,
     block: [[780, 1090, 62], [640, 700, 74], [1010, 590, 50], [1150, 1240, 70], [290, 850, 44], [980, 240, 58], [130, 470, 60], [780, 1460, 40]],
@@ -28,7 +29,7 @@ export const MAPS = {
     beetle: [],
   },
   patch: {
-    trouble: 'glass', theme: { base: '#b57a48', light: '222,160,100', dark: '120,70,36', grit: ['#8f5a30', '#d39a62', '#7d4b27', '#e0b27c', '#9c6638'], litter: 'leaves', grass: 60 }, biscuit: true,
+    trouble: 'glass', birds: true, theme: { base: '#b57a48', light: '222,160,100', dark: '120,70,36', grit: ['#8f5a30', '#d39a62', '#7d4b27', '#e0b27c', '#9c6638'], litter: 'leaves', grass: 60 }, biscuit: true,
     hill: [[430, 770, 115]], showers: true,
     pit: [[600, 880]],
     block: [[760, 1180, 58, 'cabbage'], [760, 960, 58, 'cabbage'], [760, 740, 58, 'cabbage'], [960, 1180, 58, 'cabbage'], [960, 960, 58, 'cabbage'], [960, 740, 58, 'cabbage'], [1160, 1180, 58, 'cabbage']],
@@ -69,7 +70,7 @@ export const MAPS = {
     beetle: [[1150, 1120]],
   },
   lawn: {
-    trouble: 'glass', theme: { base: '#a3ad52', light: '206,214,120', dark: '88,120,46', grit: ['#7f9440', '#c6cc7c', '#6d8636', '#dcdc9c', '#8f8b48'], litter: 'petals', grass: 330 }, wasps: true, spider: true, biscuit: true,
+    trouble: 'glass', birds: true, theme: { base: '#a3ad52', light: '206,214,120', dark: '88,120,46', grit: ['#7f9440', '#c6cc7c', '#6d8636', '#dcdc9c', '#8f8b48'], litter: 'petals', grass: 330 }, wasps: true, spider: true, biscuit: true,
     hill: [[430, 760, 112]], stream: [[1200, 800], [1060, 930], [980, 1050], [945, 1200], [880, 1340], [790, 1620]], ford: [[1200, 800, 105], [958, 1150, 58], [838, 1480, 55]], showers: true,
     pit: [[700, 930]], centipede: true, mantis: true,
     block: [[780, 1080, 55], [700, 740, 50], [1050, 480, 60], [1080, 1270, 65], [240, 620, 50]],

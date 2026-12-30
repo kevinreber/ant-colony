@@ -41,7 +41,9 @@ npm run build      # pack everything into dist/ant-colony.html
 - Matches and campaign progress save as you play, in your browser.
 - Beetles guard large berries. Bites barely hurt them, but acid does.
 - The battle screen shows a full preview of each map and what to watch for there.
+- In a single battle you choose your own kind of ant as well as your rival's: black, red or fire ants, or termites.
 - Team colors, on the battle screen and in the pause menu, paint each side in one bold color so you can always tell who is who.
+- On the meadow, vegetable patch and great lawn a bird circles now and then, and dives at crowds in the open. Digging in or standing beside a rock keeps ants safe.
 - Food and leaves float down the streams and catch on the stony crossings for a while.
 - Flytraps in the gardens, and fish under holes in the ice, snatch a bug that comes too close, then rest while they eat. Workers go around them.
 - Every few minutes trouble strikes the middle ground: a magnifying glass in the sunny gardens, footsteps at the pond and the stump, snowballs on the ice and lava bursts on the volcano. It never reaches either home nest, and ants that are dug in are safe.

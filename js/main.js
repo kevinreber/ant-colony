@@ -13,7 +13,7 @@ const view = new Renderer(cv), ui = { selected: new Set(), box: null, hover: nul
 let game, ais, mode = 'menu', match = { level: 'normal', foe: 'red' }, paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0;
 const coach = new Coach($('coach'));
 const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'major' }, CAST = { t: 'frenzy', y: 'alarm', u: 'brood', i: 'rain' };
-let foe = 'red', field = 'meadow';
+let own = 'black', foe = 'red', field = 'meadow';
 const rival = () => KINDS[game.colonies[RIVAL].kind], SAVE = 'ants-match-4';
 let autoRich = true;
 try { const g = localStorage.getItem('ants-graphics'); if (g) { autoRich = false; view.rich = g === 'high'; } } catch { /* storage may be blocked */ }
@@ -25,11 +25,11 @@ function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
   coach.stop(); hideTip(); toast('');
   const demo = kind === 'menu', G = GARDENS[what.garden]; if (G) { match.level = G.level; match.foe = G.foe; }
   const lv = LEVELS[match.level];
-  game = saved ? Game.load(saved.game) : new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : lv.gather], kinds: ['black', match.foe], map: G ? G.map : what.map || 'meadow', traits: G ? campaign.traits : {} });
+  game = saved ? Game.load(saved.game) : new Game({ seed: demo ? 3 : (Math.random() * 1e9) | 0, gather: [1, demo ? 1 : lv.gather], kinds: [match.own || 'black', match.foe], map: G ? G.map : what.map || 'meadow', traits: G ? campaign.traits : {} });
   ais = demo ? [new RivalAI(game, PLAYER, 'hard'), new RivalAI(game, RIVAL, 'hard')] : [new RivalAI(game, RIVAL, match.level)];
   if (saved) { Object.assign(ais[0], saved.ai); }
   if (demo) for (let i = 0; i < 3900; i++) { tick(); game.events.length = 0; }
-  app.classList.toggle('menu', demo); view.fogOn = !demo; view.start(game); view.resize();
+  app.classList.toggle('menu', demo); view.fogOn = !demo; view.colours = demo ? null : wear(); view.start(game); view.resize();
   const c = game.colonies[PLAYER]; Object.assign(view.cam, { x: c.x + (demo ? 160 : 60), y: c.y - (demo ? 60 : 40), z: innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam();
   rate = { t: game.time, was: c.stats.gathered, v: 0 }; if (!demo) keep(); showPause(); buildNest(); panel();
   if (demo) home(); else { $('veil').hidden = true; cv.focus(); if (!saved) { if (G) banner(G.name, G.about); if (what.garden === 0) coach.start(); else if (!store.get('ants-leaves')) { store.set('ants-leaves', 1); setTimeout(() => { if (mode === 'play') toast('New here: leaves. Workers cut them from leafy plants to pay for building, research and bigger chambers'); }, 4500); } } }
@@ -42,7 +42,6 @@ const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } cat
 // Team colours: off for natural ants, or one colour for each side.
 const tint = { on: false, mine: 'blue', theirs: 'orange', ...store.get('ants-colours') };
 if (!TEAMS[tint.mine] || !TEAMS[tint.theirs] || tint.mine === tint.theirs) Object.assign(tint, { mine: 'blue', theirs: 'orange' });
-view.colours = tint.on ? [tint.mine, tint.theirs] : null;
 let campaign = { ...fresh(), ...store.get('ants-campaign') };
 // The match is saved as you play, so a reload or an update never loses it.
 function keep() { if (mode === 'play' && game.winner === null) store.set(SAVE, { match, game: game.save(), ai: ais[0].save(), coach: coach.step }); }
@@ -55,42 +54,48 @@ const HOW = touch => `<dl class="how">${(touch ? [
   ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['Drag and pinch', 'move and zoom the view'], ['Long-press', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
 ] : [
   ['F, then click', 'sends your whole army somewhere, or at an enemy'], ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use W, A, S, D and the wheel'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['T, Y, U, I', 'use the queen\'s powers'], ['Action buttons', 'appear when ants are selected. Workers build, repair and can fight. Fighters patrol, hold ground and use their own special move'], ['R, Space, Esc', 'retreat, go back to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'], ['Right-click', 'the ground, with nothing selected, to choose where new fighters gather, or food for new workers. The rally buttons do the same'],
-]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. They also cut leaves, which pay for building, research and bigger chambers. The button beside All workers asks for more of one or the other. Leafy plants grow back, and the richest stand in the middle. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Each chamber stands beside your nest, and losing one costs you a level of it. The Bugs tab opens once you are a mound. Hold the ground by an aphid farm for steady food. At night everyone sees less, except near a firefly. When a home nest falls, its queen breaks out, once. Kill her to win, before she digs a new nest. Dig in to hide ants under the ground or set an ambush. Antlions hide under sand pits and drag in fighters who cross. A centipede crosses the bigger maps every few minutes, and it is a feast if you can kill it. Every few minutes something strikes the middle of the map: a magnifying glass, footsteps, snowballs or lava bursts, depending on where you play. Food and leaves float down the streams and catch on the stony crossings. Flytraps, and fish under holes in the ice, snatch ants that march too close. Workers go around them, and each rests after a meal. Neither home nest is ever hit by falling trouble, and ants that are dug in are safe. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down, except at the stony crossings, and rain makes them worse.</p>`;
+]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. They also cut leaves, which pay for building, research and bigger chambers. The button beside All workers asks for more of one or the other. Leafy plants grow back, and the richest stand in the middle. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Each chamber stands beside your nest, and losing one costs you a level of it. The Bugs tab opens once you are a mound. Hold the ground by an aphid farm for steady food. At night everyone sees less, except near a firefly. When a home nest falls, its queen breaks out, once. Kill her to win, before she digs a new nest. Dig in to hide ants under the ground or set an ambush. Antlions hide under sand pits and drag in fighters who cross. A centipede crosses the bigger maps every few minutes, and it is a feast if you can kill it. Every few minutes something strikes the middle of the map: a magnifying glass, footsteps, snowballs or lava bursts, depending on where you play. Food and leaves float down the streams and catch on the stony crossings. Flytraps, and fish under holes in the ice, snatch ants that march too close. Workers go around them, and each rests after a meal. When a bird circles, spread out, dig in, or hide beside a rock or pot. Neither home nest is ever hit by falling trouble, and ants that are dug in are safe. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down, except at the stony crossings, and rain makes them worse.</p>`;
 const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard: 'Gathers 25% more and attacks early' };
 const levels = () => `<div class="levels">${Object.entries(LEVELS).filter(([, l]) => l.menu).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
-const foes = () => `<div class="foes">${['red', 'fire', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${{ red: 'Red ants', fire: 'Fire ants', termite: 'Termites' }[k]}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
+const KIND_NAMES = { black: 'Black ants', red: 'Red ants', fire: 'Fire ants', termite: 'Termites' };
+const kinds = (key, now) => `<div class="foes">${Object.entries(KIND_NAMES).map(([k, name]) => `<button data-${key}="${k}" aria-pressed="${k === now}"><canvas width="156" height="120"></canvas><span><b>${name}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
+const sides = () => `<div class="sides"><div><h2>You</h2>${kinds('own', own)}</div><div><h2>Your rival</h2>${kinds('foe', foe)}</div></div>`;
+// Two colonies of the same kind always wear team colours, or nobody could tell them apart.
+const twins = () => (mode === 'play' ? game.colonies[PLAYER].kind === game.colonies[RIVAL].kind : own === foe);
+const wear = () => (tint.on || twins() ? [tint.mine, tint.theirs] : null);
 const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}</div>`;
 // The chosen map in full, with what to expect there.
 const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts' };
-function risks(k) { const M = MAPS[k]; return [M.trouble && RISKS[M.trouble], M.snap && (M.ice ? 'Fish' : 'Flytraps'), M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
+function risks(k) { const M = MAPS[k]; return [M.trouble && RISKS[M.trouble], M.birds && 'Birds', M.snap && (M.ice ? 'Fish' : 'Flytraps'), M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
 const mapWords = () => { const L = risks(field); return `<h3>${MAP_NAMES[field]}</h3><p>${MAP_ABOUT[field]}</p><p class="risks">${L.length ? `<b>Watch for</b>${L.map(r => `<span>${r}</span>`).join('')}` : '<span>No dangers</span>'}</p>`; };
 const previews = {};
 function showMap() {
   const c = $('mapview'); if (!c) return; $('mapabout').innerHTML = mapWords();
-  mapPreview(c, previews[field] ||= new Game({ map: field, seed: 7, kinds: ['black', 'red'] }), teamDot('black', tint.on && tint.mine), teamDot(foe, tint.on && tint.theirs));
+  mapPreview(c, previews[field] ||= new Game({ map: field, seed: 7, kinds: ['black', 'red'] }), teamDot(own, wear()?.[0]), teamDot(foe, wear()?.[1]));
 }
 const swatches = (who, label) => `<div class="swatches" role="group" aria-label="${label}"><span>${label}</span>${Object.entries(TEAMS).map(([k, t]) => `<button data-${who}="${k}" aria-label="${t.name}" aria-pressed="${tint[who] === k}" style="--c:${t.dot}"></button>`).join('')}</div>`;
-const colours = () => `<div class="colours"><h2>Ant colors</h2><div class="levels gfx"><button data-tint="0" aria-pressed="${!tint.on}"><b>Natural</b>Each kind keeps its own look</button><button data-tint="1" aria-pressed="${tint.on}"><b>Team colors</b>One bold color for each side</button></div>${tint.on ? swatches('mine', 'You') + swatches('theirs', 'Rival') : ''}</div>`;
+const colours = () => `<div class="colours"><h2>Ant colors</h2><div class="levels gfx"><button data-tint="0" aria-pressed="${!wear()}"${twins() ? ' disabled' : ''}><b>Natural</b>${twins() ? 'Both sides would look the same' : 'Each kind keeps its own look'}</button><button data-tint="1" aria-pressed="${!!wear()}"><b>Team colors</b>One bold color for each side</button></div>${wear() ? swatches('mine', 'You') + swatches('theirs', 'Rival') : ''}</div>`;
+const redye = () => { const box = $('card').querySelector('.colours'); if (box) box.outerHTML = colours(); };
 function setTint(d) {
   if (d.tint) tint.on = d.tint === '1';
   // Taking the other side's colour trades with it, so the two are never the same.
   for (const [a, b] of [['mine', 'theirs'], ['theirs', 'mine']]) if (d[a]) { if (tint[b] === d[a]) tint[b] = tint[a]; tint[a] = d[a]; }
-  store.set('ants-colours', tint); view.dress(tint.on ? [tint.mine, tint.theirs] : null); lookKey = ''; eggsKey = ''; bugPictures(); panel(); showMap();
-  const box = $('card').querySelector('.colours'), sel = d.tint ? `[data-tint="${d.tint}"]` : d.mine ? `[data-mine=${d.mine}]` : `[data-theirs=${d.theirs}]`; box.outerHTML = colours(); $('card').querySelector(sel).focus({ preventScroll: true });
+  store.set('ants-colours', tint); if (mode === 'play') view.dress(wear()); lookKey = ''; eggsKey = ''; bugPictures(); panel(); showMap();
+  const sel = d.tint ? `[data-tint="${d.tint}"]` : d.mine ? `[data-mine=${d.mine}]` : `[data-theirs=${d.theirs}]`; redye(); $('card').querySelector(sel).focus({ preventScroll: true });
 }
 const nextGarden = () => Math.min(campaign.stars.length, GARDENS.length - 1);
 const button = (go, title, note, main) => `<button data-go="${go}"${main ? ' class="main"' : ''}><b>${title}</b>${note}</button>`;
 function card(html, wide) {
   $('card').innerHTML = html; $('card').classList.toggle('wide', !!wide); $('veil').hidden = false; $('veil').scrollTop = 0;
-  for (const b of $('card').querySelectorAll('[data-foe]')) antPortrait(b.firstChild, b.dataset.foe);
+  for (const b of $('card').querySelectorAll('[data-foe], [data-own]')) antPortrait(b.firstChild, b.dataset.foe || b.dataset.own);
   for (const b of $('card').querySelectorAll('[data-field]')) mapPicture(b.firstChild, b.dataset.field);
   showMap();
 }
 function home() {
   const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()];
-  card(`<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p><div class="choices">${s ? button('continue', 'Continue your match', `${GARDENS[s.match.garden]?.name || `Single battle, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)}`, true) : ''}${button('campaign', 'Campaign', won === GARDENS.length ? 'The whole garden is yours. Go back for more stars' : won ? `Next: ${g.name}, garden ${won + 1} of ${GARDENS.length}` : 'Start here. Learn the game and take over the garden, one colony at a time', !s)}${button('battle', 'Single battle', 'Choose a rival and how hard it plays')}${button('how', 'How to play', 'Controls and tips')}</div>`);
+  card(`<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p><div class="choices">${s ? button('continue', 'Continue your match', `${GARDENS[s.match.garden]?.name || `Single battle, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)}`, true) : ''}${button('campaign', 'Campaign', won === GARDENS.length ? 'The whole garden is yours. Go back for more stars' : won ? `Next: ${g.name}, garden ${won + 1} of ${GARDENS.length}` : 'Start here. Learn the game and take over the garden, one colony at a time', !s)}${button('battle', 'Single battle', 'Choose your ants, your rival and the map')}${button('how', 'How to play', 'Controls and tips')}</div>`);
 }
-const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Your rival</h2>${foes()}${colours()}</div><div><h2>Map</h2>${fields()}<div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div></div><h2>Start a match</h2>${levels()}`, true);
+const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div>${sides()}${colours()}</div><div><h2>Map</h2>${fields()}<div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div></div><h2>Start a match</h2>${levels()}`, true);
 const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
 let spotOn = 0;
 function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
@@ -114,7 +119,7 @@ function finish() {
   const won = game.winner === PLAYER, c = game.colonies[PLAYER], s = c.stats, i = match.garden, G = GARDENS[i]; play(won ? 'win' : 'lose');
   const tally = `<div class="tally">${[[clock(game.time), 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>`;
   const hint = c.chambers.den ? c.age ? 'Keep some fighters home when an attack is due, and answer it with rally scent.' : 'Try growing into a mound sooner. Every ant gets tougher.' : 'Dig a soldier den early, before their first attack.';
-  if (!G) { card(`<h1>${won ? 'The hill is yours' : 'Your queen has fallen'}</h1><p>${won ? `You destroyed the ${rival().adj} colony on ${LEVELS[match.level].name}.` : hint}</p>${tally}<h2>Play again</h2>${foes()}${levels()}<button class="go alt" data-go="menu-home">Start screen</button>`); return; }
+  if (!G) { card(`<h1>${won ? 'The hill is yours' : 'Your queen has fallen'}</h1><p>${won ? `You destroyed the ${rival().adj} colony on ${LEVELS[match.level].name}.` : hint}</p>${tally}<h2>Play again</h2>${sides()}${levels()}<button class="go alt" data-go="menu-home">Start screen</button>`); return; }
   if (!won) { card(`<h1>Your queen has fallen</h1><p>${hint}</p>${tally}<button class="go" data-start="${i}">Try again</button><button class="go alt" data-go="campaign">Campaign map</button>`); return; }
   const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], last = i === GARDENS.length - 1;
   campaign.stars[i] = got.map((g, n) => g || !!campaign.stars[i]?.[n]); if (first && !last) campaign.pick = true; store.set('ants-campaign', campaign);
@@ -129,8 +134,8 @@ $('card').addEventListener('click', e => {
   if (d.go) GO[d.go]();
   else if (d.rich) { autoRich = false; view.setRich(d.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
   else if (d.tint || d.mine || d.theirs) setTint(d);
-  else if (d.foe) { foe = d.foe; for (const o of document.querySelectorAll('[data-foe]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
-  else if (d.play) begin('play', { level: d.play, foe, map: field });
+  else if (d.foe || d.own) { if (d.foe) foe = d.foe; else own = d.own; for (const o of document.querySelectorAll(d.foe ? '[data-foe]' : '[data-own]')) o.setAttribute('aria-pressed', String(o === b)); redye(); showMap(); }
+  else if (d.play) begin('play', { level: d.play, own, foe, map: field });
   else if (d.field) { field = d.field; for (const o of document.querySelectorAll('[data-field]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
   else if (d.garden) garden(+d.garden);
   else if (d.start) begin('play', { garden: +d.start });
@@ -425,7 +430,7 @@ function squad(what) {
   if (what === 'workers') select(mine(a => a.type === 'worker'));
   if (what === 'clear') select([]);
 }
-const TROUBLES = { glass: 'Someone has a magnifying glass! Keep moving, away from the hot spot. Your nest is out of its reach', steps: 'Someone is walking through! Keep out of the shadows on the ground. Your nest is safe', snow: 'A snowman is throwing snowballs! They hurt and slow your ants. Your nest is out of range', burst: 'The ground is cracking! Lava bursts out where it glows. Your nest is safe' };
+const TROUBLES = { bird: 'A bird is circling! Spread out, dig in or hide beside a rock. Your nest is safe', glass: 'Someone has a magnifying glass! Keep moving, away from the hot spot. Your nest is out of its reach', steps: 'Someone is walking through! Keep out of the shadows on the ground. Your nest is safe', snow: 'A snowman is throwing snowballs! They hurt and slow your ants. Your nest is out of range', burst: 'The ground is cracking! Lava bursts out where it glows. Your nest is safe' };
 // What workers should bring home more of.
 const LEAN = { even: ['Food and leaves', 'Workers fetch both', 'Workers split themselves between food and leaves'], food: ['More food', 'More food', 'Nearly every worker fetches food'], leaves: ['More leaves', 'More leaves', 'Most workers cut leaves'] };
 $('lean').addEventListener('click', () => { if (mode !== 'play') return; const c = game.colonies[PLAYER]; c.lean = { even: 'leaves', leaves: 'food', food: 'even' }[c.lean]; play('order'); toast(LEAN[c.lean][2]); panel(); });
@@ -550,8 +555,9 @@ function hear() {
     if (e.kind === 'alarm' && e.team === PLAYER && (e.nest || Math.hypot(e.x - game.colonies[RIVAL].x, e.y - game.colonies[RIVAL].y) > 420)) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : e.built ? `Your ${(CHAMBERS[e.built] || BUILDS[e.built]).name.toLowerCase()} is under attack` : 'Your ants are under attack', true, e); play('alarm'); }
     else if (e.kind === 'power') { if (!e.team || view.shown(e.x, e.y)) { play('power'); view.ring(e.x, e.y, 150); view.say(e.x, e.y, POWERS[e.key].name); } }
     else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true, e); play('buzz'); }
-    else if (e.kind === 'trouble') { alarm = { x: e.x, y: e.y, t: 6 }; toast(TROUBLES[e.what], true, e); play({ glass: 'sizzle', steps: 'stomp', snow: 'rain', burst: 'stomp' }[e.what]); }
+    else if (e.kind === 'trouble') { alarm = { x: e.x, y: e.y, t: 6 }; toast(TROUBLES[e.what], true, e); play({ glass: 'sizzle', bird: 'chirp', steps: 'stomp', snow: 'rain', burst: 'stomp' }[e.what]); }
     else if (e.kind === 'snap') { if (view.shown(e.x, e.y)) play('splash'); if (!e.team) toast(e.what === 'hole' ? 'A fish snatched one of your ants! March around the holes in the ice' : 'A flytrap caught one of your bugs! March around it, or cross while it is chewing'); }
+    else if (e.kind === 'bird') { if (view.shown(e.x, e.y)) play('chirp'); }
     else if (e.kind === 'stomp' || e.kind === 'burst') { if (view.shown(e.x, e.y)) play('stomp'); } else if (e.kind === 'snowball') { if (view.shown(e.x, e.y)) play('dug'); }
     else if (e.kind === 'centipede') { alarm = { x: e.x, y: e.y, t: 5 }; toast('A centipede is crossing the garden. Keep clear, or bring an army', true, e); play('buzz'); }
     else if (e.kind === 'post') { if (e.team === PLAYER) { play('win'); view.say(e.x, e.y + 40, 'Aphid farm taken'); toast('The aphid farm is yours. It brings in food while you hold it'); } else if (e.was === PLAYER) { play('alarm'); toast('You lost an aphid farm', true, e); } }

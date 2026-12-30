@@ -18,7 +18,7 @@ const only = process.argv.slice(3, 5), kind = process.argv[5] || 'red', map = pr
 for (const [p, r] of only.length === 2 ? [only] : [['normal', 'normal'], ['novice', 'easy'], ['novice', 'normal'], ['normal', 'easy'], ['normal', 'hard']]) {
   let won = 0; const mins = [];
   for (let s = 1; s <= n; s++) {
-    const g = new Game({ seed: s, gather: [LEVELS[p].gather, LEVELS[r].gather], kinds: ['black', kind], map }), A = [new RivalAI(g, 0, p), new RivalAI(g, 1, r)];
+    const g = new Game({ seed: s, gather: [LEVELS[p].gather, LEVELS[r].gather], kinds: [process.argv[7] || 'black', kind], map }), A = [new RivalAI(g, 0, p), new RivalAI(g, 1, r)];
     while (g.winner === null && g.time < 1800) { for (const a of A) a.step(STEP); g.step(STEP); g.events.length = 0; }
     won += g.winner === 0; mins.push((g.time / 60).toFixed(1) + (g.winner === null ? '?' : ''));
   }

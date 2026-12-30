@@ -345,3 +345,11 @@ test('flies fetch food quickly by themselves', () => {
 });
 
 test('every map has a name and a description', () => { for (const k of Object.keys(MAPS)) assert.ok(MAP_NAMES[k] && MAP_ABOUT[k], k); });
+
+test('a bird takes turns with the magnifying glass, catches a few in the open and misses ants under cover', () => {
+  const g = new Game({ map: 'meadow', seed: 4 }); g.ants = []; g.raidT = g.crawlAt = g.wetAt = 1e9; g.time = 60; const kinds = []; for (let i = 0; i < 4; i++) { g.troubleAt = 0; run(g, 0.1); kinds.push(g.trouble.kind); g.trouble = null; g.marks = []; } assert.deepEqual(kinds, ['glass', 'bird', 'glass', 'bird']);
+  const put = (x, y, kind = 'hold') => { const a = g.spawn('soldier', 0, x, y); a.order = { kind, x, y, at: 0 }; a.hp = a.maxHp = 1e4; return a; }; const c = { x: 1300, y: 960 }; assert.ok(g.exposed(c) && !g.covered(c));
+  const open = Array.from({ length: 8 }, (_, i) => put(c.x + (i % 4) * 14, c.y + (i >> 2) * 14)), dug = put(c.x + 8, c.y + 40, 'dug'), rock = g.rocks.find(k => !k.kind || k.kind === 'rock'), safe = put(rock.x + rock.r + 14, rock.y);
+  g.startTrouble('bird'); let dives = 0; for (let i = 0; i < 40 * 30 && g.trouble; i++) { g.events.length = 0; const was = open.map(a => a.hp); g.step(STEP); if (g.events.some(e => e.kind === 'bird')) { dives++; assert.ok(open.filter((a, n) => a.hp < was[n]).length <= 3); } }
+  assert.equal(dives, 3); assert.equal(g.trouble, null); assert.ok(open.some(a => a.hp < 1e4)); assert.equal(dug.hp, 1e4); assert.equal(safe.hp, 1e4);
+});

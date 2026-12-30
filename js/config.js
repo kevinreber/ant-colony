@@ -116,10 +116,10 @@ export const MOVES = {
 
 // What sets each kind of colony apart. Numbers multiply the ones in UNITS and NEST.
 export const KINDS = {
-  black:   { name: 'black ants', adj: 'black', hp: 1, speed: 1, cost: 1, nest: 1 },
-  red:     { name: 'red ants', adj: 'red', hp: 1, speed: 1, cost: 1, nest: 1, note: 'Quick, just like you' },
-  termite: { name: 'termites', adj: 'termite', hp: 1.3, speed: 0.85, cost: 1.12, nest: 1.25, note: 'Slow but tough, in a clay fortress' },
-  fire:    { name: 'fire ants', adj: 'fire ant', hp: 0.78, speed: 1.12, cost: 0.76, nest: 0.9, cap: 1.25, wave: 1.35, note: 'Weak alone, but cheap, fast and many' },
+  black:   { name: 'black ants', adj: 'black', hp: 1, speed: 1, cost: 1, nest: 1, note: 'All-rounders' },
+  red:     { name: 'red ants', adj: 'red', hp: 1, speed: 1, cost: 1, nest: 1, note: 'All-rounders' },
+  termite: { name: 'termites', adj: 'termite', hp: 1.3, speed: 0.85, cost: 1.12, nest: 1.25, note: 'Slow but tough' },
+  fire:    { name: 'fire ants', adj: 'fire ant', hp: 0.78, speed: 1.12, cost: 0.76, nest: 0.9, cap: 1.25, wave: 1.35, note: 'Cheap, fast, weak' },
 };
 
 // Wild insects guard a spot. armor is the share of a bite that gets through; acid ignores it.
@@ -153,6 +153,8 @@ export const TROUBLE = { first: 260, every: 170, spread: 50, safe: 520, off: 620
 export const GLASS = { lasts: 26, r: 32, speed: 40, dps: 30, crowd: 90 };
 export const STEPS = { r: 72, lead: 2.3, gap: 1.5, stride: 165, dmg: 110, shows: 4 };
 export const SNOW = { balls: 13, gap: 1.5, r: 54, lead: 1.9, dmg: 14, chill: 4, slow: 0.5, shows: 3 };
+// A bird circles, then dives a few times. takes: how many bugs one dive catches. cover: how close to a rock or pot is safe.
+export const BIRD = { dives: 3, gap: 6.5, r: 58, lead: 2.4, dmg: 120, shows: 2.4, takes: 3, cover: 34, crowd: 80 };
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
 // Food and leaves that float down each stream, in mirrored pairs. They catch on the stony crossings for a while, then drift on.
 export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seeds: 70, berry: 90, raft: 90 } };

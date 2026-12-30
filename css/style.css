@@ -153,3 +153,5 @@ kbd{font:700 13px Figtree,sans-serif;margin-left:8px;padding:1px 6px;border-radi
 .colours .gfx button{padding:8px 6px}
 @media(max-width:760px){.setup{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.mapinfo{grid-template-columns:minmax(0,1fr)}.swatches{gap:5px}}
 @media(min-width:761px){#card:has(.setup){padding:18px 30px 20px}#card:has(.setup) h1{font-size:44px;margin:0}#card:has(.setup) h2{margin:12px 0 7px}#card:has(.setup)>.levels{margin-top:0}}
+.sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.sides .foes{grid-template-columns:minmax(0,1fr);margin-top:0;gap:7px}.sides .foes button{grid-template-columns:42px minmax(0,1fr);padding:4px 7px;gap:7px;font-size:12px}.sides .foes b{font-size:16px}.sides .foes canvas{width:42px;height:32px}
+.gfx button:disabled{opacity:.5;cursor:default}.gfx button:disabled:hover{background:var(--room)}
