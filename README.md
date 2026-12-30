@@ -26,14 +26,14 @@ npm run build      # pack everything into dist/ant-colony.html
 - Select ants to see what they can do. Workers build walls and towers. Fighters patrol, hold ground and use a special move: soldiers fly, spitters fire a bursting shot and majors slam.
 - Research runs beside digging: sharper bites, thicker shells, bigger loads and wings.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
-- Pick your rival: red ants, or slower and tougher termites.
+- Pick your rival: red ants, slower and tougher termites, or fire ants that swarm.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
 - Matches and campaign progress save as you play, in your browser.
 - Beetles guard large berries. Bites barely hurt them, but acid does.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - You only see what your ants see.
-- A spider guards the biggest meal, in the middle of the map.
+- A spider or a mantis guards the biggest meal, in the middle of most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.
 
 ## Where things are

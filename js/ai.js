@@ -1,12 +1,12 @@
 // The rival colony. It plays by the player's rules through the same orders;
 // only LEVELS.gather in config.js bends them, and the menu says so.
-import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS } from './config.js';
+import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS, KINDS } from './config.js';
 
 export const FLANK = { x: 660, y: 420 };
 
 export class RivalAI {
   constructor(game, team, level = 'normal') {
-    Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: LEVELS[level].wave, sent: 0, lane: team });
+    Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: Math.round(LEVELS[level].wave * (KINDS[game.colonies[team].kind].wave || 1)), sent: 0, lane: team });
   }
   step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.study(); this.fight(); this.queen(); this.tricks(); } }
   save() { const { t, wave, waveSize, sent, lane } = this; return { t, wave, waveSize, sent, lane }; }
@@ -100,7 +100,7 @@ export class RivalAI {
       // Go around the spider, by one side and then the other.
       this.lane = 1 - this.lane;
       const via = this.lane ? FLANK : { x: WORLD.w - FLANK.x, y: WORLD.h - FLANK.y };
-      this.wave = home.slice(0, this.waveSize).map(a => a.id); this.sent = this.wave.length; this.waveSize = Math.min(34, this.waveSize + this.level.grow);
+      this.wave = home.slice(0, this.waveSize).map(a => a.id); this.sent = this.wave.length; this.waveSize = Math.min(34, this.waveSize + Math.round(this.level.grow * (KINDS[c.kind].wave || 1)));
       g.command(me, this.wave, { x: foe.x + (me ? 90 : -90), y: foe.y + (me ? -90 : 90), path: [via] });
       g.emit('march', c, { team: me });
     }

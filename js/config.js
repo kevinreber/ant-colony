@@ -14,6 +14,9 @@ export const UNITS = {
   major:   { name: 'Major',   hp: 260, dmg: 20, cd: 1,   range: 9,   speed: 46, r: 15, sight: 190, aggro: 150, cost: 110, hatch: 15, needsAge: 2 },
   spider:  { name: 'Spider',  hp: 520, dmg: 20, cd: 0.7, range: 10,  speed: 84, r: 26, sight: 0,   aggro: 150, cost: 0,  hatch: 0 },
   beetle:  { name: 'Beetle',  hp: 260, dmg: 13, cd: 1.1, range: 8,   speed: 48, r: 20, sight: 0,   aggro: 95,  cost: 0,  hatch: 0, armor: 0.4 },
+  antlion: { name: 'Antlion', hp: 280, dmg: 17, cd: 0.9, range: 62,  speed: 0,  r: 17, sight: 0,   aggro: 62,  cost: 0,  hatch: 0, armor: 0.6 },
+  mantis:  { name: 'Mantis',  hp: 1000, dmg: 42, cd: 1.3, range: 30, speed: 42, r: 26, sight: 0,   aggro: 170, cost: 0,  hatch: 0, armor: 0.8, turn: 1.7 },
+  centipede: { name: 'Centipede', hp: 800, dmg: 20, cd: 0.65, range: 9, speed: 50, r: 19, sight: 0, aggro: 105, cost: 0, hatch: 0, armor: 0.7 },
   wasp:    { name: 'Wasp',    hp: 55,  dmg: 8,  cd: 1,   range: 6,   speed: 105, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
 
@@ -79,13 +82,22 @@ export const KINDS = {
   black:   { name: 'black ants', adj: 'black', hp: 1, speed: 1, cost: 1, nest: 1 },
   red:     { name: 'red ants', adj: 'red', hp: 1, speed: 1, cost: 1, nest: 1, note: 'Quick, just like you' },
   termite: { name: 'termites', adj: 'termite', hp: 1.3, speed: 0.85, cost: 1.12, nest: 1.25, note: 'Slow but tough, in a clay fortress' },
+  fire:    { name: 'fire ants', adj: 'fire ant', hp: 0.78, speed: 1.12, cost: 0.76, nest: 0.9, cap: 1.25, wave: 1.35, note: 'Weak alone, but cheap, fast and many' },
 };
 
 // Wild insects guard a spot. armor is the share of a bite that gets through; acid ignores it.
 export const GUARD = {
   spider: { near: 210, chase: 270, drop: 'carcass' },
   beetle: { near: 130, chase: 190, drop: 'meat' },
+  mantis: { near: 230, chase: 290, drop: 'mantis' },
+  antlion: { near: 95, chase: 105, drop: 'meat' },
+  centipede: { drop: 'feast' },
 };
+
+// An antlion lies hidden under a pit of loose sand. Workers know to walk around it.
+export const PIT = { r: 72, slow: 0.5, pull: 16 };
+// A centipede crosses the map through the middle, so it is as near to one nest as to the other.
+export const CROSSING = { first: 300, every: 230, stay: 130 };
 
 // Wasps hit both colonies at once, in equal numbers, so a raid never decides who is ahead by luck.
 export const RAID = { first: 230, every: 130, warn: 8, size: 2, max: 6, stay: 26 };
@@ -96,6 +108,8 @@ export const FOODS = {
   biscuit: { name: 'Biscuit crumb', amount: 800, r: 42 },
   meat:    { name: 'Beetle meat', amount: 160, r: 24 },
   wasp:    { name: 'Dead wasp', amount: 40, r: 16 },
+  feast:   { name: 'Dead centipede', amount: 480, r: 34 },
+  mantis:  { name: 'Dead mantis', amount: 560, r: 34 },
   carcass: { name: 'Spider carcass', amount: 300, r: 28 },
 };
 

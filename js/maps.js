@@ -1,6 +1,7 @@
 // Every battlefield. Lists hold one half of the map; the other half is mirrored through the centre, so it is always fair.
 // block: [x, y, radius, kind]. Kinds are rock, water, cabbage, pot and stump. food: [x, y, kind]. beetle: [x, y], with a large berry.
 // hill: [x, y, radius]. stream: points from the middle to an edge. ford: dry crossings, [x, y, radius].
+// pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
 const HOME = [[560, 1060, 'seeds'], [590, 1400, 'berry'], [170, 1010, 'seeds']];
 const SAND = { base: '#dba45c', light: '255,214,140', dark: '176,108,52', grit: ['#c58a45', '#efc583', '#b3753a', '#f7d9a2', '#a56a38'], litter: 'leaves', grass: 46 };
@@ -9,6 +10,7 @@ export const MAPS = {
   meadow: {
     theme: SAND, wasps: true, spider: true, biscuit: true,
     hill: [[430, 720, 115]], stream: [[1200, 800], [1060, 960], [1000, 1130], [1040, 1300], [1090, 1450], [1100, 1620]], ford: [[1200, 800, 105], [1003, 1155, 58], [1097, 1535, 55]], showers: true,
+    pit: [[690, 1290]], centipede: true,
     block: [[780, 1090, 62], [640, 700, 74], [1010, 590, 50], [1150, 1240, 70], [290, 850, 44], [980, 240, 58], [130, 470, 60], [780, 1460, 40]],
     food: [...HOME, [920, 900, 'seeds'], [400, 540, 'berry'], [720, 300, 'seeds'], [1420, 1450, 'seeds']],
     beetle: [[960, 1380]],
@@ -23,6 +25,7 @@ export const MAPS = {
   patch: {
     theme: { base: '#b57a48', light: '222,160,100', dark: '120,70,36', grit: ['#8f5a30', '#d39a62', '#7d4b27', '#e0b27c', '#9c6638'], litter: 'leaves', grass: 60 }, biscuit: true,
     hill: [[430, 770, 115]], showers: true,
+    pit: [[600, 880]],
     block: [[760, 1180, 58, 'cabbage'], [760, 960, 58, 'cabbage'], [760, 740, 58, 'cabbage'], [960, 1180, 58, 'cabbage'], [960, 960, 58, 'cabbage'], [960, 740, 58, 'cabbage'], [1160, 1180, 58, 'cabbage']],
     food: [...HOME, [860, 850, 'seeds'], [420, 560, 'berry'], [700, 280, 'seeds']],
     beetle: [[980, 1400]],
@@ -38,6 +41,7 @@ export const MAPS = {
   roses: {
     theme: { base: '#c98f68', light: '244,190,160', dark: '150,84,62', grit: ['#ad7150', '#e6b592', '#95593c', '#f4d2b8', '#a4664a'], litter: 'petals', grass: 50 }, wasps: true, spider: true, biscuit: true,
     hill: [[470, 810, 110]], showers: true,
+    pit: [[640, 1150]], centipede: true,
     block: [[700, 880, 80, 'pot'], [1010, 1150, 80, 'pot'], [1010, 640, 70, 'pot'], [480, 560, 60, 'pot'], [900, 330, 55], [760, 1440, 45]],
     food: [...HOME, [860, 1010, 'seeds'], [800, 620, 'berry'], [250, 760, 'seeds'], [1270, 1410, 'berry']],
     beetle: [[1000, 1400]],
@@ -46,6 +50,7 @@ export const MAPS = {
     theme: { base: '#a87c50', light: '206,160,108', dark: '92,62,36', grit: ['#80592f', '#c79c68', '#6d4926', '#dcb684', '#8f6a3c'], litter: 'leaves', grass: 70 }, wasps: true,
     centre: [180, 'stump'],
     hill: [[790, 820, 92]], showers: true,
+    centipede: true,
     block: [[700, 980, 60], [620, 680, 65], [1000, 1260, 60], [900, 380, 55], [260, 780, 45]],
     food: [...HOME, [880, 1100, 'seeds'], [400, 500, 'berry'], [860, 640, 'berry'], [1240, 1400, 'seeds']],
     beetle: [[1150, 1120]],
@@ -53,6 +58,7 @@ export const MAPS = {
   lawn: {
     theme: { base: '#a3ad52', light: '206,214,120', dark: '88,120,46', grit: ['#7f9440', '#c6cc7c', '#6d8636', '#dcdc9c', '#8f8b48'], litter: 'petals', grass: 330 }, wasps: true, spider: true, biscuit: true,
     hill: [[430, 760, 112]], stream: [[1200, 800], [1060, 930], [980, 1050], [945, 1200], [880, 1340], [790, 1620]], ford: [[1200, 800, 105], [958, 1150, 58], [838, 1480, 55]], showers: true,
+    pit: [[700, 930]], centipede: true, mantis: true,
     block: [[780, 1080, 55], [700, 740, 50], [1050, 480, 60], [1080, 1270, 65], [240, 620, 50]],
     food: [...HOME, [920, 900, 'seeds'], [420, 500, 'berry'], [700, 260, 'seeds'], [1420, 1440, 'seeds']],
     beetle: [[940, 1420]],

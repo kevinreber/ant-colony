@@ -183,3 +183,12 @@ test('a shower washes out trails, grounds fliers and passes', () => {
   const [g, c] = ready(), s = g.spawn('soldier', 0, 600, 1300); c.research.wings = 1; run(g, 165); c.trail.fill(1); assert.ok(!g.raining()); assert.equal(g.move(0, 'fly', [s.id]), ''); g.command(0, [s.id], { x: 600, y: 200 });
   run(g, 6); assert.ok(g.raining()); assert.ok(!g.inAir(s)); s.ready = 0; assert.match(g.move(0, 'fly', [s.id]), /wet/); run(g, 6); assert.ok(c.trail[0] < 0.1); run(g, 26); assert.ok(!g.raining());
 });
+
+test('antlions stay hidden, drag in fighters and leave workers alone', () => {
+  for (const [map, M] of Object.entries(MAPS)) for (const [x, y] of M.pit || []) { const g = new Game({ map }), p = { x, y }, d = q => Math.hypot(q.x - x, q.y - y); assert.ok(g.colonies.every(c => d(c) > 230) && g.foods.every(f => d(f) > 96) && g.rocks.every(k => d(k) > k.r + 74), `${map}: a pit is too close to something`); assert.notEqual(g.land(p), 2); }
+  const g = new Game({ map: 'meadow' }), a = g.ants.find(q => q.type === 'antlion'); assert.ok(g.buried(a)); const s = g.spawn('soldier', 0, a.x + 55, a.y); s.order = { kind: 'hold', x: s.x, y: s.y }; run(g, 2.5); assert.ok(s.hp < s.maxHp); assert.ok(!g.buried(a));
+  const w = g.spawn('worker', 0, a.x - 200, a.y); s.hp = 0; w.order = { kind: 'gather', scout: { x: a.x + 200, y: a.y + 4 } }; let near = 1e9; for (let i = 0; i < 150; i++) { w.seekT = 1; g.step(STEP); near = Math.min(near, Math.hypot(w.x - a.x, w.y - a.y)); } assert.ok(near > 66 && w.hp === w.maxHp, `worker came within ${near}`);
+});
+test('a centipede crosses every map it visits and leaves', () => {
+  for (const map of Object.keys(MAPS).filter(m => MAPS[m].centipede)) { const g = new Game({ map }); g.colonies.forEach(c => { c.gather = 0; }); g.ants = g.ants.filter(a => a.lair); g.time = 299; let seen = 0; while (g.time < 460) { g.step(STEP); if (g.ants.some(a => a.tail)) seen = g.time; } assert.ok(seen > 310 && seen < 445, `${map}: ${seen}`); }
+});

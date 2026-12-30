@@ -51,10 +51,10 @@ const HOW = touch => `<dl class="how">${(touch ? [
   ['Tap an ant', 'selects it and its neighbours of the same kind'], ['Tap the ground', 'marches your selection there. They fight what they meet'], ['Tap food', 'sends selected workers to it'], ['Tap an enemy', 'attacks it'], ['Action buttons', 'appear when ants are selected. Workers build walls and towers. Fighters patrol, hold ground and use their own special move'], ['Drag and pinch', 'move and zoom the view'], ['Long-press', 'the ground, with nothing selected, to choose where new fighters gather'],
 ] : [
   ['F, then click', 'sends your whole army somewhere, or at an enemy'], ['Drag', 'selects a group. Double-click selects all of one kind in view'], ['Two fingers', 'on a trackpad move the view, and a pinch zooms. With a mouse, use W, A, S, D and the wheel'], ['Z, X, C, V', 'hatch a worker, soldier, spitter or major. Hold Shift for five'], ['T, Y, U, I', 'use the queen\'s powers'], ['Action buttons', 'appear when ants are selected. Workers build walls and towers. Fighters patrol, hold ground and use their own special move'], ['R, Space, Esc', 'retreat, go back to your nest, or deselect'], ['Shift+1 to 9', 'saves a group. The number alone recalls it'], ['Right-click', 'the ground, with nothing selected, to choose where new fighters gather'],
-]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down, except at the stony crossings, and rain makes them worse.</p>`;
+]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><h2>Worth knowing</h2><p>Workers find food by themselves. Spiders and beetles guard the best of it. Bites barely dent a beetle, but acid does. Antlions hide under sand pits and drag in fighters who cross. A centipede crosses the bigger maps every few minutes, and it is a feast if you can kill it. Wasps hit both colonies at once and go for workers. Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down, except at the stony crossings, and rain makes them worse.</p>`;
 const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard: 'Gathers 25% more and attacks early' };
 const levels = () => `<div class="levels">${Object.entries(LEVELS).filter(([, l]) => l.menu).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
-const foes = () => `<div class="foes">${['red', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${k === 'red' ? 'Red ants' : 'Termites'}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
+const foes = () => `<div class="foes">${['red', 'fire', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${{ red: 'Red ants', fire: 'Fire ants', termite: 'Termites' }[k]}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
 const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}</div>`;
 const nextGarden = () => Math.min(campaign.stars.length, GARDENS.length - 1);
 const button = (go, title, note, main) => `<button data-go="${go}"${main ? ' class="main"' : ''}><b>${title}</b>${note}</button>`;
@@ -448,6 +448,7 @@ function hear() {
     if (e.kind === 'alarm' && e.team === PLAYER && (e.nest || Math.hypot(e.x - game.colonies[RIVAL].x, e.y - game.colonies[RIVAL].y) > 420)) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : e.built ? `Your ${e.built} is under attack` : 'Your ants are under attack', true, e); play('alarm'); }
     else if (e.kind === 'power') { if (!e.team || view.shown(e.x, e.y)) { play('power'); view.ring(e.x, e.y, 150); view.say(e.x, e.y, POWERS[e.key].name); } }
     else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true, e); play('buzz'); }
+    else if (e.kind === 'centipede') { alarm = { x: e.x, y: e.y, t: 5 }; toast('A centipede is crossing the garden. Keep clear, or bring an army', true, e); play('buzz'); }
     else if (e.kind === 'shower') { toast('Rain! Scent trails wash away, streams swell and nothing can fly'); play('rain'); }
     else if (e.kind === 'hatch' && !e.team) play('hatch');
     else if (e.kind === 'built' && !e.team) { play('dug'); if (e.what === 'tower') toast('Your tower is ready'); }
@@ -459,7 +460,7 @@ function hear() {
       const b = $('chambers').querySelector(`[data-dig=${e.key}]`); b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit');
     } else if (e.kind === 'age' && !e.team) { play('win'); toast(''); banner(`Your colony is now a ${AGES[e.age].name.toLowerCase()}`, AGES[e.age].gains); }
     else if (e.kind === 'age') { play('alarm'); toast(`The ${rival().adj} colony has grown into a ${AGES[e.age].name.toLowerCase()}`, true); }
-    else if (e.kind === 'wildDead' && e.by === PLAYER) toast(e.type === 'spider' ? 'The spider is dead. Its biscuit is yours' : 'The beetle is dead. Its berry and meat are yours');
+    else if (e.kind === 'wildDead' && e.by === PLAYER) toast({ spider: 'The spider is dead. Its biscuit is yours', beetle: 'The beetle is dead. Its berry and meat are yours', antlion: 'The antlion is dead. The pit is safe now', mantis: 'You brought down the mantis! That is a feast', centipede: 'You brought down the centipede! That is a feast' }[e.type]);
     else if ((e.kind === 'bite' || e.kind === 'splash') && view.shown(e.x, e.y)) play(e.kind);
   }
   game.events.length = 0;

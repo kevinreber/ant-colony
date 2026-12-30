@@ -6,9 +6,9 @@ export const GARDENS = [
   { name: 'The front step', map: 'step', foe: 'red', level: 'first', par: 12, at: [11, 68], about: 'A quiet corner to learn in. A small red colony has moved in next door, and there is a hill worth holding.' },
   { name: 'The vegetable patch', map: 'patch', foe: 'red', level: 'easy', par: 12, at: [27, 30], about: 'Rows of cabbages, and beetles that guard the best berries.' },
   { name: 'The pond', map: 'pond', foe: 'termite', level: 'easy', par: 13, at: [43, 68], about: 'Water splits the ground in two. Termites hold the far bank, and wasps nest nearby.' },
-  { name: 'The rose bed', map: 'roses', foe: 'red', level: 'medium', par: 14, at: [59, 30], about: 'Heavy pots, narrow paths and a spider in the middle.' },
-  { name: 'The old stump', map: 'stump', foe: 'termite', level: 'normal', par: 15, at: [75, 68], about: 'The termites\' home ground. They will not give it up easily.' },
-  { name: 'The great lawn', map: 'lawn', foe: 'red', level: 'tough', par: 16, at: [90, 30], about: 'A stream cuts across the red queen\'s own ground. Take it and the whole garden is yours.' },
+  { name: 'The rose bed', map: 'roses', foe: 'fire', level: 'medium', par: 16, at: [59, 30], about: 'Fire ants swarm between the pots, and an antlion waits under the sand.' },
+  { name: 'The old stump', map: 'stump', foe: 'termite', level: 'normal', par: 17, at: [75, 68], about: 'The termites\' home ground. They will not give it up easily.' },
+  { name: 'The great lawn', map: 'lawn', foe: 'red', level: 'tough', par: 18, at: [90, 30], about: 'A stream cuts across the red queen\'s own ground. A mantis guards the middle. Take it and the whole garden is yours.' },
 ];
 
 export const TRAITS = {
