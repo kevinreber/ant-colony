@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, LAIR } from '../js/sim.js';
 import { RivalAI, FLANK } from '../js/ai.js';
-import { MAPS } from '../js/maps.js';
+import { MAPS, MAP_NAMES, MAP_ABOUT } from '../js/maps.js';
 import { offer, starsFor } from '../js/campaign.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
 
@@ -343,3 +343,5 @@ test('fish and flytraps snatch one ant at a time, then rest, and working ants go
 test('flies fetch food quickly by themselves', () => {
   const g = new Game({ map: 'patch' }), c = g.colonies[0]; g.ants = []; c.age = 1; c.food = 200; assert.equal(g.hatch(0, 'fly'), ''); run(g, 6); assert.equal(g.count(0, 'fly'), 1); const had = c.stats.gathered; run(g, 25); assert.ok(c.stats.gathered >= had + 8);
 });
+
+test('every map has a name and a description', () => { for (const k of Object.keys(MAPS)) assert.ok(MAP_NAMES[k] && MAP_ABOUT[k], k); });

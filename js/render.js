@@ -11,6 +11,16 @@ const SKINS = {
   fire: { body: '#d9540f', mid: '#f07a1c', shine: '#ffd98a', leg: '#6b1f0a', band: '#3a120a', trail: [226, 110, 20], dot: '#ff8a1f' },
   termite: { body: '#f6e8c8', mid: '#d8b98a', shine: '#ffffff', leg: '#5a2d6b', band: '#7c3fa8', trail: [150, 70, 190], dot: '#a45be0' },
 };
+// Bold colours a player can give each side, whatever kind of ants they are. The band and outline stay white.
+const team = (name, body, mid, shine, leg, trail) => ({ name, body, mid, shine, leg, band: '#ffffff', trail, dot: body });
+export const TEAMS = {
+  blue: team('Blue', '#2468f2', '#5a92ff', '#cfe0ff', '#123a94', [36, 96, 240]),
+  red: team('Red', '#e02a1f', '#ff6350', '#ffd0c6', '#8a120c', [224, 40, 30]),
+  orange: team('Orange', '#ff8a0f', '#ffb04d', '#ffe9c7', '#9c4a00', [255, 138, 15]),
+  purple: team('Purple', '#8d3be0', '#b277f5', '#ecd9ff', '#4f1690', [140, 60, 224]),
+  green: team('Green', '#12a150', '#46cc7e', '#cdf7dc', '#075c2b', [18, 160, 80]),
+  pink: team('Pink', '#f0409a', '#ff80be', '#ffe0ef', '#94195a', [240, 64, 154]),
+};
 // The skins of the two colonies on the map, set when a match starts.
 export const SKIN = [SKINS.black, SKINS.red];
 const DARK = '#24140c';
@@ -63,6 +73,15 @@ function tintSprite(type, team, age, col) {
   return c;
 }
 // Fills a small canvas with a soldier of the given kind of colony, for the menu.
+// The whole of a map from above, with both nests marked.
+export function mapPreview(c, game, mine, theirs) {
+  const g = c.getContext('2d'), s = c.width / WORLD.w; g.save(); g.clearRect(0, 0, c.width, c.height); g.drawImage(paintGround(game.rocks, s, MAPS[game.map].theme, game.map), 0, 0, c.width, c.height); g.scale(s, s);
+  for (const f of game.foods) { g.save(); g.translate(f.x, f.y); g.scale(1.5, 1.5); g.translate(-f.x, -f.y); paintFood(g, f); g.restore(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 92px "Lilita One",sans-serif';
+  game.colonies.forEach((n, i) => { const S = i ? theirs : mine, word = i ? 'Rival' : 'You', w = g.measureText(word).width + 70; oval(g, n.x, n.y, 86, 86, '#fff'); oval(g, n.x, n.y, 66, 66, S); const x = max(w / 2 + 20, min(WORLD.w - w / 2 - 20, n.x)), y = n.y + (i ? 1 : -1) * 160; g.fillStyle = '#2b170c'; g.beginPath(); g.roundRect(x - w / 2, y - 62, w, 124, 40); g.fill(); g.fillStyle = '#fff0d2'; g.fillText(word, x, y + 4); });
+  g.restore();
+}
+export const teamDot = (kind, colour) => (colour ? TEAMS[colour] : SKINS[kind]).dot;
 export function antPortrait(c, kind) { const g = c.getContext('2d'); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
 function paintSpider(g, a, t) {
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -480,9 +499,19 @@ export function mapPicture(c, map) {
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d'); this.cam = { x: 400, y: 1200, z: 1 }; this.bits = []; this.pings = [];
-    this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = [];
+    this.fogC = make(FW, FH); this.fogA = new Float32Array(FW * FH).fill(1); this.trC = [make(TW, TH), make(TW, TH)]; this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null;
   }
-  start(game) { this.game = game; game.colonies.forEach((c, i) => { SKIN[i] = SKINS[c.kind]; }); sprites.clear(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
+  // colours: null for the ants' natural looks, or the names of two team colours, yours first.
+  dress(colours = this.colours) { this.colours = colours; this.game?.colonies.forEach((c, i) => { SKIN[i] = colours ? TEAMS[colours[i]] : SKINS[c.kind]; }); sprites.clear(); allySprites.clear(); this.trT = 0; }
+  // With team colours on, everyone stands on a disc of their side's colour.
+  discs(on, k, t) {
+    if (!this.colours) return; const g = this.g, G = this.game;
+    for (const team of [0, 1]) {
+      g.beginPath(); for (const a of G.ants) if (a.team === team && on(a) && a.order.kind !== 'dug' && (!team || (this.shown(a.x, a.y) && !G.unseen(a, 0)))) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, R = a.r * 1.5; g.moveTo(x + R, y); g.arc(x, y, R, 0, TAU); }
+      g.fillStyle = SKIN[team].dot; g.globalAlpha = 0.28; g.fill(); g.globalAlpha = 0.9; g.strokeStyle = SKIN[team].dot; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;
+    }
+  }
+  start(game) { this.game = game; this.dress(); this.paintAll(); this.wetness = game.raining() ? 1 : 0; this.words = []; this.rings = []; this.fogA.fill(1); this.bits = []; this.pings = []; this.trT = 0; }
   paintAll() { this.ground = paintGround(this.game.rocks, this.rich ? 1.6 : 1, MAPS[this.game.map].theme, this.game.map); this.shade ||= paintShade(); }
   setRich(on) { if (on === this.rich) return; this.rich = on; if (this.game) { this.paintAll(); this.resize(); } }
   resize() {
@@ -610,7 +639,7 @@ export class Renderer {
     // Glow under rallied fighters, and a pulse around a nest on alarm
     for (const a of G.ants) if (a.team < 2 && !hand(a.type) && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
     for (const c of G.colonies) if (c.fx.alarm > t && !c.out && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
-    const sel = ui.selected || new Set();
+    this.discs(on, k, t); const sel = ui.selected || new Set();
     for (const a of G.ants) if (sel.has(a.id) && on(a)) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; g.beginPath(); g.ellipse(x, y, a.r * 1.75, a.r * 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8 / Math.sqrt(cam.z); g.stroke(); }
     this.routes(sel);
     for (const a of G.ants) {

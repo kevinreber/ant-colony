@@ -97,6 +97,18 @@ export const MAPS = {
   },
 };
 
+// What the battle screen says about each map.
+export const MAP_ABOUT = {
+  meadow: 'Open sand with a stream down the middle. A good all-round map to start on.',
+  step: 'A small, quiet map with one hill in the center. No leaves, no night and nothing wild to worry about.',
+  patch: 'Rows of cabbages make narrow lanes. A few walls and towers can hold off a big army.',
+  pond: 'A pond fills the center, so armies march around it. Guard the stony crossings.',
+  roses: 'Big flower pots break up the ground and hide what is coming. Good for ambushes.',
+  stump: 'An old tree stump blocks the center, with a hill close beside it on each side.',
+  lawn: 'Wide open grass with a stream across it, and a praying mantis guarding the middle.',
+  ice: 'Ants run faster on the frozen ponds, but they slide. Mind the holes.',
+  lava: 'Burning streams split the map in two. When the volcano rumbles, every crossing but the middle one floods.',
+};
 export const MAP_NAMES = { meadow: 'Meadow', step: 'Front step', patch: 'Vegetable patch', pond: 'Pond', roses: 'Rose bed', stump: 'Old stump', lawn: 'Great lawn', ice: 'Ice field', lava: 'Volcano' };
 
 const turned = list => list.map(([x, y, ...rest]) => [2400 - x, 1600 - y, ...rest]);

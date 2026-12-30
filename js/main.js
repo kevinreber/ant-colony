@@ -1,10 +1,10 @@
 // Ties the simulation, the drawing and the player's hands together.
 import { Game, hand } from './sim.js';
 import { RivalAI } from './ai.js';
-import { Renderer, antSprite, allySprite, antPortrait, mapPicture } from './render.js';
+import { Renderer, antSprite, allySprite, antPortrait, mapPicture, mapPreview, teamDot, TEAMS } from './render.js';
 import { GARDENS, TRAITS, fresh, offer, starsFor } from './campaign.js';
 import { Coach } from './coach.js';
-import { MAP_NAMES } from './maps.js';
+import { MAPS, MAP_NAMES, MAP_ABOUT } from './maps.js';
 import { UNITS, CHAMBERS, AGES, LEVELS, POWERS, KINDS, BUILDS, BUILD, RESEARCH, MOVES, STEP, PLAYER, RIVAL, WORLD, EXILE } from './config.js';
 import { play, unlock, setMuted } from './audio.js';
 
@@ -39,6 +39,10 @@ const clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(
 
 // ---------- what the browser remembers ----------
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage may be blocked or full */ } }, drop(k) { try { localStorage.removeItem(k); } catch { /* fine */ } } };
+// Team colours: off for natural ants, or one colour for each side.
+const tint = { on: false, mine: 'blue', theirs: 'orange', ...store.get('ants-colours') };
+if (!TEAMS[tint.mine] || !TEAMS[tint.theirs] || tint.mine === tint.theirs) Object.assign(tint, { mine: 'blue', theirs: 'orange' });
+view.colours = tint.on ? [tint.mine, tint.theirs] : null;
 let campaign = { ...fresh(), ...store.get('ants-campaign') };
 // The match is saved as you play, so a reload or an update never loses it.
 function keep() { if (mode === 'play' && game.winner === null) store.set(SAVE, { match, game: game.save(), ai: ais[0].save(), coach: coach.step }); }
@@ -56,18 +60,37 @@ const LEVEL_NOTE = { easy: 'A slow, hungry rival', normal: 'An even match', hard
 const levels = () => `<div class="levels">${Object.entries(LEVELS).filter(([, l]) => l.menu).map(([k, l]) => `<button data-play="${k}"><b>${l.name}</b>${LEVEL_NOTE[k]}</button>`).join('')}</div>`;
 const foes = () => `<div class="foes">${['red', 'fire', 'termite'].map(k => `<button data-foe="${k}" aria-pressed="${k === foe}"><canvas width="156" height="120"></canvas><span><b>${{ red: 'Red ants', fire: 'Fire ants', termite: 'Termites' }[k]}</b>${KINDS[k].note}</span></button>`).join('')}</div>`;
 const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}</div>`;
+// The chosen map in full, with what to expect there.
+const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts' };
+function risks(k) { const M = MAPS[k]; return [M.trouble && RISKS[M.trouble], M.snap && (M.ice ? 'Fish' : 'Flytraps'), M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
+const mapWords = () => { const L = risks(field); return `<h3>${MAP_NAMES[field]}</h3><p>${MAP_ABOUT[field]}</p><p class="risks">${L.length ? `<b>Watch for</b>${L.map(r => `<span>${r}</span>`).join('')}` : '<span>No dangers</span>'}</p>`; };
+const previews = {};
+function showMap() {
+  const c = $('mapview'); if (!c) return; $('mapabout').innerHTML = mapWords();
+  mapPreview(c, previews[field] ||= new Game({ map: field, seed: 7, kinds: ['black', 'red'] }), teamDot('black', tint.on && tint.mine), teamDot(foe, tint.on && tint.theirs));
+}
+const swatches = (who, label) => `<div class="swatches" role="group" aria-label="${label}"><span>${label}</span>${Object.entries(TEAMS).map(([k, t]) => `<button data-${who}="${k}" aria-label="${t.name}" aria-pressed="${tint[who] === k}" style="--c:${t.dot}"></button>`).join('')}</div>`;
+const colours = () => `<div class="colours"><h2>Ant colors</h2><div class="levels gfx"><button data-tint="0" aria-pressed="${!tint.on}"><b>Natural</b>Each kind keeps its own look</button><button data-tint="1" aria-pressed="${tint.on}"><b>Team colors</b>One bold color for each side</button></div>${tint.on ? swatches('mine', 'You') + swatches('theirs', 'Rival') : ''}</div>`;
+function setTint(d) {
+  if (d.tint) tint.on = d.tint === '1';
+  // Taking the other side's colour trades with it, so the two are never the same.
+  for (const [a, b] of [['mine', 'theirs'], ['theirs', 'mine']]) if (d[a]) { if (tint[b] === d[a]) tint[b] = tint[a]; tint[a] = d[a]; }
+  store.set('ants-colours', tint); view.dress(tint.on ? [tint.mine, tint.theirs] : null); lookKey = ''; eggsKey = ''; bugPictures(); panel(); showMap();
+  const box = $('card').querySelector('.colours'), sel = d.tint ? `[data-tint="${d.tint}"]` : d.mine ? `[data-mine=${d.mine}]` : `[data-theirs=${d.theirs}]`; box.outerHTML = colours(); $('card').querySelector(sel).focus({ preventScroll: true });
+}
 const nextGarden = () => Math.min(campaign.stars.length, GARDENS.length - 1);
 const button = (go, title, note, main) => `<button data-go="${go}"${main ? ' class="main"' : ''}><b>${title}</b>${note}</button>`;
 function card(html, wide) {
   $('card').innerHTML = html; $('card').classList.toggle('wide', !!wide); $('veil').hidden = false; $('veil').scrollTop = 0;
   for (const b of $('card').querySelectorAll('[data-foe]')) antPortrait(b.firstChild, b.dataset.foe);
   for (const b of $('card').querySelectorAll('[data-field]')) mapPicture(b.firstChild, b.dataset.field);
+  showMap();
 }
 function home() {
   const s = kept(), won = campaign.stars.length, g = GARDENS[nextGarden()];
   card(`<h1>Ant Colony</h1><p>Feed your nest, raise an army and bring down your rival before it does the same to you.</p><div class="choices">${s ? button('continue', 'Continue your match', `${GARDENS[s.match.garden]?.name || `Single battle, ${LEVELS[s.match.level].name}`}, ${clock(s.game.time)}`, true) : ''}${button('campaign', 'Campaign', won === GARDENS.length ? 'The whole garden is yours. Go back for more stars' : won ? `Next: ${g.name}, garden ${won + 1} of ${GARDENS.length}` : 'Start here. Learn the game and take over the garden, one colony at a time', !s)}${button('battle', 'Single battle', 'Choose a rival and how hard it plays')}${button('how', 'How to play', 'Controls and tips')}</div>`);
 }
-const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><h2>Your rival</h2>${foes()}<h2>Map</h2>${fields()}<h2>Start a match</h2>${levels()}`);
+const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Your rival</h2>${foes()}${colours()}</div><div><h2>Map</h2>${fields()}<div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div></div><h2>Start a match</h2>${levels()}`, true);
 const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
 let spotOn = 0;
 function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
@@ -83,7 +106,7 @@ const choose = () => card(`<h1>Your colony adapts</h1><p>Choose one trait to kee
 const graphics = () => `<h2>Graphics</h2><div class="levels gfx"><button data-rich="1"><b>High</b>Shadows, swaying grass, golden light</button><button data-rich="0"><b>Fast</b>For slower computers</button></div>`;
 function menu() {
   if (mode !== 'play' || game.winner !== null) return; paused = true; showPause(); hideTip();
-  card(`<h1>Paused</h1><div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${graphics()}`); showGfx();
+  card(`<h1>Paused</h1><div class="choices">${button('resume', 'Resume', 'Your match is saved as you play', true)}${button('how', 'How to play', 'Controls and tips')}${button('mute', muted ? 'Turn sound on' : 'Turn sound off', muted ? 'Sound is off' : 'Sound is on')}${button('restart', 'Restart', 'Begin this match again from the start')}${button('quit', 'Quit to the start screen', 'You can continue this match later')}</div>${colours()}${graphics()}`); showGfx();
 }
 const showGfx = () => { for (const b of document.querySelectorAll('[data-rich]')) b.setAttribute('aria-pressed', String((b.dataset.rich === '1') === view.rich)); };
 function finish() {
@@ -105,9 +128,10 @@ $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; unlock(); const d = b.dataset;
   if (d.go) GO[d.go]();
   else if (d.rich) { autoRich = false; view.setRich(d.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
-  else if (d.foe) { foe = d.foe; for (const o of document.querySelectorAll('[data-foe]')) o.setAttribute('aria-pressed', String(o === b)); }
+  else if (d.tint || d.mine || d.theirs) setTint(d);
+  else if (d.foe) { foe = d.foe; for (const o of document.querySelectorAll('[data-foe]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
   else if (d.play) begin('play', { level: d.play, foe, map: field });
-  else if (d.field) { field = d.field; for (const o of document.querySelectorAll('[data-field]')) o.setAttribute('aria-pressed', String(o === b)); }
+  else if (d.field) { field = d.field; for (const o of document.querySelectorAll('[data-field]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
   else if (d.garden) garden(+d.garden);
   else if (d.start) begin('play', { garden: +d.start });
   else if (d.trait && campaign.pick) { campaign.traits[d.trait] = (campaign.traits[d.trait] || 0) + 1; campaign.pick = false; store.set('ants-campaign', campaign); play('hatch'); garden(); }
@@ -284,12 +308,13 @@ function studies(c) {
   $('tabs').children[0].classList.toggle('busy', !!c.dig); $('tabs').children[1].classList.toggle('busy', !!c.study);
   tip($('tabs').children[0], 'Chambers', '', 'Rooms you dig in the nest', c.dig ? 'Digging now' : 'Your diggers are free', true); tip($('tabs').children[1], 'Research', '', 'Lasting improvements for every ant, alive now or hatched later', c.study ? 'Researching now' : 'Nothing being researched', true);
 }
+function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
 function buildNest() {
   $('research').innerHTML = Object.entries(RESEARCH).map(([k, d]) => `<button data-learn="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${STUDY_ICON[k]}</svg><b>${d.name}</b><span class="pips">${d.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join(''); showTab('chambers');
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><small></small></button>`).join('');
   for (const b of $('hatchery').children) { const g = b.firstChild.getContext('2d'); g.translate(93, 63); }
   $('allies').innerHTML = [...PALS, 'hole'].map(k => `<button data-ally="${k}">${k === 'hole' ? WORM : '<canvas width="150" height="110"></canvas>'}<b>${k === 'hole' ? 'Earthworm' : UNITS[k].name}</b><span class="pips">${'<i></i>'.repeat(k === 'hole' ? 2 : UNITS[k].max)}</span><small></small></button>`).join('');
-  for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200 }[k] || 330; b.firstChild.getContext('2d').drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); }
+  bugPictures();
   lookKey = ''; eggsKey = '';
   $('powers').innerHTML = Object.entries(CAST).map(([k, p]) => `<button data-power="${p}" aria-label="${POWERS[p].name}"><svg viewBox="0 0 30 30" aria-hidden="true">${POWER_ICON[p]}</svg><b>${{ frenzy: 'Rally', alarm: 'Alarm', brood: 'Hatch', rain: 'Rain' }[p]}</b><i></i><span></span></button>`).join('');
   $('chambers').innerHTML = Object.entries(CHAMBERS).map(([k, c]) => `<button data-dig="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${ICON[k]}</svg><b>${c.name}</b><span class="pips">${c.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join('');

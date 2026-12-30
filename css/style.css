@@ -145,3 +145,11 @@ kbd{font:700 13px Figtree,sans-serif;margin-left:8px;padding:1px 6px;border-radi
 @media(min-width:861px) and (max-width:1380px){#allies{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#allies button{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto auto;align-content:center;align-items:center;column-gap:6px;row-gap:2px;padding:4px 8px;min-height:0;border-radius:16px}#allies canvas,#allies svg{grid-row:1/4;width:40px;height:30px}#allies b,#allies small{text-align:left;font-size:13px}#allies .pips{justify-content:flex-start;margin:0}}
 #allies [data-ally=fly] .pips{gap:2px}#allies [data-ally=fly] .pips i{width:6px;height:6px}
 @media(min-width:861px) and (max-width:1080px){#allies{grid-template-columns:none;grid-template-rows:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:122px;overflow-x:auto;scrollbar-width:thin}}
+#card h3{font:400 19px/1.2 "Lilita One",Figtree,sans-serif;margin:0 0 3px}
+.setup{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:0 28px}.setup .foes{grid-template-columns:minmax(0,1fr);margin-top:0;gap:8px}
+.mapinfo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:12px}.mapinfo canvas{width:100%;aspect-ratio:3/2;border-radius:12px}#card .mapinfo p{font-size:14px;line-height:1.35}
+.risks b{display:block;margin-bottom:4px}.risks span{display:inline-block;margin:0 5px 5px 0;padding:2px 9px;border-radius:10px;background:#5f371d;font-size:13px}
+.swatches{display:flex;align-items:center;gap:6px;margin-top:9px}.swatches span{width:46px;font-weight:700}.swatches button{width:36px;height:36px;border-radius:50%;background:var(--c);border:3px solid #2b170c;padding:0}.swatches [aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px #ffd23c}
+.colours .gfx button{padding:8px 6px}
+@media(max-width:760px){.setup{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.mapinfo{grid-template-columns:minmax(0,1fr)}.swatches{gap:5px}}
+@media(min-width:761px){#card:has(.setup){padding:18px 30px 20px}#card:has(.setup) h1{font-size:44px;margin:0}#card:has(.setup) h2{margin:12px 0 7px}#card:has(.setup)>.levels{margin-top:0}}
