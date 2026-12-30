@@ -244,6 +244,15 @@ test('creatures and hazards settle somewhere new each match, in fair pairs, clea
   const g = new Game({ map: 'lava', seed: 9 }), s = JSON.parse(JSON.stringify(g.save())); assert.deepEqual(Game.load(s).vents, g.vents); delete s.vents; assert.equal(Game.load(s).vents.length, 6);
 });
 
+test('pond fish leap at ants near the bank, and frogs lick, rest, hop and can be beaten', () => {
+  const quiet = g => { g.troubleAt = g.crawlAt = g.raidT = g.treatAt = 1e9; g.colonies.forEach(c => { c.gather = 0; }); g.ants = g.ants.filter(a => a.type === 'frog'); return g; };
+  for (let seed = 1; seed < 6; seed++) { const g = quiet(new Game({ map: 'pond', seed })); assert.equal(g.ants.length, 4); run(g, 120); for (const f of g.ants) { const k = g.pool(f); assert.ok(Math.abs(Math.hypot(f.x - k.x, f.y - k.y) - k.r) < 50, 'stays on the bank'); assert.ok(g.colonies.every(c => Math.hypot(c.x - f.x, c.y - f.y) > 480)); } }
+  const g = quiet(new Game({ map: 'pond' })), k = g.rocks.find(r => r.kind === 'water'), all = g.ants; g.ants = []; const put = (x, y) => { const a = g.spawn('soldier', 0, x, y); a.order = { kind: 'hold', x, y }; return a; };
+  const near = put(k.x, k.y - k.r - 20), far = put(k.x, k.y - k.r - 110); g.jumpAt = 0; run(g, 1); assert.equal(near.hp, near.maxHp, 'there is a warning'); run(g, 2); assert.ok(near.hp < near.maxHp && far.hp === far.maxHp);
+  const f = all[0]; g.jumpAt = 1e9; f.hopAt = 1e9; g.ants = [f]; const w = Math.atan2(f.y - g.pool(f).y, f.x - g.pool(f).x), a = put(f.x + Math.cos(w) * 80, f.y + Math.sin(w) * 80), b = put(f.x + Math.cos(w) * 110, f.y + Math.sin(w) * 110); run(g, 0.5); assert.ok(a.hp === a.maxHp); run(g, 1.2); assert.ok(a.hp < a.maxHp && b.hp === b.maxHp); const was = b.hp; a.hp = 0; run(g, 3); assert.equal(b.hp, was, 'it rests');
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); run(h, 5); g.hurt(f, 1e5, { type: 'soldier', team: 0 }); run(g, 0.1); assert.ok(g.foods.some(q => q.kind === 'frog'));
+});
+
 test('antlions stay hidden, drag in fighters and leave workers alone', () => {
   const g = new Game({ map: 'meadow' }), a = g.ants.find(q => q.type === 'antlion'); assert.ok(g.buried(a)); const s = g.spawn('soldier', 0, a.x + 55, a.y); s.order = { kind: 'hold', x: s.x, y: s.y }; run(g, 2.5); assert.ok(s.hp < s.maxHp); assert.ok(!g.buried(a));
   const w = g.spawn('worker', 0, a.x - 200, a.y); s.hp = 0; w.order = { kind: 'gather', scout: { x: a.x + 200, y: a.y + 4 } }; let near = 1e9; for (let i = 0; i < 150; i++) { w.seekT = 1; g.step(STEP); near = Math.min(near, Math.hypot(w.x - a.x, w.y - a.y)); } assert.ok(near > 66 && w.hp === w.maxHp, `worker came within ${near}`);
@@ -473,5 +482,5 @@ test('melodies repeat themselves and stay in their scale', () => {
 });
 
 test('every hazard and creature that makes an event has a sound', () => {
-  for (const [kind, what] of [['bird'], ['trouble', 'bird'], ['trouble', 'glass'], ['trouble', 'steps'], ['trouble', 'snow'], ['trouble', 'burst'], ['snap', 'hole'], ['snap', 'flytrap'], ['hiss'], ['inhale'], ['bubble'], ['surge'], ['burst'], ['stomp'], ['snowball'], ['wasps'], ['centipede'], ['rumble']]) assert.ok(SOUNDS[soundOf({ kind, what })], `${kind} ${what}`);
+  for (const [kind, what] of [['bird'], ['trouble', 'bird'], ['trouble', 'glass'], ['trouble', 'steps'], ['trouble', 'snow'], ['trouble', 'burst'], ['snap', 'hole'], ['snap', 'flytrap'], ['hiss'], ['inhale'], ['bubble'], ['surge'], ['ripple'], ['plunge'], ['croak'], ['lick'], ['hop'], ['burst'], ['stomp'], ['snowball'], ['wasps'], ['centipede'], ['rumble']]) assert.ok(SOUNDS[soundOf({ kind, what })], `${kind} ${what}`);
 });

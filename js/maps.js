@@ -7,6 +7,7 @@
 // birds: a bird takes turns with that trouble.
 // treats: what sometimes drops in the middle ground.
 // snap: [x, y] of a flytrap, or on the ice of a hole with a fish in it.
+// fish: fish leap from the ponds. frog: [x, y] on the bank, where a frog sits.
 // pit: [x, y] of a hidden antlion. mantis: guards the middle instead of the spider.
 // Keep gaps between blocks wider than 50, and keep blocks away from the nests and the two flank points in ai.js. tests/ checks both.
 const HOME = [[560, 1060, 'seeds'], [590, 1400, 'berry'], [170, 1010, 'seeds']];
@@ -44,7 +45,7 @@ export const MAPS = {
   },
   pond: {
     trouble: 'steps', theme: { base: '#c2a866', light: '226,212,140', dark: '122,120,60', grit: ['#a08c4c', '#dccb8c', '#8d8a48', '#efe2ae', '#94743c'], litter: 'leaves', grass: 110 }, wasps: true,
-    centre: [215, 'water'],
+    centre: [215, 'water'], fish: true, frog: [[1000, 1240], [985, 800]],
     hill: [[410, 690, 100]], stream: [[1180, 960], [1100, 1120], [1115, 1300], [1130, 1450], [1130, 1620]], ford: [[1108, 1225, 60], [1130, 1510, 55]], showers: true,
     block: [[620, 720, 95, 'water'], [1000, 1350, 80, 'water'], [800, 1010, 45], [240, 700, 50], [960, 260, 60]],
     food: [...HOME, [900, 1180, 'seeds'], [420, 520, 'berry'], [880, 600, 'seeds'], [1250, 1440, 'berry']],
@@ -115,7 +116,7 @@ export const MAP_ABOUT = {
   meadow: 'Open sand with a stream down the middle. A good all-round map to start on.',
   step: 'A small, quiet map with one hill in the center. No leaves, no night and nothing wild to worry about.',
   patch: 'Rows of cabbages make narrow lanes. A few walls and towers can hold off a big army.',
-  pond: 'A pond fills the center, so armies march around it. Guard the stony crossings.',
+  pond: 'A pond fills the center, so armies march around it. Guard the stony crossings, and mind the fish and frogs near the bank.',
   roses: 'Big flower pots break up the ground and hide what is coming. Good for ambushes.',
   stump: 'An old tree stump blocks the center, with a hill close beside it on each side.',
   lawn: 'Wide open grass with a stream across it, and a praying mantis guarding the middle.',

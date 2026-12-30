@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
+import { FISH, FROG, ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { FW, FH, TW, TH, rng, hand } from './sim.js';
 
@@ -285,7 +285,7 @@ export function allySprite(type, team) {
   return c;
 }
 const look = (type, team, age) => (type === 'queen' ? antSprite('major', team, 0, age, 1) : UNITS[type].ally ? allySprite(type, team) : antSprite(type, team, 0, age, 1));
-const paintWild = (g, a, t, pose) => ({ beetle: paintBeetle, spider: paintSpider, antlion: paintAntlion, mantis: paintMantis }[a.type])(g, a, t, pose);
+const paintWild = (g, a, t, pose) => ({ beetle: paintBeetle, spider: paintSpider, antlion: paintAntlion, mantis: paintMantis, frog: paintFrog }[a.type])(g, a, t, pose);
 
 // ---------- still scenery ----------
 // The sun sits top left, so everything tall throws a shadow down and to the right that fades with distance.
@@ -512,6 +512,27 @@ function paintGlass(g, T, t) {
   g.globalAlpha = 0.16 * k; oval(g, 0, 0, R, R, '#cfeaff'); g.globalAlpha = 0.95 * k; g.strokeStyle = '#6e7580'; g.lineWidth = 15; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.stroke(); g.strokeStyle = '#dfe4ea'; g.lineWidth = 8; g.beginPath(); g.arc(-1, -2, R, 0, TAU); g.stroke();
   g.globalAlpha = 0.5 * k; g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, R * 0.74, 3.5, 4.5); g.stroke(); g.restore(); g.globalAlpha = 1;
 }
+// A fish seen from above, facing right. open: how wide its mouth is. wag: how far the tail swings.
+function paintFish(g, open, wag = 0) {
+  g.save(); g.translate(-26, 0); g.rotate(wag); g.fillStyle = '#3f7a5a'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-24, -16); g.lineTo(-17, 0); g.lineTo(-24, 16); g.fill(); g.restore(); g.fillStyle = '#3f7a5a';
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(6, s * 10); g.lineTo(-10, s * 25); g.lineTo(-9, s * 9); g.fill(); }
+  oval(g, 0, 0, 34, 14, '#2f5f48'); oval(g, 0, 0, 32, 12.4, '#5fa57a'); oval(g, -2, -3, 27, 6.5, '#a5d6a0'); for (let i = 0; i < 5; i++) oval(g, -20 + i * 8, 3 + (i % 2) * 3, 2.6, 2, '#2f5f48');
+  if (open > 0.05) { g.fillStyle = '#7a1f22'; g.beginPath(); g.moveTo(14, 0); g.arc(17, 0, 18, -0.75 * open, 0.75 * open); g.fill(); } for (const s of [-1, 1]) { oval(g, 17, s * 8.5, 4.6, 4.2, '#fff3b0'); oval(g, 18, s * 8.8, 2.2, 2.4, '#111'); }
+}
+// A frog seen from above, facing right. It crouches before its tongue goes out, and stretches its legs in a hop.
+function paintFrog(g, a, t) {
+  const H = a.hop ? clamp((t - a.hop.at) / FROG.hop, 0, 1) : 0, up = sin(H * Math.PI), T = a.tongue, wind = T && !T.out ? 1 - clamp((T.at - t) / FROG.wind, 0, 1) : 0, puff = 1 + 0.05 * sin(t * 2.6 + (a.id || 0)) + wind * 0.12;
+  g.save(); g.scale(1 + up * 0.35, 1 + up * 0.35); g.lineCap = g.lineJoin = 'round';
+  for (const s of [-1, 1]) for (const [w, col] of [[11, '#234d1c'], [7.5, '#4f9a35']]) {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(-15, s * 13); g.lineTo(-10 - up * 18, s * (32 - up * 14)); g.lineTo(-32 - up * 20, s * (27 - up * 11)); g.stroke();
+    g.lineWidth = w * 0.7; g.beginPath(); g.moveTo(12, s * 13); g.lineTo(17 + up * 11, s * (24 - up * 4)); g.lineTo(27 + up * 13, s * (21 - up * 3)); g.stroke();
+    g.lineWidth = w * 0.42; for (const [x, y, d] of [[-32 - up * 20, 27 - up * 11, -1], [27 + up * 13, 21 - up * 3, 1]]) for (const f of [-0.6, 0, 0.6]) { g.beginPath(); g.moveTo(x, s * y); g.lineTo(x + d * 9 * cos(f), s * y + 9 * sin(f)); g.stroke(); }
+  }
+  g.save(); g.scale(1 - wind * 0.06, puff); oval(g, -4, 0, 29, 21.5, '#234d1c'); oval(g, -4, 0, 27, 19.5, '#5cad3c'); oval(g, -7, 0, 20, 12, '#86cc58'); g.restore();
+  for (const s of [-1, 1]) { g.strokeStyle = '#c9ea8a'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(8, s * 10); g.quadraticCurveTo(-10, s * 15, -27, s * 8); g.stroke(); } for (const [x, y, r] of [[-15, -5, 3.6], [-6, 6, 4], [-20, 5, 2.6], [1, -5, 2.8]]) oval(g, x, y, r, r * 0.85, '#2f6d24');
+  oval(g, 17, 0, 13, 16, '#234d1c'); oval(g, 16.5, 0, 11.6, 14.4, '#5cad3c'); for (const s of [-1, 1]) { oval(g, 17, s * 12, 7.2, 7, '#234d1c'); oval(g, 17, s * 12, 5.6, 5.4, '#ffd23c'); oval(g, 18.6, s * 12, 1.9, 4, '#16210f'); }
+  g.strokeStyle = '#234d1c'; g.lineWidth = 1.8; g.beginPath(); g.arc(14, 0, 13.4, -0.8, 0.8); g.stroke(); g.restore();
+}
 // The part of a fish hole or flytrap that moves.
 function paintSnap(g, k, t) {
   const D = SNAP[k.kind], since = t - (k.bit ?? -99), warn = k.strike ? 1 - max(0, k.strike - t) / D.wind : 0, an = atan2((k.ty ?? k.y) - k.y, (k.tx ?? k.x + 1) - k.x), far = Math.hypot((k.tx ?? k.x) - k.x, (k.ty ?? k.y) - k.y);
@@ -581,7 +602,7 @@ const TREATS = {
   },
 };
 // Dead bugs are gray, whatever they were in life, under a small sign that says they are food.
-const DEAD = new Set(['wasp', 'meat', 'feast', 'mantis', 'dragon', 'carcass']), bodies = new Map();
+const DEAD = new Set(['wasp', 'meat', 'feast', 'mantis', 'dragon', 'carcass', 'frog']), bodies = new Map();
 function corpse(kind) {
   let c = bodies.get(kind); if (c) return c;
   const s = make(320, 320), a = s.getContext('2d'); a.translate(160, 160); a.scale(2, 2); paintFood(a, { kind, x: 0, y: 0, amount: 1, max: 1, seed: 0 }, true);
@@ -599,6 +620,7 @@ function paintFood(g, f, raw) {
     const n = max(1, Math.ceil(left * 22));
     for (let i = 0; i < 22; i++) { const d = 25 * Math.sqrt(i / 22), t = i * 2.4 + r(), x = cos(t) * d, y = sin(t) * d * 0.85, an = r() * 3; if (i >= n) continue;
       oval(g, x + 1.5, y + 3, 7, 4.2, 'rgba(80,40,14,.4)', an); oval(g, x, y, 7, 4.2, '#5d8f2c', an); oval(g, x - 0.8, y - 1, 5, 2.4, '#a4cf4f', an); }
+  } else if (f.kind === 'frog') { g.save(); g.scale(0.75 + 0.25 * left, 0.75 + 0.25 * left); g.rotate(f.seed * 6); paintFrog(g, { id: 0 }, 0); g.restore();
   } else if (f.kind === 'dragon') { g.save(); g.scale(0.7 + 0.3 * left, 0.7 + 0.3 * left); g.rotate(f.seed * 6); oval(g, -14, 7, 40, 12, 'rgba(50,20,10,.3)'); g.globalAlpha = 0.75; paintDragon(g, { id: 0 }, 0); g.restore();
   } else if (f.kind === 'greens') { g.scale(0.6 + 0.4 * left, 0.6 + 0.4 * left); for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * 1.1 + f.seed * 6); oval(g, 14, 5, 15, 7, 'rgba(50,30,12,.25)'); leafShape(g, 1, 28, 8, i % 2 ? '#5d9a35' : '#78b544', '#355f1c'); g.restore(); } oval(g, 0, 0, 9, 7, '#e2445c'); oval(g, -1, -2, 5, 3, '#ff8a9c');
   } else if (f.kind === 'raft') { g.rotate(f.seed * 6); const S = 0.65 + 0.35 * left; g.scale(S, S); oval(g, 3, 6, 34, 14, 'rgba(20,50,60,.3)'); leafShape(g, -36, 36, 15, '#6cc04a', '#2f6d1e');
@@ -738,6 +760,7 @@ export class Renderer {
     if (e.kind === 'broke') this.puff(e.x, e.y, 30, ['#8a5a30', '#c58a45', '#5d3517'], 90, 0.8);
     if (e.kind === 'burrow') this.puff(e.x, e.y, 9, ['#8a5a30', '#c58a45'], 70, 0.45);
     if (e.kind === 'powder') { this.ring(e.x, e.y, MOVES.powder.r); for (let i = 0; i < 46; i++) { const q = Math.random() * TAU, d = Math.sqrt(Math.random()) * MOVES.powder.r; this.bits.push({ x: e.x + cos(q) * d, y: e.y + sin(q) * d - 26, vx: (Math.random() - 0.5) * 12, vy: 12 + Math.random() * 14, t: 0, life: 1.6 + Math.random() * 1.2, c: ['#c9a2ff', '#e8d4ff', '#ffd0f0'][i % 3], r: 1.6 + Math.random() * 2.8 }); } }
+    if (e.kind === 'plunge') { this.puff(e.x, e.y, 22, ['#fff', '#8fd0ee', '#cfeaf8'], 120, 0.6); this.ring(e.x, e.y, 40); }
     if (e.kind === 'surge') { this.puff(e.x, e.y, 34, ['#ff5a1c', '#ffb02e', '#ffe27a'], 150, 0.8); this.ring(e.x, e.y, 46); this.shake = max(this.shake, 3); }
     if (e.kind === 'gas') this.puff(e.x, e.y, 24, ['#b8d43a', '#dcec7a'], 120, 1);
     if (e.kind === 'pounce') { this.ring(e.x, e.y, 46); this.puff(e.x, e.y, 16, ['#c58a45', '#fff1cf', '#8a5a30'], 120, 0.5); this.shake = max(this.shake, 3); }
@@ -812,7 +835,7 @@ export class Renderer {
       if (G.climber(a)) this.spider(a, x, y, t);
       else if (a.tail) paintCentipede(g, a, x, y, t);
       else if (UNITS[a.type].ally) { g.save(); g.translate(x + 5, y + 8); g.rotate(a.a); oval(g, -3, 0, a.r * 1.5, a.r, 'rgba(60,30,10,.36)'); g.restore(); if (a.type === 'ladybug') { g.strokeStyle = 'rgba(255,150,140,.45)'; g.lineWidth = 2; g.setLineDash([7, 9]); g.beginPath(); g.arc(x, y, NURSE.r, 0, TAU); g.stroke(); g.setLineDash([]); } g.save(); g.translate(x, y); g.rotate(a.a); ALLY[a.type](g, a, t, SKIN[a.team]); g.restore(); }
-      else if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
+      else if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8) + (a.hop ? 16 : 0)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
       else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry && a.carryKind === 'leaf') { g.save(); g.translate(x + cos(a.a) * 5, y + sin(a.a) * 5 - 5); oval(g, 2, 8, 11, 5, 'rgba(50,28,10,.22)'); g.rotate(a.a + 0.5 + Math.sin(t * 9 + a.id) * 0.09); leafShape(g, -12, 16, 8, '#63bb44', '#2f6d1e'); g.restore(); } else if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || FOODS[a.carryKind]?.dot || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
       g.globalAlpha = 1;
     }
@@ -824,6 +847,7 @@ export class Renderer {
       g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); if (G.hidden(a)) g.globalAlpha = 0.38; if (a.type === 'wasp') { g.scale(1.15, 1.15); paintWasp(g, a, t); } else if (a.type === 'dragon') { g.scale(1.2, 1.2); paintDragon(g, a, t, a.fire && t < a.fire.at ? 1 - (a.fire.at - t) / FIRE.wind : 0); } else ALLY[a.type](g, a, t, SKIN[a.team]); g.restore();
     }
     for (const d of G.drops) if (this.shown(d.x, d.y)) { const q = clamp((t - d.from) / (d.at - d.from), 0, 1), x = d.fx + (d.x - d.fx) * q, y = d.fy + (d.y - d.fy) * q, h = 26 * (1 - q * q); oval(g, x, y + 3, 4 + q * 5, 2 + q * 3, 'rgba(40,30,10,.35)'); g.save(); g.translate(x, y - h); oval(g, 0, 0, 6.5, 8.5, '#5f8f0c'); oval(g, 0, 0.5, 5, 6.8, '#a5e01f'); oval(g, -1.6, -2, 1.8, 2.6, '#f3ffc0'); g.restore(); }
+    for (const a of G.ants) if (a.type === 'frog' && on(a) && this.shown(a.x, a.y)) this.tongue(a, t);
     this.volcano(t, on);
     // Dust behind marching fighters, and a flash where a bite lands
     if (this.rich && !(this.wetness > 0.3)) for (const a of G.ants) if (a.moving && !hand(a.type) && a.team < 2 && !(a.air > t) && Math.random() < 0.07 && on(a) && this.shown(a.x, a.y) && this.bits.length < 260) this.bits.push({ x: a.x - cos(a.a) * a.r, y: a.y - sin(a.a) * a.r, vx: (Math.random() - 0.5) * 14, vy: -9, t: 0, life: 0.8, c: 'rgba(236,196,136,.6)', r: 2 + Math.random() * 3.4 });
@@ -888,7 +912,7 @@ export class Renderer {
       g.restore(); if (this.bits.length < 420) for (let i = 0; i < 2; i++) { const w = a.a + (Math.random() - 0.5) * 0.6, d = Math.random() * L; this.bits.push({ x: a.x + cos(w) * d, y: a.y + sin(w) * d - 10, vx: cos(w) * 90, vy: sin(w) * 90 - 25, t: 0, life: 0.5 + Math.random() * 0.4, c: ['#ffd04a', '#ff8a1f', '#5a3a36'][i + (Math.random() < 0.3 ? 1 : 0)], r: 2 + Math.random() * 3 }); }
     }
     for (const j of G.jumps) if (on(j) && this.shown(j.x, j.y)) {
-      const q = (t - j.at) / LEAPER.air;
+      const q = (t - j.at) / (j.fish ? FISH : LEAPER).air; if (j.fish) { this.fish(j, q, t); continue; }
       if (q < 0) for (const [x, y] of [[j.x, j.y], [j.x2, j.y2]]) { const e = 1 + q * LEAPER.air / LEAPER.warn; for (let i = 0; i < 7; i++) { const p = (t * 1.6 + i * 0.37) % 1, a = i * 2.4; g.globalAlpha = 1 - p; oval(g, x + cos(a) * 17, y + sin(a) * 12, 3 + p * 9 * (0.4 + e), 2.4 + p * 7 * (0.4 + e), i % 2 ? '#ffe27a' : '#ff8a1f'); } g.globalAlpha = 0.35 + 0.35 * sin(t * 12); g.strokeStyle = '#ffd04a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 30 + 6 * e, 0, TAU); g.stroke(); g.globalAlpha = 1; }
       else {
         const N = 13, at = i => { const s = q - i * 0.042; return s > 0 && s < 1 ? { ...G.arc(j, s), h: sin(s * Math.PI) * 62, s } : null; };
@@ -934,6 +958,22 @@ export class Renderer {
     if (b.kind !== 'nest') { paintBuild(g, b, t); return; }
     const k = 0.45 + 0.55 * b.done; g.save(); g.translate(b.x, b.y); g.scale(k, k); g.translate(-b.x, -b.y);
     this.nest({ id: b.team, kind: c.kind, x: b.x, y: b.y, age: 0, chambers: {}, hp: b.done < 1 ? 0 : 1 }, t); g.restore();
+  }
+  // How far a frog reaches, redder before it strikes, and its tongue.
+  tongue(a, t) {
+    const g = this.g, T = a.tongue, warn = T && !T.out ? 1 - clamp((T.at - t) / FROG.wind, 0, 1) : 0; if (a.hop) return;
+    g.setLineDash([8, 11]); g.lineWidth = 2 + warn * 2; g.strokeStyle = warn ? `rgba(255,60,30,${0.5 + 0.4 * warn})` : 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(a.x, a.y, FROG.reach, 0, TAU); g.stroke(); g.setLineDash([]);
+    if (!T?.out) return; const q = clamp((t - T.out) / FROG.lick, 0, 1), k = q < 0.25 ? q / 0.25 : 1 - (q - 0.25) / 0.75, mx = a.x + cos(a.a) * 29, my = a.y + sin(a.a) * 29, x = mx + (T.x - mx) * k, y = my + (T.y - my) * k;
+    g.lineCap = 'round'; for (const [w, c] of [[9, '#8a1f38'], [6, '#ff7d96']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(mx, my); g.lineTo(x, y); g.stroke(); } oval(g, x, y, 9, 8, '#8a1f38'); oval(g, x, y, 7, 6, '#ff9aae'); if (T.got && q > 0.2) this.ant('worker', PLAYER, x, y, a.a + t * 9, 0);
+  }
+  // A pond fish: rings on the water, then a leap over the bank and back.
+  fish(j, q, t) {
+    const g = this.g, G = this.game;
+    if (q < 0) { const e = clamp(1 + q * FISH.air / FISH.warn, 0, 1); for (let i = 0; i < 3; i++) { const p = (t * 1.3 + i / 3) % 1; g.globalAlpha = (1 - p) * (0.4 + 0.5 * e); g.strokeStyle = '#e4fbff'; g.lineWidth = 3; g.beginPath(); g.ellipse(j.x, j.y, 8 + p * 34, 6 + p * 27, 0, 0, TAU); g.stroke(); } g.globalAlpha = 0.3 + 0.4 * e; oval(g, j.x, j.y, 25, 9, '#0c2f40', atan2(j.cy - j.y, j.cx - j.x)); g.globalAlpha = 1; return; }
+    if (q >= 1) return;
+    const p = G.arc(j, q), n = G.arc(j, min(1, q + 0.03)), h = sin(q * Math.PI) * 40, nh = sin(min(1, q + 0.03) * Math.PI) * 40, open = clamp(1 - Math.abs(q - 0.42) * 3.4, 0, 1);
+    oval(g, p.x + 6, p.y + 10, 36, 12, 'rgba(30,40,30,.3)', atan2(n.y - p.y, n.x - p.x)); g.save(); g.translate(p.x, p.y - h); g.rotate(atan2(n.y - nh - p.y + h, n.x - p.x)); g.scale(1.1, 1.1); paintFish(g, open, sin(t * 26) * 0.3); g.restore();
+    if (this.rich && Math.random() < 0.5) this.bits.push({ x: p.x, y: p.y - h, vx: (Math.random() - 0.5) * 50, vy: 20, t: 0, life: 0.5, c: '#cfeaf8', r: 2 + Math.random() * 2.5 });
   }
   // A dying ant jumps, rolls onto its back, turns grey and shrivels.
   corpse(b) {
@@ -1078,7 +1118,7 @@ export class Renderer {
   }
   minimap(cv, alarm) {
     const g = cv.getContext('2d'), G = this.game, s = cv.width / WORLD.w; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ground, 0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, 0, 0);
-    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { leaf: '#2fbf5a', raft: '#2fbf5a', seeds: '#4c8a1c', berry: '#8a2f98', greens: '#86c653', biscuit: '#fff0c4', carcass: '#b9b2a6', feast: '#b9b2a6', mantis: '#b9b2a6', meat: '#b9b2a6', wasp: '#b9b2a6', dragon: '#b9b2a6' }[f.kind] || FOODS[f.kind].dot);
+    for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { leaf: '#2fbf5a', raft: '#2fbf5a', seeds: '#4c8a1c', berry: '#8a2f98', greens: '#86c653', biscuit: '#fff0c4', carcass: '#b9b2a6', feast: '#b9b2a6', mantis: '#b9b2a6', meat: '#b9b2a6', wasp: '#b9b2a6', dragon: '#b9b2a6', frog: '#b9b2a6' }[f.kind] || FOODS[f.kind].dot);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
     for (const p of G.posts) { g.save(); g.translate(p.x, p.y); g.rotate(Math.PI / 4); g.fillStyle = '#2b170c'; g.fillRect(-48, -48, 96, 96); g.fillStyle = p.owner === null ? '#c9ee7a' : p.owner ? SKIN[1].dot : '#6aa0ff'; g.fillRect(-35, -35, 70, 70); g.restore(); }
     for (const b of G.builds) if ((!b.team || this.shown(b.x, b.y)) && G.spots(PLAYER, b)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; if (b.kind === 'nest') { oval(g, b.x, b.y, 54, 54, '#fff'); oval(g, b.x, b.y, 40, 40, SKIN[b.team].dot); continue; } const q = b.kind === 'wall' || BUILDS[b.kind]?.trap ? 15 : 26; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }

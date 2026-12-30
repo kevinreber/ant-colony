@@ -5,7 +5,7 @@ import { rng } from './sim.js';
 export const GARDENS = [
   { name: 'The front step', map: 'step', foe: 'red', level: 'first', par: 14, at: [9, 68], about: 'A quiet corner to learn in. A small red colony has moved in next door, and there is a hill worth holding.' },
   { name: 'The vegetable patch', map: 'patch', foe: 'red', level: 'easy', par: 14, at: [21, 30], about: 'Rows of cabbages, and beetles that guard the best berries.' },
-  { name: 'The pond', map: 'pond', foe: 'termite', level: 'easy', par: 15, at: [32.5, 68], about: 'Water splits the ground in two. Termites hold the far bank, and wasps nest nearby.' },
+  { name: 'The pond', map: 'pond', foe: 'termite', level: 'easy', par: 15, at: [32.5, 68], about: 'Water splits the ground in two. Termites hold the far bank, and frogs and fish watch the banks.' },
   { name: 'The rose bed', map: 'roses', foe: 'fire', level: 'medium', par: 18, at: [44, 30], about: 'Fire ants swarm between the pots, and an antlion waits under the sand.' },
   { name: 'The old stump', map: 'stump', foe: 'termite', level: 'normal', par: 19, at: [56, 68], about: 'The termites\' home ground. They will not give it up easily.' },
   { name: 'The great lawn', map: 'lawn', foe: 'red', level: 'tough', par: 20, at: [67.5, 30], about: 'A stream cuts across the red queen\'s own ground. A mantis guards the middle. Take it and the way out of the garden is open.' },

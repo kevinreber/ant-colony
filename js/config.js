@@ -29,6 +29,7 @@ export const UNITS = {
   antlion: { name: 'Antlion', hp: 280, dmg: 17, cd: 0.9, range: 62,  speed: 0,  r: 17, sight: 0,   aggro: 62,  cost: 0,  hatch: 0, armor: 0.6 },
   mantis:  { name: 'Mantis',  hp: 1000, dmg: 42, cd: 1.3, range: 30, speed: 42, r: 26, sight: 0,   aggro: 170, cost: 0,  hatch: 0, armor: 0.8, turn: 1.7 },
   centipede: { name: 'Centipede', hp: 800, dmg: 20, cd: 0.65, range: 9, speed: 50, r: 19, sight: 0, aggro: 105, cost: 0, hatch: 0, armor: 0.7 },
+  frog:    { name: 'Frog',    hp: 620, dmg: 0, cd: 1, range: 6, speed: 60, r: 22, sight: 0, aggro: 0, cost: 0, hatch: 0, armor: 0.9 },
   dragon:  { name: 'Fire dragonfly', hp: 340, dmg: 0, cd: 1, range: 6, speed: 104, r: 19, sight: 0, aggro: 190, cost: 0, hatch: 0, armor: 0.75, flies: true },
   wasp:    { name: 'Wasp',    hp: 45,  dmg: 6,  cd: 1.1,   range: 6,   speed: 95, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
@@ -142,6 +143,7 @@ export const GUARD = {
   mantis: { near: 230, chase: 290, drop: 'mantis' },
   antlion: { near: 95, chase: 105, drop: 'meat' },
   centipede: { drop: 'feast' },
+  frog: { near: 140, chase: 160, drop: 'frog' },
   dragon: { near: 175, chase: 290, drop: 'dragon' },
 };
 
@@ -179,6 +181,10 @@ export const GAS = { every: 45, warn: 4, lasts: 13, r: 92, sick: 2.5 };
 export const ACID = { falls: 0.45, r: 46, lasts: 4, dps: 6, near: 30 };
 export const FIRE = { wind: 0.8, lasts: 1.1, rest: 5, reach: 140, wide: 0.34, dps: 26, hover: 92 };
 export const LEAPER = { first: 95, every: 13, spread: 5, warn: 1.7, air: 1.35, near: 105, side: 160, bite: 34, r: 30, most: 5 };
+// The pond. FISH: circles below, then arcs out over the bank at an ant near the edge. bank: how near. out: how far past the edge it reaches.
+// FROG: sits on the bank and flicks its tongue at one bug within reach, then swallows. It hops along the bank now and then, and when it is hurt.
+export const FISH = { first: 70, every: 14, spread: 5, warn: 1.4, air: 1.1, bank: 52, out: 34, bite: 75, r: 26, most: 1 };
+export const FROG = { reach: 130, wind: 0.75, lick: 0.45, rest: 7, miss: 2, dmg: 90, stay: 20, spread: 8, flee: 6, hop: 0.6 };
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
 // Food and leaves that float down each stream, in mirrored pairs. They catch on the stony crossings for a while, then drift on.
 export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seeds: 70, berry: 90, raft: 90 } };
@@ -194,6 +200,7 @@ export const SETTLE = {
   hole: { home: 420, r: 34, gap: 50, food: 95, post: 165, apart: 170 },
   pit: { home: 420, r: 72, gap: 6, food: 82, post: 180, apart: 200 },
   gas: { home: 460, r: 40, gap: 12, food: 75, post: 200, apart: 220 },
+  frog: { home: 490, r: 24, gap: 8, food: 125, post: 190, apart: 190 },
   dragon: { home: 620, r: 40, gap: 0, food: 150, post: 200, apart: 260, up: true },
 };
 export const SNAP = {
@@ -223,6 +230,7 @@ export const FOODS = {
   feast:   { name: 'Dead centipede', amount: 480, r: 34 },
   mantis:  { name: 'Dead mantis', amount: 560, r: 34 },
   dragon:  { name: 'Dead dragonfly', amount: 340, r: 28, dot: '#ff7a2c' },
+  frog:    { name: 'Dead frog', amount: 420, r: 30 },
   carcass: { name: 'Dead spider', amount: 300, r: 28 },
 };
 
