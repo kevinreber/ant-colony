@@ -1,5 +1,5 @@
 // Draws the world onto a canvas. Reads the game, never changes it.
-import { WORLD, UNITS, NEST, POWERS, FOG_CELL, PLAYER, WILD } from './config.js';
+import { WORLD, UNITS, NEST, POWERS, BUILDS, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS } from './maps.js';
 import { FW, FH, TW, TH, rng } from './sim.js';
 
@@ -88,6 +88,24 @@ function paintWasp(g, a, t, dead) {
   oval(g, 2, 0, 7, 5.4, '#2a1a10'); oval(g, 2, -2, 4, 1.8, '#ffc21a'); oval(g, 11, 0, 4.6, 5.4, '#ffc21a'); for (const s of [-1, 1]) { oval(g, 12.6, s * 3.2, 2.2, 1.9, '#7a1d12'); g.lineWidth = 1.2; g.beginPath(); g.moveTo(14, s * 1.6); g.quadraticCurveTo(18, s * 5, 22, s * 5); g.stroke(); }
   const flap = dead ? 0.5 : 0.5 + sin(t * 70 + (a.id || 0)) * 0.5;
   for (const s of [-1, 1]) for (const k of [0, 1]) { g.save(); g.rotate(s * (1.95 + flap * 0.35 + k * 0.42)); g.globalAlpha = dead ? 0.5 : 0.62; oval(g, 15 - k * 3, 0, 14 - k * 3, 4.6 - k, '#fdf6e4'); g.strokeStyle = '#c39a5a'; g.lineWidth = 0.7; g.stroke(); g.restore(); }
+}
+const paintWings = (g, t, id) => { const flap = 0.5 + sin(t * 60 + id) * 0.5; for (const s of [-1, 1]) for (const k of [0, 1]) { g.save(); g.rotate(s * (1.9 + flap * 0.4 + k * 0.4)); g.globalAlpha = 0.7; oval(g, 17 - k * 3, 0, 16 - k * 3, 5.2 - k, '#fdf9ec'); g.strokeStyle = '#a99a84'; g.lineWidth = 0.8; g.stroke(); g.restore(); } };
+// Walls and towers. A half-built one is lower, with loose crumbs around it.
+function paintBuild(g, b, t) {
+  const skin = SKIN[b.team], r = rng(b.seed * 1e9), q = 0.35 + 0.65 * b.done, R = b.r; g.save(); g.translate(b.x, b.y);
+  if (b.done < 1) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; oval(g, cos(a) * (R + 6), sin(a) * (R + 4), 2.6, 2, '#8a5122'); }
+  if (b.kind === 'wall') {
+    oval(g, 4, 7, R * 1.12, R * 0.95, 'rgba(70,34,10,.4)'); oval(g, 0, 2, R * 1.08, R * 0.95, '#8a5228'); oval(g, -1, -7 * q, R * 0.96, R * 0.8, '#b9763c'); oval(g, -3, -10 * q, R * 0.7, R * 0.52, '#d99a5a');
+    for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * R * 0.8; oval(g, cos(a) * d, sin(a) * d * 0.8 - 6 * q, 2 + r() * 2.6, 1.6 + r() * 2, ['#a59ba3', '#e6bd85', '#7d4b24', '#cfc6c9'][floor(r() * 4)]); }
+    oval(g, 0, -11 * q, 3.4, 2.6, skin.dot);
+  } else {
+    const h = 58 * q; oval(g, 9, 9, R * 1.35, R * 0.95, 'rgba(70,34,10,.4)'); oval(g, 0, 4, R * 1.22, R * 0.86, '#8a5228');
+    const cone = (l, w, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(-R * l, 5); g.quadraticCurveTo(-R * 0.62 * l, -h * 0.5, -R * 0.55 * l, -h); g.lineTo(R * 0.55 * w, -h); g.quadraticCurveTo(R * 0.62 * w, -h * 0.5, R * w, 5); g.quadraticCurveTo(0, 17, -R * l, 5); g.fill(); };
+    cone(1, 1, '#a9672f'); cone(1, 0.25, '#cf8f50'); for (let i = 0; i < 9; i++) oval(g, (r() - 0.5) * R * 1.2, -r() * h * 0.85, 2 + r() * 2, 1.6 + r() * 1.6, i % 2 ? '#7d4b24' : '#eebd80');
+    oval(g, 0, -h, R * 0.66, R * 0.42, '#7a4520'); oval(g, 0, -h - 1, R * 0.52, R * 0.31, b.done < 1 ? '#3a200f' : '#a5e01f'); if (b.done >= 1) oval(g, -3 + sin(t * 2 + b.id) * 2, -h - 3, 4, 1.8, '#f3ffc0');
+    g.strokeStyle = '#5b3115'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(R * 0.55, -h + 2); g.lineTo(R * 0.55, -h - 26); g.stroke(); g.fillStyle = skin.dot; g.beginPath(); g.moveTo(R * 0.55, -h - 27); g.lineTo(R * 0.55 + 19, -h - 20 + sin(t * 3 + b.id) * 2); g.lineTo(R * 0.55, -h - 12); g.fill();
+  }
+  g.restore();
 }
 const paintWild = (g, a, t) => (a.type === 'beetle' ? paintBeetle : paintSpider)(g, a, t);
 
@@ -235,6 +253,12 @@ export class Renderer {
     if (e.kind === 'bite') this.puff(e.x, e.y, e.big ? 7 : 3, ['#fff1cf', '#ffd27a'], 55, 0.25);
     if (e.kind === 'splash') this.puff(e.x, e.y, 7, ['#d8ff3e', '#a5e01f', '#fff'], 50, 0.35);
     if (e.kind === 'die') { this.puff(e.x, e.y, e.team === WILD ? (e.type === 'wasp' ? 14 : 40) : 9, e.type === 'wasp' ? ['#ffc21a', '#2a1a10', '#fdf6e4'] : e.team === WILD ? ['#7d6184', '#d9b98a'] : [SKIN[e.team].body, SKIN[e.team].mid], 60, 0.6); if (e.team < 2) this.bits.push({ x: e.x, y: e.y, body: e, t: 0, life: 9, vx: 0, vy: 0 }); }
+    if (e.kind === 'build') this.puff(e.x, e.y, 3, ['#c58a45', '#8a5a30'], 40, 0.4);
+    if (e.kind === 'built') { this.puff(e.x, e.y, 14, ['#c58a45', '#ffe27a'], 70, 0.6); this.ring(e.x, e.y, 45); }
+    if (e.kind === 'broke') this.puff(e.x, e.y, 30, ['#8a5a30', '#c58a45', '#5d3517'], 90, 0.8);
+    if (e.kind === 'slam') { this.ring(e.x, e.y, 85); this.puff(e.x, e.y, 22, ['#c58a45', '#fff1cf'], 130, 0.5); this.shake = max(this.shake, 4); }
+    if (e.kind === 'splash' && e.big) { this.ring(e.x, e.y, 50); this.puff(e.x, e.y, 18, ['#d8ff3e', '#a5e01f'], 90, 0.5); }
+    if (e.kind === 'learned') { this.ring(e.x, e.y, 150); this.sparkle(a => a.team === e.team && (e.key === 'forage' ? a.type === 'worker' : e.key === 'wings' ? a.type === 'soldier' : a.type !== 'worker')); }
     if (e.kind === 'dug') {
       this.puff(e.x, e.y, 30, ['#8a5a30', '#c58a45', '#5d3517'], 90, 0.9); this.ring(e.x, e.y, 130);
       const who = { den: ['soldier', 'major'], acid: ['spitter'] }[e.key]; if (who && this.game.colonies[e.team].chambers[e.key] > 1) this.sparkle(a => a.team === e.team && who.includes(a.type));
@@ -276,13 +300,15 @@ export class Renderer {
     for (const c of G.colonies) if (on(c)) this.nest(c, t);
     for (const f of G.foods) if (on(f)) { const drop = min(1, (t - f.born) / 0.5); if (drop < 1 && f.born > 1) { g.save(); g.translate(0, -(1 - drop) * 160); paintFood(g, f); g.restore(); } else paintFood(g, f); }
     for (const b of this.bits) if (b.body && on(b)) { g.globalAlpha = min(1, (b.life - b.t) / 3) * 0.75; this.ant(b.body.type, b.body.team, b.x, b.y, b.body.a, 0, true); g.globalAlpha = 1; }
+    for (const b of [...G.builds].sort((p, q) => p.y - q.y)) if (on(b) && (!b.team || this.shown(b.x, b.y))) paintBuild(g, b, t);
     // Glow under rallied fighters, and a pulse around a nest on alarm
     for (const a of G.ants) if (a.team < 2 && a.type !== 'worker' && G.colonies[a.team].fx.frenzy > t && on(a) && (!a.team || this.shown(a.x, a.y))) { g.globalAlpha = 0.45 + 0.2 * sin(t * 12 + a.id); oval(g, a.x, a.y, a.r * 2, a.r * 1.8, '#ffb400'); g.globalAlpha = 1; }
     for (const c of G.colonies) if (c.fx.alarm > t && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     const sel = ui.selected || new Set();
     for (const a of G.ants) if (sel.has(a.id) && on(a)) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; g.beginPath(); g.ellipse(x, y, a.r * 1.75, a.r * 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8 / Math.sqrt(cam.z); g.stroke(); }
+    this.routes(sel);
     for (const a of G.ants) {
-      if (a.type === 'wasp' || !on(a) || (a.team && !this.shown(a.x, a.y))) continue;
+      if (a.type === 'wasp' || a.air > t || !on(a) || (a.team && !this.shown(a.x, a.y))) continue;
       let x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; const bite = t - a.biteT; if (bite < 0.16) { const l = sin(bite / 0.16 * Math.PI) * 5; x += cos(a.a) * l; y += sin(a.a) * l; }
       if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
       else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
@@ -292,6 +318,10 @@ export class Renderer {
       const dip = t - a.biteT < 0.25 ? sin((t - a.biteT) / 0.25 * Math.PI) * 14 : 0, x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 20 + sin(t * 5 + a.id) * 3 - dip;
       g.save(); g.translate(x + 9, y + 10); g.rotate(a.a); oval(g, -8, 0, 19, 6, 'rgba(60,30,10,.3)'); g.restore(); g.save(); g.translate(x, y - up); g.rotate(a.a); g.scale(1.15, 1.15); paintWasp(g, a, t); g.restore();
     }
+    for (const a of G.ants) if (a.air > t && on(a) && (!a.team || this.shown(a.x, a.y))) {
+      const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, up = 24 + sin(t * 6 + a.id) * 3; oval(g, x + 8, y + 9, a.r * 1.5, a.r * 0.7, 'rgba(60,30,10,.3)');
+      this.ant(a.type, a.team, x, y - up, a.a, 0, true); g.save(); g.translate(x, y - up); g.rotate(a.a); paintWings(g, t, a.id); g.restore();
+    }
     for (const r of G.rains) {
       const R = POWERS.rain.r; g.globalAlpha = 0.14 + 0.05 * sin(t * 9); oval(g, r.x, r.y, R, R, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.beginPath(); g.arc(r.x, r.y, R, 0, TAU); g.stroke();
       g.strokeStyle = '#efffa8'; g.lineWidth = 2.5; for (let i = 0; i < 34; i++) { const a = i * 2.4, d = R * Math.sqrt((i + 0.5) / 34), f = (t * 2.2 + i * 0.37) % 1, x = r.x + cos(a) * d, y = r.y + sin(a) * d; if (f < 0.8) { const q = (0.8 - f) * 110; g.beginPath(); g.moveTo(x + 4, y - q - 14); g.lineTo(x, y - q); g.stroke(); } else { g.beginPath(); g.ellipse(x, y, (f - 0.8) * 40, (f - 0.8) * 24, 0, 0, TAU); g.stroke(); } }
@@ -300,15 +330,28 @@ export class Renderer {
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
     for (const a of G.ants) if (on(a) && a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (a.type === 'wasp' ? 26 : 5), a.lair ? 60 : a.type === 'major' ? 34 : 22, a.hp / a.maxHp, a.team);
+    for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y))) { if (b.done < 1) { this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
     for (const c of G.colonies) if (on(c) && this.shown(c.x, c.y) && (c.hp < c.maxHp || ui.hover === c)) this.bar(c.x, c.y - 88, 110, c.hp / c.maxHp, c.id);
     if (this.rich) this.air(dt);
     if (this.fogOn) this.fog(dt);
     this.cheer(dt);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
-    if (ui.aim && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.25; oval(g, p.x, p.y, POWERS.rain.r, POWERS.rain.r, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, POWERS.rain.r, 0, TAU); g.stroke(); g.setLineDash([]); }
+    if (ui.plan) this.plans(ui.plan);
+    if (ui.aim === 'patrol' && ui.mouse) { const p = ui.mouse; g.strokeStyle = '#ffd23c'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); }
+    if (ui.aim === 'rain' && ui.mouse) { const p = ui.mouse; g.globalAlpha = 0.25; oval(g, p.x, p.y, POWERS.rain.r, POWERS.rain.r, '#a5e01f'); g.globalAlpha = 1; g.strokeStyle = '#d8ff3e'; g.lineWidth = 3; g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, POWERS.rain.r, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (ui.rally) { const p = ui.rally; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - 30); g.stroke(); g.fillStyle = '#3f7bff'; g.beginPath(); g.moveTo(p.x, p.y - 31); g.lineTo(p.x + 19, p.y - 24); g.lineTo(p.x, p.y - 16); g.fill(); }
     for (const p of this.pings) { p.t += dt; const q = p.t / 0.6; g.globalAlpha = max(0, 1 - q); g.strokeStyle = p.hostile ? '#ff2b14' : '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 7 + q * 24, 0, TAU); g.stroke(); } g.globalAlpha = 1; this.pings = this.pings.filter(p => p.t < 0.6);
     if (ui.box) { const b = ui.box; g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = 'rgba(255,255,255,.18)'; g.strokeStyle = '#fff'; g.lineWidth = 1.5; const x = min(b.x0, b.x1), y = min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), h = Math.abs(b.y1 - b.y0); g.fillRect(x, y, w, h); g.strokeRect(x, y, w, h); }
+  }
+  // Dashed lines show where selected fighters patrol.
+  routes(sel) {
+    const g = this.g, seen = []; g.strokeStyle = 'rgba(255,210,60,.85)'; g.lineWidth = 2.5; g.setLineDash([10, 8]);
+    for (const id of sel) { const o = this.game.byId.get(id)?.order; if (o?.kind !== 'patrol' || seen.some(p => Math.hypot(p.x - o.ends[1].x, p.y - o.ends[1].y) < 90)) continue; seen.push(o.ends[1]); g.beginPath(); g.moveTo(o.ends[0].x, o.ends[0].y); g.lineTo(o.ends[1].x, o.ends[1].y); g.stroke(); }
+    g.setLineDash([]);
+  }
+  // Where a wall or tower would go: green if it can, red if it can't.
+  plans(plan) {
+    const g = this.g; for (const p of plan.spots) { const col = p.ok ? '#b8f04a' : '#ff5a3c', R = BUILDS[plan.kind].r; g.globalAlpha = 0.35; oval(g, p.x, p.y, R, R, col); g.globalAlpha = 1; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.arc(p.x, p.y, R, 0, TAU); g.stroke(); if (plan.kind === 'tower') { g.setLineDash([12, 9]); g.beginPath(); g.arc(p.x, p.y, BUILDS.tower.range, 0, TAU); g.stroke(); g.setLineDash([]); } }
   }
   ant(type, team, x, y, a, f, flat) {
     const c = this.game.colonies[team], age = c.age, lv = type === 'spitter' ? c.chambers.acid : type === 'worker' ? 1 : c.chambers.den, g = this.g, s = BOX * 1.22 * (1 + age * 0.07); if (!flat) { g.save(); g.translate(x + 2.5, y + 4.5); g.rotate(a); oval(g, -1, 0, UNITS[type].r * 1.55, UNITS[type].r * 0.65, 'rgba(70,34,10,.36)'); g.restore(); }
@@ -362,6 +405,7 @@ export class Renderer {
     const g = cv.getContext('2d'), G = this.game, s = cv.width / WORLD.w; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(this.ground, 0, 0, cv.width, cv.height); g.setTransform(s, 0, 0, s, 0, 0);
     for (const f of G.foods) if (G.knows(PLAYER, f.x, f.y)) oval(g, f.x, f.y, 30, 30, { seeds: '#4c8a1c', berry: '#8a2f98', biscuit: '#fff0c4', carcass: '#5a4060', meat: '#e79a86', wasp: '#ffc21a' }[f.kind]);
     if (this.fogOn) g.drawImage(this.fogC, 0, 0, WORLD.w, WORLD.h);
+    for (const b of G.builds) if (!b.team || this.shown(b.x, b.y)) { g.fillStyle = b.team ? SKIN[1].dot : '#ffe27a'; const q = b.kind === 'tower' ? 26 : 15; g.fillRect(b.x - q, b.y - q, q * 2, q * 2); }
     for (const a of G.ants) if (!a.team || this.shown(a.x, a.y)) oval(g, a.x, a.y, a.lair ? 42 : 19, a.lair ? 42 : 19, a.type === 'wasp' ? '#ffc21a' : a.team === WILD ? '#4a3350' : a.team ? '#ff3b22' : '#fff');
     for (const c of G.colonies) if (!c.id || G.knows(PLAYER, c.x, c.y)) { oval(g, c.x, c.y, 74, 74, '#fff'); oval(g, c.x, c.y, 56, 56, SKIN[c.id].dot); }
     if (alarm && alarm.t > 0) { g.strokeStyle = '#ff2b14'; g.lineWidth = 24; g.beginPath(); g.arc(alarm.x, alarm.y, 60 + (alarm.t % 0.7) * 260, 0, TAU); g.stroke(); }

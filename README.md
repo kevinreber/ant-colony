@@ -23,6 +23,8 @@ npm run build      # pack everything into dist/ant-colony.html
 - Workers forage on their own. Loaded workers leave a scent trail that speeds up ants of their colony.
 - Food pays for eggs and for digging. A soldier den unlocks soldiers, and an acid pit unlocks spitters.
 - A colony grows through three ages: burrow, mound and great hill. Each toughens every ant and unlocks more.
+- Select ants to see what they can do. Workers build walls and towers. Fighters patrol, hold ground and use a special move: soldiers fly, spitters fire a bursting shot and majors slam.
+- Research runs beside digging: sharper bites, thicker shells, bigger loads and wings.
 - The queen has four powers on timers: rally scent, alarm call, quick hatch and acid rain.
 - Pick your rival: red ants, or slower and tougher termites.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.

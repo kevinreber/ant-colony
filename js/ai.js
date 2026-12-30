@@ -1,6 +1,6 @@
 // The rival colony. It plays by the player's rules through the same orders;
 // only LEVELS.gather in config.js bends them, and the menu says so.
-import { WORLD, UNITS, CHAMBERS, LEVELS } from './config.js';
+import { WORLD, UNITS, CHAMBERS, LEVELS, RESEARCH, BUILDS } from './config.js';
 
 export const FLANK = { x: 660, y: 420 };
 
@@ -8,7 +8,7 @@ export class RivalAI {
   constructor(game, team, level = 'normal') {
     Object.assign(this, { game, team, level: LEVELS[level], t: 0.5, wave: [], waveSize: LEVELS[level].wave, sent: 0, lane: team });
   }
-  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.fight(); this.queen(); } }
+  step(dt) { if ((this.t -= dt) <= 0) { this.t = this.level.think; this.grow(); this.study(); this.fight(); this.queen(); this.tricks(); } }
   save() { const { t, wave, waveSize, sent, lane } = this; return { t, wave, waveSize, sent, lane }; }
 
   // The next chamber worth digging, or null.
@@ -39,6 +39,30 @@ export class RivalAI {
       const type = workers + queued < want && !(this.threat() && c.chambers.den) ? 'worker' : c.age === 2 && majors * 5 < soldiers ? 'major' : c.chambers.acid && spitters * 2 < soldiers ? 'spitter' : 'soldier';
       if (g.hatch(me, type)) break;
     }
+  }
+  // Research and towers, paid for out of food to spare.
+  study() {
+    const g = this.game, me = this.team, c = g.colonies[me], r = c.research, spare = g.time > 420 ? 40 : 110;
+    if (!c.chambers.den || g.time < 170 || this.threat()) return;
+    const known = r.attack + r.armor + r.forage + r.wings;
+    if (!c.study && known < this.level.study) for (const k of ['attack', 'forage', 'armor', 'wings'].sort((a, b) => r[a] - r[b])) {
+      const d = RESEARCH[k]; if (r[k] < d.cost.length && d.age[r[k]] <= c.age) { if (c.food >= d.cost[r[k]] + spare) g.learn(me, k); break; }
+    }
+    const mine = g.builds.filter(b => b.team === me), towers = mine.filter(b => b.kind === 'tower').length, hands = g.ants.filter(a => a.team === me && a.type === 'worker' && a.order.kind === 'gather' && !a.carry).slice(0, 3).map(a => a.id);
+    if (hands.length < 3) return;
+    if (c.age > 0 && towers < this.level.towers && c.food >= BUILDS.tower.cost + spare) {
+      // Fan the towers out on the side that faces the other colony.
+      const an = Math.atan2(WORLD.h / 2 - c.y, WORLD.w / 2 - c.x) + [0.35, -0.45, 0.95, -1.05][towers % 4], at = d => ({ x: c.x + Math.cos(an) * d, y: c.y + Math.sin(an) * d });
+      for (const d of [200, 230, 170, 260]) if (!g.build(me, 'tower', [at(d)], hands)) return;
+    }
+    const hurt = mine.find(b => b.done < 1 || b.hp < b.maxHp * 0.7); if (hurt && !g.ants.some(a => a.team === me && a.order.kind === 'build')) g.command(me, hands, { buildId: hurt.id });
+  }
+  // Special moves in the thick of a fight.
+  tricks() {
+    if (this.level.study < 4) return; const g = this.game, me = this.team, on = g.ants.filter(a => a.team === me && a.ready <= g.time && (a.target || a.block || a.order.kind === 'attack'));
+    const of = t => on.filter(a => a.type === t).map(a => a.id);
+    if (g.colonies[me].research.wings) { const stuck = on.filter(a => a.type === 'soldier' && a.block).map(a => a.id); if (stuck.length) g.move(me, 'fly', stuck); }
+    if (of('spitter').length) g.move(me, 'burst', of('spitter')); if (of('major').length) g.move(me, 'slam', of('major'));
   }
   // Powers, used when they would matter.
   queen() {

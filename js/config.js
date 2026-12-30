@@ -46,6 +46,29 @@ export const POWERS = {
 };
 export const FRENZY = { speed: 1.35, dmg: 1.25 };
 
+// Things workers can build. Your own ants climb over them, and enemy workers slip past, but enemy fighters must break through.
+export const BUILDS = {
+  wall:  { name: 'Wall',  age: 0, cost: 12, time: 5,  hp: 300, r: 17, max: 48, does: 'Stops enemy fighters until they break it. Your own ants climb over' },
+  tower: { name: 'Tower', age: 1, cost: 90, time: 18, hp: 480, r: 23, max: 5, range: 190, dmg: 9, cd: 1.1, sight: 230, does: 'Spits acid at enemies that come near' },
+};
+export const BUILD = { gap: 29, fromFoe: 440, fromNest: 95, repair: 22 };
+
+// Studied one at a time, without keeping the diggers busy.
+export const RESEARCH = {
+  attack: { name: 'Sharper bites',  cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Fighters hit 10% harder', 'Fighters hit 20% harder', 'Fighters hit 30% harder'] },
+  armor:  { name: 'Thicker shells', cost: [80, 150, 240], time: [25, 35, 45], age: [0, 1, 2], does: ['Your ants take 8% less damage', 'Your ants take 16% less damage', 'Your ants take 24% less damage'] },
+  forage: { name: 'Bigger loads',   cost: [90, 180],      time: [25, 40],     age: [0, 1],    does: ['Workers carry one more piece each trip', 'Workers carry two more pieces each trip'] },
+  wings:  { name: 'Wings',          cost: [260],          time: [45],         age: [2],       does: ['Soldiers can fly over walls, rocks and water for a short time'] },
+};
+export const STUDY = { attack: 0.1, armor: 0.08 };
+
+// One special move for each kind of fighter, each ant on its own timer.
+export const MOVES = {
+  fly:   { name: 'Fly',        by: 'soldier', cool: 45, lasts: 10, speed: 1.7, research: 'wings', does: 'Soldiers fly over anything for 10 seconds, and only acid can hit them. They land to fight' },
+  burst: { name: 'Acid burst', by: 'spitter', cool: 18, r: 48, does: 'Each spitter\'s next shot splashes everyone near its target' },
+  slam:  { name: 'Slam',       by: 'major',   cool: 20, r: 80, dmg: 32, does: 'Majors hit every enemy around them and knock them back' },
+};
+
 // What sets each kind of colony apart. Numbers multiply the ones in UNITS and NEST.
 export const KINDS = {
   black:   { name: 'black ants', adj: 'black', hp: 1, speed: 1, cost: 1, nest: 1 },
@@ -71,12 +94,13 @@ export const FOODS = {
   carcass: { name: 'Spider carcass', amount: 300, r: 28 },
 };
 
+// towers and study: how many towers the rival builds and how many research levels it takes.
 // menu: shown when picking a single battle. The rest are steps used by the campaign.
 export const LEVELS = {
-  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [] },
-  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'] },
-  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'] },
-  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22, powers: ['alarm', 'frenzy'] },
-  tough:  { name: 'Tough',  gather: 1.05, firstWave: 210, wave: 7, grow: 7, think: 0.9, workers: 24, powers: ['alarm', 'frenzy'] },
-  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'] },
+  first:  { name: 'Gentle', gather: 0.55, firstWave: 330, wave: 2, grow: 2, think: 2, workers: 13, powers: [], towers: 0, study: 0 },
+  easy:   { name: 'Easy', menu: true,   gather: 0.7,  firstWave: 270, wave: 3, grow: 3, think: 1.6, workers: 16, powers: ['alarm'], towers: 1, study: 2 },
+  medium: { name: 'Medium', gather: 0.85, firstWave: 240, wave: 5, grow: 5, think: 1.2, workers: 19, powers: ['alarm'], towers: 1, study: 4 },
+  normal: { name: 'Normal', menu: true, gather: 1,    firstWave: 220, wave: 8, grow: 7, think: 1,   workers: 22, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
+  tough:  { name: 'Tough',  gather: 1.05, firstWave: 210, wave: 7, grow: 6, think: 0.9, workers: 24, powers: ['alarm', 'frenzy'], towers: 2, study: 4 },
+  hard:   { name: 'Hard', menu: true,   gather: 1.25, firstWave: 150, wave: 7, grow: 6, think: 0.6, workers: 28, powers: ['alarm', 'frenzy', 'brood', 'rain'], towers: 4, study: 9 },
 };

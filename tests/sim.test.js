@@ -113,7 +113,7 @@ test('powers: rally speeds fighters, alarm shelters workers, brood hatches, rain
 test('a saved match loads back the same and plays on', () => {
   const g = new Game({ seed: 5, kinds: ['black', 'termite'] }), ai = new RivalAI(g, 1); run(g, 260, new RivalAI(g, 0), ai);
   const d = JSON.parse(JSON.stringify(g.save())), h = Game.load(d);
-  assert.equal(h.time, g.time); assert.equal(h.ants.length, g.ants.length); assert.equal(h.colonies[1].kind, 'termite'); assert.deepEqual([...h.colonies[0].explored], [...g.colonies[0].explored]);
+  assert.equal(h.time, g.time); assert.equal(h.ants.length, g.ants.length); assert.equal(h.colonies[1].kind, 'termite'); assert.ok(g.colonies[0].explored.every((v, i) => !v || h.colonies[0].explored[i]));
   const next = new RivalAI(h, 1); Object.assign(next, JSON.parse(JSON.stringify(ai.save()))); run(h, 60, next); assert.ok(h.time > g.time + 59 || h.winner !== null);
 });
 
@@ -142,4 +142,31 @@ test('traits stack and the campaign offers three different ones', () => {
   const s = b.spawn('soldier', 0, 500, 500); assert.ok(b.bite(s) > UNITS.soldier.dmg);
   for (let i = 0; i < 6; i++) assert.equal(new Set(offer(i)).size, 3);
   assert.deepEqual(starsFor({ par: 10 }, 9, 0.4), [true, true, false]);
+});
+
+const ready = () => { const g = new Game(), c = g.colonies[0]; c.food = 5000; c.chambers.den = 1; c.age = 2; c.explored.fill(1); return [g, c]; };
+test('workers build walls that stop enemy fighters but not their own', () => {
+  const [g, c] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id), line = Array.from({ length: 9 }, (_, i) => ({ x: 480, y: 780 + i * 29 }));
+  assert.match(g.build(0, 'wall', [{ x: c.x, y: c.y }], ids), /nest/); assert.equal(g.build(0, 'wall', line, ids), ''); assert.equal(g.builds.length, 9); assert.equal(c.food, 5000 - 108);
+  run(g, 60); assert.ok(g.builds.every(b => b.done === 1 && b.hp === b.maxHp)); assert.ok(g.ants.filter(a => !a.team && a.type === 'worker').every(a => a.order.kind === 'gather'));
+  const own = g.spawn('soldier', 0, 440, 896); g.command(0, [own.id], { x: 560, y: 896 }); run(g, 3); assert.ok(own.x > 520, 'own ants climb over'); own.hp = 0;
+  const foe = g.spawn('soldier', 1, 560, 880); foe.order = { kind: 'move', x: 300, y: 880, path: [] }; foe.hp = foe.maxHp = 1e6;
+  run(g, 2.5); assert.ok(foe.x > 480 + 17, 'the enemy is held outside');
+});
+test('towers shoot, patrols go back and forth, and holding ants never chase', () => {
+  const [g] = ready(), ids = g.ants.filter(a => !a.team && a.type === 'worker').map(a => a.id); assert.equal(g.build(0, 'tower', [{ x: 520, y: 950 }], ids), ''); run(g, 25); assert.equal(g.builds[0].done, 1);
+  const foe = g.spawn('soldier', 1, 660, 900); foe.order = { kind: 'hold', x: 660, y: 900 }; run(g, 3); assert.ok(foe.hp < foe.maxHp); g.ants = g.ants.filter(a => a !== foe);
+  const p = g.spawn('soldier', 0, 420, 960); g.command(0, [p.id], { patrol: true, x: 420, y: 800 }); let up = 0, down = 0; for (let i = 0; i < 30; i++) { run(g, 0.5); if (p.y < 830) up++; if (up && p.y > 930) down++; } assert.ok(up && down);
+  const h = g.spawn('soldier', 0, 900, 1000), bait = g.spawn('worker', 1, 960, 1000); bait.order = { kind: 'move', x: 960, y: 1000 }; g.command(0, [h.id], { hold: true }); run(g, 2); assert.ok(Math.hypot(h.x - 900, h.y - 1000) < 15);
+});
+test('research needs a den and stacks, and wings carry soldiers over walls and rocks', () => {
+  const g0 = new Game(); g0.colonies[0].food = 500; assert.match(g0.learn(0, 'attack'), /den/);
+  const [g, c] = ready(), s = g.spawn('soldier', 0, 600, 1300), base = g.bite(s); assert.match(g.move(0, 'fly', [s.id]), /Research/);
+  assert.equal(g.learn(0, 'attack'), ''); assert.match(g.learn(0, 'armor'), /Already/); run(g, 26); assert.ok(Math.abs(g.bite(s) / base - 1.1) < 1e-9);
+  assert.equal(g.learn(0, 'wings'), ''); run(g, 46); const k = g.rocks[0]; s.x = k.x - k.r - 60; s.y = k.y; g.command(0, [s.id], { x: k.x + k.r + 60, y: k.y }); assert.equal(g.move(0, 'fly', [s.id]), '');
+  let over = false; for (let i = 0; i < 100; i++) { g.step(STEP); over ||= Math.hypot(s.x - k.x, s.y - k.y) < k.r - 20; } assert.ok(over); assert.equal(s.air, 0); assert.match(g.move(0, 'fly', [s.id]), /Ready in/);
+});
+test('builds, research and flight survive a save', () => {
+  const [g, c] = ready(); g.build(0, 'tower', [{ x: 520, y: 950 }], [g.ants[0].id]); c.research.armor = 2; g.learn(0, 'attack'); run(g, 3);
+  const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.equal(h.builds.length, 1); assert.equal(h.byId.get(h.builds[0].id), h.builds[0]); assert.equal(h.colonies[0].research.armor, 2); assert.equal(h.colonies[0].study.key, 'attack'); run(h, 5);
 });

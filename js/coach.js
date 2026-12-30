@@ -12,6 +12,7 @@ export const LESSONS = [
   { say: () => 'Select your army with this button.', at: '[data-sel=fighters]', done: (g, s) => s.army },
   { say: t => `${t ? 'Tap' : 'Click'} any open ground to march them there. They fight whatever they meet.`, done: (g, s) => s.orders > 0 },
   { say: () => 'Now grow your burrow into a mound. Every ant gets tougher, and new chambers open.', at: '#grow', done: g => g.colonies[PLAYER].age > 0 || g.colonies[PLAYER].dig?.key === 'age' },
+  { say: () => 'Open Research and pick sharper bites. Research helps every ant, and it runs while you dig.', at: () => (document.getElementById('research').hidden ? '[data-tab=research]' : '[data-learn=attack]'), done: g => !!g.colonies[PLAYER].study || Object.values(g.colonies[PLAYER].research).some(Boolean) },
   { say: () => 'The red nest is in the far corner. Raise ten or more fighters, then march there. You can use the map.', at: '#mini', done: g => g.knows(PLAYER, g.colonies[RIVAL].x, g.colonies[RIVAL].y) },
   { say: t => `There it is. ${t ? 'Tap' : 'Click'} the nest itself to attack it, and use rally scent when the fight starts.`, at: '[data-power=frenzy]', done: g => g.colonies[RIVAL].hp < g.colonies[RIVAL].maxHp * 0.7 },
 ];
@@ -26,11 +27,11 @@ export class Coach {
     if (!this.on) return;
     while (LESSONS[this.step]?.done(game, this.seen)) { this.step++; this.seen.orders = 0; }
     const l = LESSONS[this.step]; if (!l) { this.stop(); return; }
-    const el = l.at ? document.querySelector(l.at) : null, text = l.say(touch), p = this.box.firstElementChild;
+    const el = l.at ? document.querySelector(typeof l.at === 'function' ? l.at() : l.at) : null, text = l.say(touch), p = this.box.firstElementChild;
     this.light(el); if (p.textContent !== text) p.textContent = text;
     this.box.hidden = false;
     const w = this.box.offsetWidth, h = this.box.offsetHeight, r = el?.getBoundingClientRect(), mid = r ? r.left + r.width / 2 : innerWidth / 2;
-    const nest = document.getElementById('nest').getBoundingClientRect().top, squad = document.getElementById('squad').offsetHeight;
+    const nest = document.getElementById('nest').getBoundingClientRect().top, squad = document.getElementById('squad').offsetHeight + (document.getElementById('acts').offsetHeight || 0);
     const x = Math.max(8, Math.min(innerWidth - w - 8, mid - w / 2));
     this.box.classList.toggle('free', !r); this.box.style.left = `${x}px`; this.box.style.top = `${r ? Math.max(8, (r.top >= nest ? nest - squad - 14 : r.top) - h - 18) : innerWidth < 600 ? 56 : 118}px`; this.box.style.setProperty('--tip', `${mid - x}px`);
   }
