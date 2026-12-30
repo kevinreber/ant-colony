@@ -206,3 +206,5 @@ kbd{border-radius:3px;font-size:12px;color:var(--dim);background:rgba(255,240,21
 @media(max-width:860px){#picked button{width:auto;height:28px;padding:0 8px;font-size:13px}#picked kbd,#bands kbd{display:inline}#acts #picked b{display:inline}#picked [data-save] kbd{display:none}#acts>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;pointer-events:auto}#acts button{flex:none}#bands{flex-basis:auto}#squad{row-gap:5px}}
 #tunes{display:grid;place-items:center;padding:0 9px}#tunes svg{width:22px;height:22px}#tunes[aria-pressed=true] .cut{display:none}#tunes[aria-pressed=false]{color:var(--dim)}@media(max-width:860px){#tunes{display:none}}
 @media(max-width:1240px){#leafrate{display:none}}
+
+.fields svg{width:44px;height:44px;justify-self:center}

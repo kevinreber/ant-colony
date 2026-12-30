@@ -40,6 +40,20 @@ export const SOUNDS = {
   acid: [['air', 'highpass', 3000, 5200, 0, 0.8, 0.14, 1], ['tone', 'sine', 260, 90, 0, 0.09, 0.24]],
   dig: [0, 0.12, 0.24].map(t => ['air', 'bandpass', 900, 500, t, 0.09, 0.34, 1]),
   thud: [['tone', 'sine', 110, 36, 0, 0.35, 0.7], ['air', 'lowpass', 600, 120, 0, 0.25, 0.6, 1]],
+  // bug spray and the mower
+  hiss: [['air', 'highpass', 3200, 4600, 0, 1.5, 0.12, 1], ['tone', 'square', 700, 900, 0, 0.04, 0.05]],
+  engine: [['tone', 'sawtooth', 38, 82, 0, 1.6, 0.16, 24, 14], ['air', 'lowpass', 300, 700, 0, 1.7, 0.4, 1], ['tone', 'sawtooth', 41, 88, 0.2, 1.4, 0.12, 27, 14]],
+  // the moon
+  crackle: [0, 0.14, 0.23, 0.5, 0.62, 0.9, 1.1, 1.25].map((t, i) => ['air', 'highpass', 2600 + (i * 700) % 1900, 2000, t, 0.03, 0.4, 1]),
+  sparks: [['tone', 'sawtooth', 110, 96, 0, 1.6, 0.1, 60, 60], ['air', 'highpass', 3000, 2200, 0, 0.3, 0.3, 1], ['air', 'bandpass', 2400, 1600, 0.2, 1.4, 0.1, 3]],
+  zap: [['tone', 'sawtooth', 900, 120, 0, 0.14, 0.16], ['air', 'highpass', 3500, 1500, 0, 0.12, 0.4, 1]],
+  aim: [['tone', 'square', 880, 880, 0, 0.06, 0.05], ['tone', 'square', 880, 880, 0.32, 0.06, 0.05], ['tone', 'square', 1180, 1180, 0.64, 0.05, 0.06], ['tone', 'square', 1180, 1180, 0.82, 0.05, 0.06]],
+  laser: [['tone', 'sawtooth', 1500, 260, 0, 0.62, 0.12, 40, 60], ['tone', 'sine', 750, 130, 0, 0.6, 0.2]],
+  blink: [['tone', 'sine', 300, 1900, 0, 0.16, 0.14], ['tone', 'sine', 1700, 420, 0.14, 0.24, 0.12, 24, 90]],
+  saucer: [['tone', 'sine', 420, 640, 0, 2.6, 0.12, 5, 90], ['tone', 'triangle', 212, 322, 0, 2.6, 0.1, 5, 45]],
+  beamed: [['tone', 'sine', 400, 2200, 0, 0.7, 0.14, 14, 70], ['tone', 'sine', 600, 3000, 0.1, 0.6, 0.07, 14, 90]],
+  meteor: [['tone', 'sine', 90, 30, 0, 0.7, 0.7], ['air', 'lowpass', 1400, 120, 0, 0.9, 0.8, 1]],
+  whistle: [['tone', 'sine', 2100, 520, 0, 1.5, 0.08], ['air', 'bandpass', 2600, 700, 0, 1.6, 0.16, 2]],
   // weather
   thunder: [['air', 'lowpass', 900, 90, 0, 2.6, 1, 1], ['tone', 'sine', 62, 34, 0, 1.6, 0.3]],
   gust: [['air', 'bandpass', 320, 820, 0, 1.3, 0.5, 2], ['air', 'bandpass', 820, 260, 1.1, 1.6, 0.5, 2]],
@@ -49,8 +63,8 @@ export const SOUNDS = {
 const BOOST = { cry: 1.5, dive: 2.2, leap: 1.8, clap: 1.8, snow: 2.4, gust: 1.8, fire: 1.4, surge: 1.6, skitter: 1.6, web: 1.6, dig: 1.6, twig: 1.8, puff: 1.6, acid: 1.4, powder: 1.4 };
 // What each event of a match sounds like. Events that aren't here have sounds of their own in audio.js, or none.
 const EVENTS = {
-  bird: 'dive', stomp: 'step', snowball: 'snow', burst: 'erupt', hiss: 'gas', inhale: 'fire', bubble: 'bubble', surge: 'surge', ripple: 'ripple', plunge: 'leap', croak: 'croak', lick: 'lick', hop: 'hop', powder: 'powder', web: 'web', pounce: 'pounce', twig: 'twig', spores: 'puff', acid: 'acid', burrow: 'dig', slam: 'thud',
-  snap: e => (e.what === 'hole' ? 'leap' : 'clap'), trouble: e => ({ bird: 'cry', glass: 'burn', steps: 'step', snow: 'gust', burst: 'rumble' })[e.what], centipede: 'skitter', wasps: 'swarm', bombed: 'drone', rumble: 'rumble', night: 'owl', dawn: 'song',
+  bird: 'dive', stomp: 'step', snowball: 'snow', burst: 'erupt', meteor: 'meteor', crackle: 'crackle', sparks: 'sparks', zap: 'zap', aim: 'aim', laser: 'laser', blink: 'blink', beamed: 'beamed', hiss: 'gas', inhale: 'fire', bubble: 'bubble', surge: 'surge', ripple: 'ripple', plunge: 'leap', croak: 'croak', lick: 'lick', hop: 'hop', powder: 'powder', web: 'web', pounce: 'pounce', twig: 'twig', spores: 'puff', acid: 'acid', burrow: 'dig', slam: 'thud',
+  snap: e => (e.what === 'hole' ? 'leap' : 'clap'), trouble: e => ({ bird: 'cry', glass: 'burn', steps: 'step', snow: 'gust', burst: 'rumble', spray: 'hiss', mower: 'engine', ufo: 'saucer', meteor: 'whistle' })[e.what], centipede: 'skitter', wasps: 'swarm', bombed: 'drone', rumble: 'rumble', night: 'owl', dawn: 'song',
 };
 // Heard wherever you are looking, because they concern the whole map or warn of something.
 const FAR = new Set(['trouble', 'centipede', 'wasps', 'bombed', 'rumble', 'night', 'dawn']);
@@ -61,7 +75,9 @@ export const carries = e => FAR.has(e.kind);
 export const LOOPS = {
   stream: { type: 'bandpass', cut: 750, q: 0.6, loud: 0.11, wobble: [0.7, 260] }, rain: { type: 'highpass', cut: 1500, q: 0.4, loud: 0.05, wobble: [0.2, 200] },
   wind: { type: 'bandpass', cut: 420, q: 2.4, loud: 0.17, wobble: [0.13, 210] }, lava: { type: 'lowpass', cut: 170, q: 3, loud: 0.42, wobble: [0.4, 60] },
-  burning: { type: 'highpass', cut: 4600, q: 0.6, loud: 0.05, wobble: [7, 700] }, wings: { hum: [148, 157], type: 'lowpass', cut: 900, q: 1, loud: 0.045, wobble: [21, 300] },
+  burning: { type: 'highpass', cut: 4600, q: 0.6, loud: 0.05, wobble: [7, 700] }, wings: { hum: [118, 123], type: 'lowpass', cut: 420, q: 0.7, loud: 0.02, wobble: [0.5, 90] },
+  mower: { hum: [62, 65.5, 124], type: 'lowpass', cut: 520, q: 1, loud: 0.085, wobble: [13, 160] }, spray: { type: 'highpass', cut: 3400, q: 0.5, loud: 0.05, wobble: [0.8, 300] },
+  saucer: { hum: [220, 277, 331], type: 'bandpass', cut: 520, q: 1.5, loud: 0.05, wobble: [3.2, 260] },
   crickets: { type: 'bandpass', cut: 4300, q: 22, loud: 0.5, wobble: [0, 0], chirp: true },
 };
 

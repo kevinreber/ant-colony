@@ -30,6 +30,9 @@ export const UNITS = {
   mantis:  { name: 'Mantis',  hp: 1000, dmg: 42, cd: 1.3, range: 30, speed: 42, r: 26, sight: 0,   aggro: 170, cost: 0,  hatch: 0, armor: 0.8, turn: 1.7 },
   centipede: { name: 'Centipede', hp: 800, dmg: 20, cd: 0.65, range: 9, speed: 50, r: 19, sight: 0, aggro: 105, cost: 0, hatch: 0, armor: 0.7 },
   frog:    { name: 'Frog',    hp: 620, dmg: 0, cd: 1, range: 6, speed: 60, r: 22, sight: 0, aggro: 0, cost: 0, hatch: 0, armor: 0.9 },
+  robot:   { name: 'Robot',   hp: 620, dmg: 0, cd: 1, range: 6, speed: 50, r: 24, sight: 0, aggro: 215, cost: 0, hatch: 0, armor: 0.7 },
+  xeno:    { name: 'Alien bug', hp: 240, dmg: 14, cd: 0.9, range: 8, speed: 66, r: 19, sight: 0, aggro: 125, cost: 0, hatch: 0, armor: 0.75 },
+  alien:   { name: 'Alien',   hp: 880, dmg: 34, cd: 1.1, range: 22, speed: 50, r: 27, sight: 0, aggro: 170, cost: 0, hatch: 0, armor: 0.8 },
   dragon:  { name: 'Fire dragonfly', hp: 340, dmg: 0, cd: 1, range: 6, speed: 104, r: 19, sight: 0, aggro: 190, cost: 0, hatch: 0, armor: 0.75, flies: true },
   wasp:    { name: 'Wasp',    hp: 45,  dmg: 6,  cd: 1.1,   range: 6,   speed: 95, r: 15, sight: 0,  aggro: 420, cost: 0,  hatch: 0, armor: 0.6, flies: true },
 };
@@ -145,6 +148,9 @@ export const GUARD = {
   centipede: { drop: 'feast' },
   frog: { near: 140, chase: 160, drop: 'frog' },
   dragon: { near: 175, chase: 290, drop: 'dragon' },
+  robot: { near: 215, chase: 300, drop: 'cell' },
+  xeno: { near: 140, chase: 220, drop: 'xeno' },
+  alien: { near: 220, chase: 290, drop: 'alien' },
 };
 
 // Outposts: hold the ground beside one alone for a few seconds and it feeds your colony until someone takes it.
@@ -185,6 +191,17 @@ export const LEAPER = { first: 95, every: 13, spread: 5, warn: 1.7, air: 1.35, n
 // FROG: sits on the bank and flicks its tongue at one bug within reach, then swallows. It hops along the bank now and then, and when it is hurt.
 export const FISH = { first: 70, every: 14, spread: 5, warn: 1.4, air: 1.1, bank: 52, out: 34, bite: 75, r: 26, most: 1 };
 export const FROG = { reach: 130, wind: 0.75, lick: 0.45, rest: 7, miss: 2, dmg: 90, stay: 20, spread: 8, flee: 6, hop: 0.6 };
+// SPRAY: a can of bug spray crosses the patch along a marked lane, and the clouds it leaves hang around. MOWER: runs from edge to edge along a marked strip.
+export const SPRAY = { speed: 115, r: 78, step: 52, hangs: 6.5, dps: 9, sick: 2.5 };
+export const MOWER = { speed: 270, half: 62, long: 52, dps: 340, step: 48, shows: 45 };
+// The moon. speed: how much faster everyone walks. FENCE: poles that rest, crackle as a warning, then spark. again: how soon the same ant can be zapped twice.
+// BEAM: a robot shows a red line, then fires along it. BLINK: aliens vanish and turn up beside their prey. UFO: whoever stays in its light too long is gone.
+export const MOON = { speed: 1.12 };
+export const FENCE = { half: 75, pole: 13, every: 11, warn: 1.6, on: 3.4, near: 13, dmg: 26, daze: 0.7, fling: 30, again: 1.3 };
+export const BEAM = { wind: 1.15, set: 0.3, lasts: 0.7, rest: 3.8, reach: 270, wide: 11, dps: 62, hover: 150 };
+export const BLINK = { wind: 0.45, min: 70, max: 235, rest: { xeno: 6, alien: 8 } };
+export const UFO = { lasts: 24, r: 44, speed: 47, lift: 1.3, gap: 1.6, most: 5, crowd: 90 };
+export const METEOR = { count: 10, gap: 1.8, r: 56, lead: 2.5, dmg: 75, shows: 5 };
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
 // Food and leaves that float down each stream, in mirrored pairs. They catch on the stony crossings for a while, then drift on.
 export const DRIFT = { first: 40, every: 42, speed: 25, snag: 13, amount: { seeds: 70, berry: 90, raft: 90 } };
@@ -200,6 +217,8 @@ export const SETTLE = {
   hole: { home: 420, r: 34, gap: 50, food: 95, post: 165, apart: 170 },
   pit: { home: 420, r: 72, gap: 6, food: 82, post: 180, apart: 200 },
   gas: { home: 460, r: 40, gap: 12, food: 75, post: 200, apart: 220 },
+  fence: { home: 450, r: 88, gap: 45, food: 110, post: 165, apart: 200, road: 105, up: true },
+  robot: { home: 600, r: 40, gap: 25, food: 130, post: 200, apart: 230, up: true },
   frog: { home: 490, r: 24, gap: 8, food: 125, post: 190, apart: 190 },
   dragon: { home: 620, r: 40, gap: 0, food: 150, post: 200, apart: 260, up: true },
 };
@@ -230,6 +249,12 @@ export const FOODS = {
   feast:   { name: 'Dead centipede', amount: 480, r: 34 },
   mantis:  { name: 'Dead mantis', amount: 560, r: 34 },
   dragon:  { name: 'Dead dragonfly', amount: 340, r: 28, dot: '#ff7a2c' },
+  cheese:  { name: 'Moon cheese', amount: 800, r: 42 },
+  jelly:   { name: 'Star jelly', amount: 170, r: 26, rich: 3, dot: '#7dffd0' },
+  astro:   { name: 'Astronaut ice cream', amount: 380, r: 32, rich: 1.5, dot: '#ffc4dc' },
+  cell:    { name: 'Power cell', amount: 380, r: 26, dot: '#6dff8a' },
+  xeno:    { name: 'Dead alien bug', amount: 170, r: 24 },
+  alien:   { name: 'Dead alien', amount: 560, r: 34 },
   frog:    { name: 'Dead frog', amount: 420, r: 30 },
   carcass: { name: 'Dead spider', amount: 300, r: 28 },
 };

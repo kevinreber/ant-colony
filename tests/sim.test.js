@@ -228,11 +228,11 @@ test('creatures and hazards settle somewhere new each match, in fair pairs, clea
     if (M.calm) continue; const seen = new Set(); let stuck = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const g = new Game({ map, seed }), d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), wild = g.ants.filter(a => a.lair), note = `${map} ${seed}`; stuck += g.stuck || 0;
-      const things = [...wild.map(a => ({ ...a.lair, type: a.type, r: 0 })), ...g.snaps().map(k => ({ ...k, type: 'snap' })), ...g.vents.map(v => ({ ...v, type: 'gas', r: 0 }))]; for (const t of things) seen.add(`${t.type} ${Math.round(t.x)}`);
+      const things = [...wild.map(a => ({ ...a.lair, type: a.type, r: 0 })), ...g.snaps().map(k => ({ ...k, type: 'snap' })), ...g.vents.map(v => ({ ...v, type: 'gas', r: 0 })), ...g.fences.map(v => ({ ...v, type: 'fence', r: 0 }))]; for (const t of things) seen.add(`${t.type} ${Math.round(t.x)}`);
       assert.equal(wild.filter(a => a.type === 'antlion').length, 2 * (M.pit || []).length); assert.equal(g.snaps().length, 2 * (M.snap || []).length); assert.equal(g.vents.length, 2 * (M.gas || []).length); assert.equal(g.posts.length, 2, note);
       for (const t of things) {
         assert.ok(g.colonies.every(c => d(c, t) > 400), `${note}: ${t.type} near a nest`); assert.notEqual(g.land(t), 2, `${note}: ${t.type} in a stream`);
-        if (!['spider', 'mantis'].includes(t.type)) assert.ok(things.some(q => q.type === t.type && Math.abs(q.x + t.x - 2400) + Math.abs(q.y + t.y - 1600) < 1), `${note}: ${t.type} has no twin`); else assert.ok(Math.abs(d(t, g.colonies[0]) - d(t, g.colonies[1])) < 240, note);
+        if (!['spider', 'mantis', 'alien'].includes(t.type)) assert.ok(things.some(q => q.type === t.type && Math.abs(q.x + t.x - 2400) + Math.abs(q.y + t.y - 1600) < 1), `${note}: ${t.type} has no twin`); else assert.ok(Math.abs(d(t, g.colonies[0]) - d(t, g.colonies[1])) < 240, note);
         if (t.type === 'antlion') assert.ok(g.foods.every(f => d(f, t) > 96) && g.rocks.every(k => d(k, t) > k.r + 74), `${note}: a pit is too close to something`);
         if (t.type === 'snap') assert.ok(g.foods.every(f => d(f, t) > t.r + f.r) && g.posts.every(p => d(p, t) > t.r + 60), `${note}: a trap covers food or a farm`);
       }
@@ -347,13 +347,29 @@ test('trouble strikes only the middle ground, hurts both sides and spares nests 
     g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); const lot = [];
     for (const [x, y, team] of [[900, 420, 0], [1500, 1180, 1], [1000, 700, 0], [1400, 900, 1], [1100, 1000, 0], [1300, 600, 1]]) for (let i = 0; i < 9; i++) { const a = g.spawn('soldier', team, x + i % 3 * 22, y + Math.floor(i / 3) * 22); a.order = { kind: 'hold', x: a.x, y: a.y }; a.hp = a.maxHp = 1e5; lot.push(a); }
     const low = lot[0]; low.order = { kind: 'dug', x: low.x, y: low.y, at: -9 }; g.raidT = g.crawlAt = g.wetAt = 1e9; const nests = g.colonies.map(c => c.hp);
-    g.time = 90; g.troubleAt = 0; const hurt = new Set(); let seen = 0, stray = 0; for (let i = 0; i < 40 * 30; i++) { g.step(STEP); if (g.trouble?.kind === 'glass' && !g.exposed(g.trouble)) stray++; for (const a of lot) if (a.hp < 1e5) hurt.add(a.id); for (const m of g.marks) { seen++; if (!g.exposed(m)) stray++; } if (g.trouble) seen++; }
+    g.time = 90; g.troubleAt = 0; const hurt = new Set(); let seen = 0, stray = 0; for (let i = 0; i < 40 * 30; i++) { g.step(STEP); if (g.trouble?.kind === 'glass' && !g.exposed(g.trouble)) stray++; for (const a of lot) if (a.hp < 1e5) hurt.add(a.id); for (const m of g.marks) { seen++; if (m.kind === 'mown' ? g.colonies.some(c => Math.hypot(c.x - m.x, c.y - m.y) < 600) : !g.exposed(m)) stray++; } if (g.trouble) seen++; }
     assert.ok(seen > 0 && stray === 0, map); assert.equal(g.trouble, null, `${map}: it ends`); assert.ok(g.troubleAt > g.time); assert.deepEqual(g.colonies.map(c => c.hp), nests);
     assert.ok(hurt.size > 1, `${map}: ants are hurt`); assert.equal(low.hp, 1e5, map);
   }
 });
+test('bug spray and the mower follow the lane they showed', () => {
+  for (const [map, kind] of [['patch', 'spray'], ['lawn', 'mower']]) for (let seed = 1; seed < 12; seed++) {
+    const g = new Game({ map, seed }); g.ants = []; g.colonies.forEach(c => { c.gather = 0; }); g.raidT = g.crawlAt = g.wetAt = 1e9; g.time = 90; g.startTrouble(kind); const T = g.trouble, at = (l, s) => ({ x: T.a0.x + Math.cos(T.a) * l - Math.sin(T.a) * s, y: T.a0.y + Math.sin(T.a) * l + Math.cos(T.a) * s });
+    const n = Math.hypot(T.b0.x - T.a0.x, T.b0.y - T.a0.y), put = q => { const a = g.spawn('worker', 0, q.x, q.y); a.order = { kind: 'dug', x: q.x, y: q.y, at: 1e9 }; a.order = { kind: 'hold', x: q.x, y: q.y }; return a; }; assert.ok(n > 500, `${map} ${seed} ${n}`);
+    const inn = put(at(n / 2, 0)), out = put(at(n / 2, 190)), far = put(at(n / 2, -190)); for (const a of [inn, out, far]) { a.nap = 1e9; }
+    let soon = 0; for (let i = 0; i < 30 * 4.5; i++) g.step(STEP); soon = inn.hp; assert.equal(soon, inn.maxHp); run(g, 25); assert.ok(inn.hp < inn.maxHp, `${map} ${seed}`); assert.equal(out.hp, out.maxHp); assert.equal(far.hp, far.maxHp); assert.equal(g.trouble, null);
+  }
+});
+test('on the moon poles spark, robots fire along a line, aliens blink and the saucer takes only those who stay', () => {
+  const moon = () => { const g = new Game({ map: 'moon', seed: 3 }); g.troubleAt = 1e9; g.colonies.forEach(c => { c.gather = 0; }); return g; };
+  let g = moon(); assert.equal(g.fences.length, 4); assert.equal(g.rocks.filter(k => k.kind === 'pole').length, 8); g.ants = []; const f = g.fences[0], w = g.spawn('worker', 0, f.x, f.y); w.nap = 1e9; w.order = { kind: 'hold', x: f.x, y: f.y };
+  while (g.sparks(f) < 2) { assert.equal(w.hp, w.maxHp); g.step(STEP); } run(g, 0.2); assert.ok(w.hp < w.maxHp); assert.ok(g.guarded(f)); const s = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.deepEqual(s.fences, JSON.parse(JSON.stringify(g.fences)));
+  g = moon(); const r = g.ants.find(a => a.type === 'robot'); g.ants = [r]; const v = g.spawn('soldier', 0, r.x + 150, r.y); v.nap = 1e9; let aimed = 0; for (let i = 0; i < 30 * 6; i++) { g.step(STEP); v.nap = 1e9; if (r.beam && !r.beam.shot) { aimed++; r.beam.was ??= v.hp; assert.equal(v.hp, r.beam.was); } } assert.ok(aimed > 20 && v.hp < v.maxHp);
+  g = moon(); const x = g.ants.find(a => a.type === 'xeno'); g.ants = [x]; const p = g.spawn('soldier', 0, x.x + 115, x.y); p.order = { kind: 'hold', x: p.x, y: p.y }; x.target = p; let hop = 0; for (let i = 0; i < 60; i++) { const ox = x.x; g.step(STEP); if (Math.abs(x.x - ox) > 60) hop++; } assert.equal(hop, 1);
+  g = moon(); g.ants = []; const stay = g.spawn('soldier', 0, 1200, 800); stay.nap = 1e9; g.startTrouble('ufo'); Object.assign(g.trouble, { x: 1200, y: 800 }); run(g, 9); assert.ok(stay.hp <= 0); assert.equal(g.trouble.took, 1);
+});
 test('the rival steps out from under a shadow, and trouble survives a save', () => {
-  const g = new Game({ map: 'stump' }); g.ants = []; const s = g.spawn('soldier', 1, 1000, 500), ai = new RivalAI(g, 1); s.order = { kind: 'guard', x: 1000, y: 500 }; g.troubleAt = 1e9;
+  const g = new Game({ map: 'pond' }); g.ants = []; const s = g.spawn('soldier', 1, 1000, 500), ai = new RivalAI(g, 1); s.order = { kind: 'guard', x: 1000, y: 500 }; g.troubleAt = 1e9;
   g.marks = [{ kind: 'stomp', x: 1010, y: 500, r: 72, from: 0, at: 2.3, until: 6, a: 0, foot: 1 }]; assert.ok(g.peril(s)); run(g, 2.6, ai); assert.equal(s.hp, s.maxHp);
   g.troubleAt = 0; run(g, 7); assert.ok(g.trouble); const h = Game.load(JSON.parse(JSON.stringify(g.save()))); assert.deepEqual(h.marks, JSON.parse(JSON.stringify(g.marks))); run(h, 5);
   const old = JSON.parse(JSON.stringify(g.save())); delete old.trouble; delete old.troubleAt; delete old.marks; const o = Game.load(old); assert.equal(o.trouble, null); assert.ok(o.troubleAt > o.time); run(o, 3);

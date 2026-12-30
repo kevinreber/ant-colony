@@ -7,6 +7,7 @@ export const TUNES = {
   menu:   { root: 50, tempo: 76, scale: [0, 2, 4, 7, 9], chords: [[0, 4, 7], [9, 12, 16], [5, 9, 12], [7, 11, 14]], seed: 11, busy: 0.62 },
   garden: { root: 48, tempo: 84, scale: [0, 2, 4, 7, 9], chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12], [0, 4, 7], [4, 7, 11], [5, 9, 12], [7, 11, 14]], seed: 4, busy: 0.5 },
   ice:    { root: 52, tempo: 66, scale: [0, 2, 3, 7, 10], chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], seed: 23, busy: 0.4, bell: true },
+  moon:   { root: 47, tempo: 62, scale: [0, 2, 4, 6, 9, 11], chords: [[0, 4, 7], [2, 6, 9], [0, 7, 11], [9, 14, 18]], seed: 47, busy: 0.42, bell: true },
   lava:   { root: 45, tempo: 78, scale: [0, 3, 5, 7, 10], chords: [[0, 3, 7], [0, 3, 7], [8, 12, 15], [7, 10, 14]], seed: 31, busy: 0.36, drums: true },
 };
 const hz = m => 440 * 2 ** ((m - 69) / 12), BAR = 8; // eighth notes in a bar

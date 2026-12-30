@@ -16,7 +16,7 @@ const view = new Renderer(cv), ui = { selected: new Set(), box: null, hover: nul
 let game, ais, mode = 'menu', match = { level: 'normal', foe: 'red' }, paused = false, speed = 1, muted = false, alarm = { t: 0 }, groups = {}, endT = 0;
 const coach = new Coach($('coach'));
 const keys = new Set(), HOT = { z: 'worker', x: 'soldier', c: 'spitter', v: 'major' }, CAST = { t: 'frenzy', y: 'alarm', u: 'brood', i: 'rain' };
-let own = 'black', foe = 'red', field = 'meadow';
+let own = 'black', foe = 'red', field = 'meadow', zapAt = 0;
 const rival = () => KINDS[game.colonies[RIVAL].kind], SAVE = 'ants-match-4';
 let autoRich = true;
 view.bars = false; try { view.bars = localStorage.getItem('ants-bars') === 'all'; } catch { /* storage may be blocked */ }
@@ -25,7 +25,7 @@ try { const g = localStorage.getItem('ants-graphics'); if (g) { autoRich = false
 // ---------- matches ----------
 // what: { level, foe } for a single battle, or { garden } for a step of the campaign.
 function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
-  mode = kind; match = what; paused = false; endT = 0; groups = saved?.groups || {}; alarm = { t: 0 }; ui.selected.clear(); $('banner').hidden = true; ui.box = null; ui.hover = null; ui.aim = false; ui.plan = null;
+  mode = kind; match = what; paused = false; endT = zapAt = 0; groups = saved?.groups || {}; alarm = { t: 0 }; ui.selected.clear(); $('banner').hidden = true; ui.box = null; ui.hover = null; ui.aim = false; ui.plan = null;
   coach.stop(); hideTip(); toast('');
   const demo = kind === 'menu', G = GARDENS[what.garden]; if (G) { match.level = G.level; match.foe = G.foe; }
   const lv = LEVELS[match.level];
@@ -49,7 +49,7 @@ if (!TEAMS[tint.mine] || !TEAMS[tint.theirs] || tint.mine === tint.theirs) Objec
 let campaign = { ...fresh(), ...store.get('ants-campaign') };
 // The match is saved as you play, so a reload or an update never loses it.
 function keep() { if (mode === 'play' && game.winner === null) store.set(SAVE, { match, game: game.save(), ai: ais[0].save(), coach: coach.step, groups }); }
-function kept() { const s = store.get(SAVE); return s && s.match && LEVELS[s.match.level] && s.game.ants.length ? s : null; }
+function kept() { const s = store.get(SAVE); return s && s.match && LEVELS[s.match.level] && s.game.ants.length && MAPS[s.game.map] && (!GARDENS[s.match.garden] || GARDENS[s.match.garden].map === s.game.map) ? s : null; }
 
 // ---------- menus ----------
 const LOGO = '<svg aria-hidden="true" viewBox="0 0 64 64"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3cd76"/><stop offset="1" stop-color="#d29a35"/></linearGradient></defs><rect width="64" height="64" rx="12" fill="url(#lg)"/><g transform="translate(32 32) scale(.86) translate(-32 -32.500)"><g fill="none" stroke="#21160d" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="3.6" d="M27 31L15 24L11 13M27 34.500L12 35L6 42M27.500 38L16 46L13 56M37 31L49 24L53 13M37 34.500L52 35L58 42M36.500 38L48 46L51 56"/><path stroke-width="4" d="M27.500 14Q21.500 8 28.500 4M36.500 14Q42.500 8 35.500 4"/></g><g fill="#21160d"><path d="M32 11.500c6 0 9 3.600 8.300 8.200C39.600 24.300 36 27 32 27s-7.600-2.700-8.300-7.300C23 15.100 26 11.500 32 11.500z"/><ellipse cx="32" cy="33.500" rx="5.600" ry="7"/><path d="M32 40c6.500 0 9.500 5 9 10.500C40.400 56.500 36.500 61 32 61s-8.400-4.500-9-10.500C22.500 45 25.500 40 32 40z"/></g><path d="M24.500 49.500q7.500 3.500 15 0" fill="none" stroke="#e8bb57" stroke-width="2.400" stroke-linecap="round"/></g></svg>'; // the same drawing as img/logo.svg
@@ -68,10 +68,10 @@ const sides = () => `<div class="sides"><div><h2>You</h2>${kinds('own', own)}</d
 // Two colonies of the same kind always wear team colours, or nobody could tell them apart.
 const twins = () => (mode === 'play' ? game.colonies[PLAYER].kind === game.colonies[RIVAL].kind : own === foe);
 const wear = () => (tint.on || twins() ? [tint.mine, tint.theirs] : null);
-const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}</div>`;
+const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="132" height="132"></canvas>${name}</button>`).join('')}<button data-lucky><svg aria-hidden="true" viewBox="0 0 44 44"><rect x="8" y="8" width="28" height="28" rx="6" fill="#d9a441"/><g fill="#2b170c"><circle cx="15" cy="15" r="3"/><circle cx="29" cy="15" r="3"/><circle cx="22" cy="22" r="3"/><circle cx="15" cy="29" r="3"/><circle cx="29" cy="29" r="3"/></g></svg>Surprise me</button></div>`;
 // The chosen map in full, with what to expect there.
-const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts' };
-function risks(k) { const M = MAPS[k]; return [M.gas && 'Poison gas', M.dragon && 'Fire dragonflies', M.leapers && 'Lava centipedes', M.trouble && RISKS[M.trouble], M.birds && 'Birds', (M.fish || (M.snap && M.ice)) && 'Fish', M.frog && 'Frogs', M.snap && !M.ice && 'Flytraps', M.pit && 'Antlions', M.centipede && 'Centipede', M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
+const RISKS = { glass: 'Magnifying glass', steps: 'Footsteps', snow: 'Snowballs', burst: 'Lava bursts', bird: 'Birds', spray: 'Bug spray', mower: 'Lawn mower', ufo: 'Flying saucer', meteor: 'Meteors' };
+function risks(k) { const M = MAPS[k]; return [M.gas && 'Poison gas', M.dragon && 'Fire dragonflies', M.leapers && 'Lava centipedes', ...(M.trouble || []).map(k => RISKS[k]), M.robot && 'Robots', M.fence && 'Sparking poles', (M.fish || (M.snap && M.ice)) && 'Fish', M.frog && 'Frogs', M.snap && !M.ice && 'Flytraps', M.pit && 'Antlions', M.centipede && 'Centipede', M.moon ? 'Aliens' : M.mantis ? 'Mantis' : M.spider && 'Spider', M.wasps && 'Wasps', M.showers && { snow: 'Snow', lava: 'Eruptions' }[M.weather || ''] || (M.showers && 'Rain')].filter(Boolean); }
 const mapWords = () => { const L = risks(field); return `<h3>${MAP_NAMES[field]}</h3><p>${MAP_ABOUT[field]}</p><p class="risks">${L.length ? `<b>Watch for</b>${L.map(r => `<span>${r}</span>`).join('')}` : '<span>No dangers</span>'}</p>${MAPS[field].calm ? '' : '<p>Creatures and hazards settle somewhere new each match, never beside a home nest.</p>'}`; };
 const previews = {};
 function showMap() {
@@ -156,6 +156,7 @@ $('card').addEventListener('click', e => {
   else if (d.foe || d.own) { if (d.foe) foe = d.foe; else own = d.own; for (const o of document.querySelectorAll(d.foe ? '[data-foe]' : '[data-own]')) o.setAttribute('aria-pressed', String(o === b)); redye(); showMap(); }
   else if (d.up) begin('play', { ...match, level: d.up });
   else if (d.play) begin('play', { level: d.play, own, foe, map: field });
+  else if (d.lucky !== undefined) { const L = Object.keys(MAP_NAMES).filter(k => k !== field && k !== 'step'); document.querySelector(`[data-field=${L[Math.floor(Math.random() * L.length)]}]`).click(); }
   else if (d.field) { field = d.field; for (const o of document.querySelectorAll('[data-field]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
   else if (d.garden) garden(+d.garden);
   else if (d.start) begin('play', { garden: +d.start });
@@ -171,7 +172,7 @@ function showTune() { $('tunes').setAttribute('aria-pressed', String(loud !== 'o
 // Keeps the tune, its loudness and its mood in step with the match. Browsers allow sound only after a first click.
 function hum() {
   const ac = context(); if (!ac || ac.state !== 'running') return; music ||= new Music(ac); const still = mode === 'menu', map = game.map;
-  music.tune(still ? 'menu' : map === 'ice' ? 'ice' : map === 'lava' ? 'lava' : 'garden');
+  music.tune(still ? 'menu' : map === 'ice' ? 'ice' : map === 'lava' || map === 'moon' ? map : 'garden');
   music.setVolume(muted || document.hidden ? 0 : LOUD[loud] * (paused || mode === 'over' ? 0.4 : 1));
   const busy = still || paused || mode === 'over' ? 0 : game.ants.reduce((n, a) => n + (a.team === PLAYER && (game.time - a.hurtT < 2.5 || game.time - a.biteT < 2.5) ? 1 : 0), 0) + (game.time - game.seat(PLAYER).hurtT < 3 ? 4 : 0);
   music.setHeat(busy < 2 ? 0 : Math.min(1, busy / 9 + 0.25)); if (music.volume) music.run();
@@ -185,14 +186,17 @@ let callAt = 0, singAt = 0, popAt = 0;
 // The sounds of wherever you are looking: water, lava, weather, wings and night.
 function surround(ac) {
   nature ||= new Nature(ac); const quiet = muted || document.hidden || paused || mode !== 'play'; nature.hush(quiet); if (quiet) return;
-  const map = game.map, hot = game.hot, ice = map === 'ice', T = game.trouble, dark = game.night(), wet = game.raining(), now = ac.currentTime, flow = loudest(terrain(map).streams.flat().filter((_, i) => i % 3 === 0));
+  const map = game.map, hot = game.hot, ice = map === 'ice', moon = map === 'moon', T = game.trouble, dark = game.night(), wet = game.raining(), now = ac.currentTime, flow = loudest(terrain(map).streams.flat().filter((_, i) => i % 3 === 0));
   nature.loop('stream', hot ? 0 : flow[0] * (wet ? 1.5 : 1), flow[1]); nature.loop('lava', hot ? Math.min(1.3, 0.25 + flow[0] * (game.erupting() ? 1.2 : 0.75)) : 0, flow[1]);
-  nature.loop('rain', wet && !ice ? 1 : 0); nature.loop('wind', ice ? (wet ? 1 : 0.4) : 0); nature.loop('crickets', hot || ice || wet ? 0 : dark * 0.8);
-  const near = game.ants.filter(a => ['wasp', 'bee', 'fly', 'bomber', 'dragon'].includes(a.type) && view.shown(a.x, a.y)).map(a => [a.x, a.y]), fly = loudest(near); nature.loop('wings', fly[0] * Math.min(1, 0.45 + near.length * 0.1), fly[1]);
+  nature.loop('rain', wet && !ice ? 1 : 0); nature.loop('wind', ice ? (wet ? 1 : 0.4) : 0); nature.loop('crickets', hot || ice || moon || wet ? 0 : dark * 0.8);
+  const near = game.ants.filter(a => ['wasp', 'bomber', 'dragon'].includes(a.type) && view.shown(a.x, a.y)).map(a => [a.x, a.y]), big = loudest(near);
+  // Your own flies and bees are only heard in passing, now and then, so their hum never wears on you.
+  const small = now % 26 < 2.5 ? loudest(game.ants.filter(a => (a.type === 'bee' || a.type === 'fly') && view.shown(a.x, a.y)).map(a => [a.x, a.y])) : [0, 0], fly = big[0] ? big : [small[0] * 0.3, small[1]]; nature.loop('wings', fly[0], fly[1]);
+  for (const k of ['mower', 'spray', 'ufo']) { const v = T?.kind === k && !T.off && game.time > T.next - (k === 'mower' ? 2 : 0) ? ear(T.x, T.y) : [0, 0]; nature.loop(k === 'ufo' ? 'saucer' : k, v[0], v[1]); }
   const sun = T?.kind === 'glass' && game.time > T.next ? ear(T.x, T.y) : [0, 0]; nature.loop('burning', sun[0], sun[1]);
   if (T?.kind === 'bird' && now > callAt) { if (callAt) nature.play('cry', 0.5, Math.random() - 0.5); callAt = now + 2.6 + Math.random() * 1.6; }
   if (hot && now > popAt) { popAt = now + 0.5 + Math.random() * 1.6; nature.play('blip', flow[0] * 0.8, flow[1]); }
-  if (!hot && !ice && !wet && dark < 0.2 && T?.kind !== 'bird' && now > singAt) { if (singAt) nature.play(Math.random() < 0.5 ? 'song' : 'tweet', 0.4, Math.random() * 1.4 - 0.7); singAt = now + 9 + Math.random() * 14; }
+  if (!hot && !ice && !moon && !wet && dark < 0.2 && T?.kind !== 'bird' && now > singAt) { if (singAt) nature.play(Math.random() < 0.5 ? 'song' : 'tweet', 0.4, Math.random() * 1.4 - 0.7); singAt = now + 9 + Math.random() * 14; }
 }
 setInterval(hum, 90);
 function flipSound() { muted = !muted; setMuted(muted); hum(); if (mode === 'play') toast(muted ? 'Sound off' : 'Sound on'); }
@@ -530,7 +534,7 @@ function squad(what) {
   if (what === 'workers') select(mine(a => a.type === 'worker'));
   if (what === 'clear') select([]);
 }
-const TROUBLES = { bird: 'A bird is circling! Spread out, dig in or hide beside a rock. Your nest is safe', glass: 'Someone has a magnifying glass! Keep moving, away from the hot spot. Your nest is out of its reach', steps: 'Someone is walking through! Keep out of the shadows on the ground. Your nest is safe', snow: 'A snowman is throwing snowballs! They hurt and slow your ants. Your nest is out of range', burst: 'The ground is cracking! Lava bursts out where it glows. Your nest is safe' };
+const TROUBLES = { bird: 'A bird is circling! Spread out, dig in or hide beside a rock. Your nest is safe', glass: 'Someone has a magnifying glass! Keep moving, away from the hot spot. Your nest is out of its reach', steps: 'Someone is walking through! Keep out of the shadows on the ground. Your nest is safe', snow: 'A snowman is throwing snowballs! They hurt and slow your ants. Your nest is out of range', burst: 'The ground is cracking! Lava bursts out where it glows. Your nest is safe', spray: 'Bug spray! Clear the marked lane and stay out of the clouds. Your nest is safe', mower: 'Lawn mower! Get off the marked strip before it comes through. Your nest is safe', ufo: 'A flying saucer! Whoever stays in its light too long is taken. Your nest is safe', meteor: 'Meteors! Keep away from the shadows on the ground. Your nest is safe' };
 // What workers should bring home more of.
 const LEAN = { even: ['Food and leaves', 'Workers fetch both', 'Workers split themselves between food and leaves'], food: ['More food', 'More food', 'Nearly every worker fetches food'], leaves: ['More leaves', 'More leaves', 'Most workers cut leaves'] };
 $('lean').addEventListener('click', () => { if (mode !== 'play') return; const c = game.colonies[PLAYER]; c.lean = { even: 'leaves', leaves: 'food', food: 'even' }[c.lean]; play('order'); toast(LEAN[c.lean][2]); panel(); });
@@ -684,6 +688,8 @@ function hear() {
     else if (e.kind === 'built' && !e.team) { play('dug'); if (e.what === 'tower') toast('Your tower is ready'); if (e.what === 'hole') { play('win'); toast('Your tunnel is open. Ants use it whenever it is quicker'); } if (e.what === 'nest') { play('win'); view.say(e.x, e.y, 'New nest'); toast('Your new nest is open. Workers drop food there, and eggs hatch there too'); } }
     else if (e.kind === 'broke') { if (view.shown(e.x, e.y)) play('dug'); if (!e.team && e.what !== 'wall') toast(e.left ? `Your ${CHAMBERS[e.what].name.toLowerCase()} was damaged and fell to level ${e.left}` : `You lost your ${(CHAMBERS[e.what] || BUILDS[e.what]).name.toLowerCase()}`, true, e); if (e.team && e.what === 'nest') toast(`You destroyed the new ${rival().adj} nest`); }
     else if (e.kind === 'bombed' && e.team === PLAYER) { play('alarm'); toast('Acid bombers overhead! Only spitters, towers and your nest can hit them', true, e); }
+    else if (e.kind === 'zap' && e.team === PLAYER && game.time > zapAt) { zapAt = game.time + 60; toast('Zapped! Wait for the poles to go quiet before you cross, or go around', true, e); }
+    else if (e.kind === 'beamed' && e.team === PLAYER) toast('The saucer took one of your ants! Keep them out of the light', true, e);
     else if (e.kind === 'choke' && e.team === PLAYER) { play('alarm'); toast('Your ants are choking on poison gas. Move them out', true, e); }
     else if (e.kind === 'scald' && e.team === PLAYER) toast('A lava centipede leapt at your ants. Stay back from the banks when the lava bubbles', true, e);
     else if (e.kind === 'gulp') { if (e.team === PLAYER) toast(e.by === 'frog' ? 'A frog swallowed one of your bugs! It rests while it eats, so attack it then or go around' : 'A fish leapt out and grabbed one of your ants! Stay back from the bank when the water ripples', true, e); }
@@ -695,7 +701,7 @@ function hear() {
       const b = $('chambers').querySelector(`[data-dig=${e.key}]`); b.classList.remove('lit'); void b.offsetWidth; b.classList.add('lit');
     } else if (e.kind === 'age' && !e.team) { play('win'); toast(''); banner(`Your colony is now a ${AGES[e.age].name.toLowerCase()}`, AGES[e.age].gains); }
     else if (e.kind === 'age') { play('alarm'); toast(`The ${rival().adj} colony has grown into a ${AGES[e.age].name.toLowerCase()}`, true); }
-    else if (e.kind === 'wildDead' && e.by === PLAYER) toast({ frog: 'You beat the frog! The bank is safer now, and that is a lot of food', dragon: 'You brought down a fire dragonfly! That is a feast', flytrap: 'The flytrap is gone. That path is safe now, and its leaves are food', spider: 'The spider is dead. Its biscuit is yours', beetle: 'The beetle is dead. Its berry and meat are yours', antlion: 'The antlion is dead. The pit is safe now', mantis: 'You brought down the mantis! That is a feast', centipede: 'You brought down the centipede! That is a feast' }[e.type]);
+    else if (e.kind === 'wildDead' && e.by === PLAYER) toast({ robot: 'The robot is scrap! Its power cell is good to eat', xeno: 'The alien bug is dead. Its berry is yours', alien: 'You beat the alien! The moon cheese is yours', frog: 'You beat the frog! The bank is safer now, and that is a lot of food', dragon: 'You brought down a fire dragonfly! That is a feast', flytrap: 'The flytrap is gone. That path is safe now, and its leaves are food', spider: 'The spider is dead. Its biscuit is yours', beetle: 'The beetle is dead. Its berry and meat are yours', antlion: 'The antlion is dead. The pit is safe now', mantis: 'You brought down the mantis! That is a feast', centipede: 'You brought down the centipede! That is a feast' }[e.type]);
     else if ((e.kind === 'bite' || e.kind === 'splash') && view.shown(e.x, e.y)) play(e.kind);
   }
   game.events.length = 0;

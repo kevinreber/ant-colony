@@ -53,12 +53,13 @@ npm run build      # pack everything into dist/ant-colony.html
 - Now and then a treat lands midway between the nests: candy, cookies, strawberries, honey, popcorn and more, depending on the map. Each load is worth up to triple.
 - Food and leaves float down the streams and catch on the stony crossings for a while.
 - Flytraps in the gardens, and fish under holes in the ice, snatch a bug that comes too close, then rest while they eat. Workers go around them, and fighters can destroy a flytrap.
-- Every few minutes trouble strikes the middle ground: a magnifying glass in the sunny gardens, footsteps at the pond and the stump, snowballs on the ice and lava bursts on the volcano. It never reaches either home nest, and ants that are dug in are safe.
+- Every few minutes trouble strikes the middle ground: a magnifying glass in the meadow, bug spray in the vegetable patch, a mower on the great lawn, footsteps at the pond, snowballs on the ice, lava bursts on the volcano, and meteors or a flying saucer on the moon. It never reaches either home nest, and ants that are dug in are safe.
 - Wasps raid both colonies at once, in equal numbers, and hunt workers.
 - Ants on a hill see further and hit 20% harder than anyone below. Streams slow ants down and carry them along, except at the crossings. Showers wash away scent trails, swell the streams and ground anything that flies.
 - On the ice field, ants run faster but slide, and it snows instead of raining.
 - At the pond, fish leap at ants near the water's edge just after it ripples, and frogs on the bank catch bugs with their tongues.
 - The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
+- On the moon everyone walks faster in the low gravity. Pairs of poles spark across the paths, robots fire lasers along a line they show first, and aliens blink to the far side of their prey.
 - You only see what your ants see.
 - Creatures, traps, gas vents and aphid farms settle somewhere new each match. They come in fair pairs, one for each side, and never close to a home nest.
 - A spider or a mantis guards the biggest meal, midway between the nests on most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
