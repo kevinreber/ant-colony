@@ -2,6 +2,7 @@
 import { BOOM, EMBER, GNOME, FAIRY, SPRAY, MOWER, FENCE, BEAM, BLINK, UFO, METEOR, FISH, FROG, ACID, GAS, FIRE, LEAPER, GLASS, SNAP, FOODS, WORLD, UNITS, NEST, POWERS, PIT, BUILDS, CHAMBERS, POST, MOVES, NURSE, LAVA, FOG_CELL, PLAYER, WILD } from './config.js';
 import { MAPS, terrain } from './maps.js';
 import { rng, hand, resize } from './sim.js';
+import { Labels, stung, glows, rings } from './danger.js';
 
 const TAU = Math.PI * 2, { cos, sin, max, min, floor, atan2 } = Math;
 const SKINS = {
@@ -981,6 +982,7 @@ export class Renderer {
     for (const c of G.colonies) if (c.fx.alarm > t && !c.out && on(c) && (!c.id || this.shown(c.x, c.y))) for (const k of [0, 0.5]) { const q = (t * 1.3 + k) % 1; g.globalAlpha = 1 - q; g.strokeStyle = '#ffe27a'; g.lineWidth = 6; g.beginPath(); g.arc(c.x, c.y, 70 + q * 110, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     this.discs(on, k, t); const sel = ui.selected || new Set();
     for (const a of G.ants) if (sel.has(a.id) && on(a)) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k; g.beginPath(); g.ellipse(x, y, a.r * 1.75, a.r * 1.6, 0, 0, TAU); g.fillStyle = 'rgba(255,255,255,.35)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.8 / Math.sqrt(cam.z); g.stroke(); }
+    const hurt = this.film ? new Map() : stung(G); if (!this.film) glows(g, G, hurt, k);
     this.routes(sel); const moon = MAPS[G.map].moon;
     for (const a of G.ants) {
       if (UNITS[a.type].flies || a.air > t || !on(a) || (a.team && !this.shown(a.x, a.y))) continue;
@@ -997,7 +999,7 @@ export class Renderer {
         if (this.rich) cast(g, x, y + 8, 17, 1.7, 0.34); oval(g, x + 3, y + 13, 21, 9, 'rgba(60,30,10,.4)'); g.save(); g.translate(x + shake, y); g.scale((a.face || 1) * 1.12, 1.12); dressed(G.map, () => paintGnome(g, a, t, w, S ? min(1, (t - S.at + GNOME.wind) / 0.35) : since < 0.35 ? -1 + since / 0.35 : 0)); g.restore(); if (G.hot && w >= 1 && this.rich && Math.random() < 0.2) this.bits.push({ x: x + (Math.random() - 0.5) * 24, y: y - 30, vx: 0, vy: -28, t: 0, life: 0.8, c: glitter(G.map)[floor(Math.random() * 3)], r: 1.5 + Math.random() * 2 });
       }
       else if (a.lair) { g.save(); g.translate(x + 5, y + (a.type === 'spider' ? 12 : 8) + (a.hop ? 16 : 0)); g.rotate(a.a); oval(g, -6, 0, 32, 20, 'rgba(60,30,10,.4)'); g.restore(); g.save(); g.translate(x, y); g.rotate(a.a); paintWild(g, a, t); g.restore(); }
-      else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (a.carry && a.carryKind === 'leaf') { g.save(); g.translate(x + cos(a.a) * 5, y + sin(a.a) * 5 - 5); oval(g, 2, 8, 11, 5, 'rgba(50,28,10,.22)'); g.rotate(a.a + 0.5 + Math.sin(t * 9 + a.id) * 0.09); leafShape(g, -12, 16, 8, '#63bb44', '#2f6d1e'); g.restore(); } else if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || FOODS[a.carryKind]?.dot || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
+      else { this.ant(a.type, a.team, x, y, a.a, a.moving ? floor(a.step * 1.6) % FRAMES : 0); if (!a.team && !this.film && a.type !== 'queen') this.flash(a, x, y, t, hurt.get(a.id)); if (a.carry && a.carryKind === 'leaf') { g.save(); g.translate(x + cos(a.a) * 5, y + sin(a.a) * 5 - 5); oval(g, 2, 8, 11, 5, 'rgba(50,28,10,.22)'); g.rotate(a.a + 0.5 + Math.sin(t * 9 + a.id) * 0.09); leafShape(g, -12, 16, 8, '#63bb44', '#2f6d1e'); g.restore(); } else if (a.carry) { const hx = x + cos(a.a) * 14, hy = y + sin(a.a) * 14; oval(g, hx, hy, 4.2, 3.6, { seeds: '#7db336', berry: '#9736a3', biscuit: '#f4bd62', meat: '#e79a86', wasp: '#ffc21a' }[a.carryKind] || FOODS[a.carryKind]?.dot || '#7d6184'); oval(g, hx - 1, hy - 1.2, 1.5, 1, 'rgba(255,255,255,.7)'); } }
       g.globalAlpha = 1;
     }
     for (const { k } of G.snaps()) if (on(k) && (k.isTrap ? G.knows(PLAYER, k.x, k.y) || !this.fogOn : this.shown(k.x, k.y))) { if (k.kind === 'flytrap') BLOCKS.flytrap(g, k); if (this.shown(k.x, k.y)) { paintSnap(g, k, t); if (this.bars || k.hp < k.maxHp || ui.hover === k) this.bar(k.x, k.y - 46, 54, k.hp / k.maxHp, WILD); } }
@@ -1021,7 +1023,7 @@ export class Renderer {
     for (const a of G.ants) if (a.dusty > t && on(a) && this.shown(a.x, a.y) && !(a.team && G.unseen(a, 0))) for (let i = 0; i < 3; i++) { const q = t * 2.6 + a.id + i * 2.1; g.globalAlpha = 0.55 + 0.45 * sin(t * 9 + i * 2); oval(g, a.x + cos(q) * a.r * 1.3, a.y - 5 + sin(q) * a.r * 0.8, 2, 2, glitter(G.map)[i % 2]); } g.globalAlpha = 1;
     // Whoever is frozen stiff stands in a block of ice.
     for (const a of G.ants) if (a.iced > t && on(a) && this.shown(a.x, a.y) && !(a.team && G.unseen(a, 0))) { const R = a.r + 9; g.globalAlpha = 0.5; box(g, a.x - R, a.y - R, R * 2, R * 2, 7, '#a8e4ff'); g.globalAlpha = 0.95; g.strokeStyle = '#f2fcff'; g.lineWidth = 2; g.beginPath(); g.roundRect(a.x - R, a.y - R, R * 2, R * 2, 7); g.moveTo(a.x - R + 5, a.y - R * 0.2); g.lineTo(a.x - R * 0.2, a.y - R + 5); g.moveTo(a.x - R + 6, a.y + R * 0.3); g.lineTo(a.x - R * 0.5, a.y); g.stroke(); g.globalAlpha = 1; }
-    this.volcano(t, on);
+    this.volcano(t, on); if (!this.film) rings(g, G, cam.z, k);
     // Dust behind marching fighters, and a flash where a bite lands
     if (this.rich && !(this.wetness > 0.3)) for (const a of G.ants) if (a.moving && !hand(a.type) && a.team < WILD && !(a.air > t) && Math.random() < 0.07 && on(a) && this.shown(a.x, a.y) && this.bits.length < 260) this.bits.push({ x: a.x - cos(a.a) * a.r, y: a.y - sin(a.a) * a.r, vx: (Math.random() - 0.5) * 14, vy: -9, t: 0, life: 0.8, c: 'rgba(236,196,136,.6)', r: 2 + Math.random() * 3.4 });
     g.lineCap = 'round'; for (const n of this.nips) { n.t += dt; const q = n.t / 0.18; if (q > 1) continue; g.globalAlpha = 1 - q; g.strokeStyle = '#fff8e0'; g.lineWidth = 3 * (1 - q) + 0.6; for (const s of [0, Math.PI]) { g.beginPath(); g.arc(n.x, n.y, n.r * (0.6 + q * 0.7), n.a + s, n.a + s + 1.1); g.stroke(); } } g.globalAlpha = 1; this.nips = this.nips.filter(n => n.t < 0.18);
@@ -1036,7 +1038,7 @@ export class Renderer {
     for (const s of G.shots) { const x = s.ox + (s.x - s.ox) * k, y = s.oy + (s.y - s.oy) * k; if (!this.shown(x, y)) continue; oval(g, x, y + 5, 3, 2, 'rgba(60,30,10,.35)'); oval(g, x, y, 4, 4, '#a5e01f'); oval(g, x - 1, y - 1, 1.8, 1.6, '#f3ffc0'); }
     for (const b of this.bits) { b.t += dt; if (b.body) continue; b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= 0.94; b.vy *= 0.94; g.globalAlpha = max(0, 1 - b.t / b.life); g.fillStyle = b.c; g.beginPath(); g.arc(b.x, b.y, b.r, 0, TAU); g.fill(); } g.globalAlpha = 1;
     this.bits = this.bits.filter(b => b.t < b.life);
-    for (const a of G.ants) if (on(a) && (this.bars || (a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4))) && !(a.team && G.unseen(a, 0)) && !(a.type === 'antlion' && G.buried(a)) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (a.type === 'fairy' ? 44 : a.type === 'gnome' ? 38 : UNITS[a.type].flies ? 26 : 5) - (this.lift?.get(a.id) || 0), a.lair || a.tail ? 60 : a.r > 18 ? 48 : a.r > 13 ? 34 : 22, a.hp / a.maxHp, a.team);
+    for (const a of G.ants) if (on(a) && (this.bars || (a.hp < a.maxHp && (sel.has(a.id) || t - a.hurtT < 4 || a.sick > t))) && !(a.team && G.unseen(a, 0)) && !(a.type === 'antlion' && G.buried(a)) && this.shown(a.x, a.y)) this.bar(a.x, a.y - a.r * 2.1 - (a.type === 'fairy' ? 44 : a.type === 'gnome' ? 38 : UNITS[a.type].flies ? 26 : 5) - (this.lift?.get(a.id) || 0), a.lair || a.tail ? 60 : a.r > 18 ? 48 : a.r > 13 ? 34 : 22, a.hp / a.maxHp, a.team);
     for (const b of G.builds) if (on(b) && (!b.team || this.shown(b.x, b.y)) && G.spots(PLAYER, b)) { if (b.house && G.colonies[b.team].dig?.key === b.kind) this.bar(b.x, b.y + b.r + 14, 44, G.colonies[b.team].dig.t / G.colonies[b.team].dig.total, WILD); if (b.done < 1) { if (!b.house) this.bar(b.x, b.y + b.r + 5, 34, b.done, WILD); } else if (b.hp < b.maxHp || this.bars) this.bar(b.x, b.y + b.r + 5, 34, b.hp / b.maxHp, b.team); }
     for (const a of G.ants) if (a.order.kind === 'settle' && on(a) && (!a.team || this.shown(a.x, a.y))) { this.bar(a.x, a.y + 42, 70, a.order.t / a.order.total, WILD); if (this.rich && Math.random() < 0.3) this.puff(a.x + (Math.random() - 0.5) * 50, a.y + (Math.random() - 0.5) * 40, 2, ['#8a5a30', '#c58a45'], 60, 0.5); }
     for (const a of G.ants) if (a.nap > t && on(a) && this.shown(a.x, a.y)) for (let i = 0; i < 2; i++) { const q = (t * 0.6 + i / 2 + a.id * 0.13) % 1; g.globalAlpha = q < 0.2 ? q * 5 : 1 - q; g.font = `800 ${11 + q * 9}px Figtree,sans-serif`; g.lineWidth = 3; g.strokeStyle = '#3a2360'; g.fillStyle = '#fff'; g.textAlign = 'center'; const x = a.x + 6 + q * 13 + sin(q * 6) * 3, y = a.y - a.r - q * 26; g.strokeText('z', x, y); g.fillText('z', x, y); g.globalAlpha = 1; }
@@ -1047,6 +1049,7 @@ export class Renderer {
     this.giants(t);
     this.dusk(t); if (this.rich) this.glow();
     this.shower(dt);
+    if (!this.film) (this.labels ||= new Labels()).draw(g, this, dt);
     this.cheer(dt);
     this.cursor(ui, t);
     if (ui.hover?.isFood) { const f = ui.hover; g.strokeStyle = '#fff'; g.lineWidth = 2; g.setLineDash([7, 6]); g.beginPath(); g.arc(f.x, f.y, f.r + 12, 0, TAU); g.stroke(); g.setLineDash([]); }
@@ -1279,6 +1282,11 @@ export class Renderer {
     }
     const c = this.game.colonies[team], age = c.age, lv = type === 'spitter' ? c.chambers.acid : type === 'worker' ? 1 : c.chambers.den, g = this.g, s = BOX * 1.22 * (1 + age * 0.07); if (!flat) { g.save(); g.translate(x + 2.5, y + 4.5); g.rotate(a); oval(g, -1, 0, UNITS[type].r * 1.55, UNITS[type].r * 0.65, 'rgba(70,34,10,.36)'); g.restore(); }
     g.save(); g.translate(x, y); g.rotate(a); g.drawImage(antSprite(type, team, f, age, lv), -s / 2, -s / 2, s, s); g.restore();
+  }
+  // One of the player's ants flashes as it is bitten, and takes on the color of whatever else is hurting it.
+  flash(a, x, y, t, color) {
+    const since = t - a.hurtT, v = color ? 0.42 + 0.2 * sin(t * 9 + a.id) : since < 0.16 ? 0.75 * (1 - since / 0.16) : 0; if (v <= 0) return;
+    const g = this.g, age = this.game.colonies[a.team].age, s = BOX * 1.22 * (1 + age * 0.07); g.save(); g.globalAlpha = v; g.translate(x, y); g.rotate(a.a); g.drawImage(tintSprite(a.type, a.team, age, color || '#ff4a33'), -s / 2, -s / 2, s, s); g.restore();
   }
   // Spiders rise as they climb over things, and leap in an arc with the shadow left on the ground.
   spider(a, x, y, t) {
