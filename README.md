@@ -66,6 +66,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - The volcano is the hardest map. Vents hiss and then fill with poison gas, two dragonflies breathe fire around the middle, and centipedes leap out of the lava at ants near the banks. Lava splits the ground. Ants walk round to the crossings by themselves, but every few minutes an eruption covers all of them except the middle one and burns whoever is still there.
 - On the moon everyone walks faster in the low gravity. Pairs of poles spark across the paths, robots fire lasers along a line they show first, and aliens blink to the far side of their prey.
 - On a phone the battlefield fills the screen. Four thumb buttons open the nest and the queen's powers, and pick all fighters or all workers. Smaller buttons pick one kind of ant or a saved group. Tap to send ants, drag to look around, pinch to zoom, and hold then drag to draw a box around a group. Hold any button to read what it does. Phones start on small maps.
+- When something other than a rival's ants hurts yours, its name appears above it with the number of ants it is hurting, and a red ring marks it. The ants themselves flash in its color.
 - You only see what your ants see.
 - Creatures, traps, gas vents and aphid farms settle somewhere new each match. They come in fair pairs, one for each side, and never close to a home nest.
 - A spider or a mantis guards the biggest meal, midway between the nests on most maps. Antlions hide under sand pits, and a centipede crosses the bigger maps every few minutes.
@@ -87,6 +88,7 @@ npm run build      # pack everything into dist/ant-colony.html
 | `js/sim.js` | The whole game world. No drawing or browser code, so it runs in tests |
 | `js/ai.js` | The rival, using the same orders as the player |
 | `js/render.js` | Drawing: ants, scenery, fog, minimap |
+| `js/danger.js` | What is hurting your ants: the name labels, red rings and colors |
 | `js/main.js` | Menus, nest panel, mouse, touch and keyboard |
 | `js/audio.js` | Synthesised sounds |
 | `js/music.js` | The music, played note by note, with a battle layer that fades in |
