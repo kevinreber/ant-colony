@@ -9,6 +9,7 @@ import { FLANK, WILD, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
 import { GARDENS, REWARDS, RULES, TAMED, earned, foeTraits, offer, starsFor } from '../js/campaign.js';
 import { challenge, setup, open, dayOf, streak, better, asked, message, TWISTS } from '../js/daily.js';
+import { place, marksAt } from '../js/count.js';
 import { SCENES, LASTS, stage, feed } from '../js/title.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
 import { HARMS, stung } from '../js/danger.js';
@@ -644,6 +645,11 @@ test('daily results: days in a row, the best try and the link to share', () => {
   const text = message(challenge(2), { won: true, time: 754.6, stars: [true, true, false], try: 2 }); assert.match(text, /12:34 on try 2/);
   assert.deepEqual(asked(new URL(text.match(/https:\S+/)[0]).search, 2), { n: 2, t: 754 });
   assert.equal(asked('?x=1', 5), null); assert.deepEqual(asked('?daily', 5), { n: 5, t: 0 }); assert.deepEqual(asked('?daily=99&t=<b>', 5), { n: 5, t: 0 }); assert.equal(asked('?daily=6', 5).n, 6);
+});
+
+test('anonymous counts name the match, and a saved match does not repeat its marks', () => {
+  assert.deepEqual([{ garden: 0, level: 'first' }, { level: 'easy' }, { daily: 4, level: 'easy' }].map(place), ['garden-1', 'battle-easy', 'daily']);
+  assert.deepEqual([0, 59, 60, 299, 300, 5000].map(marksAt), [0, 0, 1, 2, 3, 5]);
 });
 
 test('each garden earns one thing, and gardens won earlier count', () => {

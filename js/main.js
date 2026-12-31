@@ -5,6 +5,7 @@ import { Renderer, antSprite, allySprite, antPortrait, bugPortrait, mapPicture, 
 import { GARDENS, TRAITS, REWARDS, RULES, TAMED, mastered, earned, wonAt, foeTraits, fresh, offer, starsFor } from './campaign.js';
 import { challenge, setup, open, dayOf, dateOf, streak, better, asked, message, tryWord, TWISTS } from './daily.js';
 import { postcard } from './postcard.js';
+import { listen, started, playing, ended } from './count.js';
 import { harmName } from './danger.js';
 import { Coach } from './coach.js';
 import { brass } from './logo.js';
@@ -48,6 +49,7 @@ function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
   app.classList.toggle('menu', demo); [view.head, view.foot] = phone && !demo ? [50, 130] : [0, 0]; view.fogOn = !demo; view.film = demo; view.colours = demo ? null : wear(); view.start(game); view.resize();
   const c = game.colonies[PLAYER]; if (demo) film(); else { Object.assign(view.cam, { x: c.x + 60, y: c.y - 40, z: phone ? 0.75 : innerWidth < 600 ? 0.8 : 1.15 }); view.clampCam(); }
   rate = { t: game.time, was: c.stats.gathered, leaf: c.stats.leaves, v: 0 }; put($('rate'), ''); put($('leafrate'), ''); if (!demo) keep(); showPause(); buildNest(); panel();
+  if (!demo) started(match, game.time, saved);
   if (demo) home(); else { $('veil').hidden = true; cv.focus(); if (!saved) { if (G) banner(G.name, G.about); if (D) banner(`Daily challenge #${C.n}`, `${TWISTS[C.twist].name}: ${low(TWISTS[C.twist].does)}`); if (what.garden === 0) coach.start(); else if (!store.get('ants-leaves')) { store.set('ants-leaves', 1); setTimeout(() => { if (mode === 'play') toast('New here: leaves. Workers cut them from leafy plants to pay for building, research and bigger chambers'); }, 4500); } } }
 }
 const tick = () => { for (const a of ais) a.step(STEP); if (mode === 'menu') feed(game); game.step(STEP); };
@@ -167,7 +169,7 @@ function home() {
 const outfit = () => `${KIND_NAMES[own]} against ${listed(foes.slice(0, rivals).map(k => KIND_NAMES[k].toLowerCase()))}, ${teamed() ? 'team' : 'natural'} colors${dress() ? `, ${LOOKS[dress()].name.toLowerCase()} look` : ''}${rules().length ? `, ${many(rules().length, 'harder rule')}` : ''}`;
 let dressing = false;
 const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Map</h2>${fields()}<div id="sizebox">${sizes()}</div>${counts()}</div><div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div><details class="custom"${dressing ? ' open' : ''}><summary><b>Customize</b><span id="outfit">${outfit()}</span></summary><div class="dress"><div>${sides()}${harder()}</div>${colours()}</div></details><h2>Choose a difficulty to start</h2>${levels()}`, true);
-const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
+const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}<h2>What gets counted</h2><p>We count how many matches are started, won and lost, to find the spots that need work. The counts are anonymous, with no cookies and no names, only the country and the kind of device and browser.</p>`);
 // ---------- the daily challenge ----------
 let day = 0, friend = asked(location.search, dayOf()); // day: the challenge on show. friend: what the link that opened the page asks for
 const toNext = () => { const d = new Date(), m = Math.max(1, Math.ceil((new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) - d) / 6e4)); return m < 60 ? many(m, 'minute') : many(Math.round(m / 60), 'hour'); };
@@ -934,7 +936,8 @@ function frame(now) {
   const [ex, ey] = pull(now, dt); if (ex || ey) nudge(ex, ey);
   if (mx || my) { view.cam.x += mx * 720 * dt / view.cam.z; view.cam.y += my * 720 * dt / view.cam.z; view.clampCam(); }
   if (mode === 'menu') reel(dt);
-  if (mode === 'play' && game.winner !== null) { if (!endT) { const c = game.colonies[game.fell]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); } if ((endT += dt) > 2.4) finish(); }
+  if (mode === 'play') playing(match, game.time);
+  if (mode === 'play' && game.winner !== null) { if (!endT) { ended(match, game.winner === PLAYER); const c = game.colonies[game.fell]; view.cam.x = c.x; view.cam.y = c.y; view.clampCam(); } if ((endT += dt) > 2.4) finish(); }
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').hidden = true;
   if (coach.on && !paused) { coach.seen.moved += Math.hypot(view.cam.x - was.x, view.cam.y - was.y); } was.x = view.cam.x; was.y = view.cam.y;
   watchSpeed(dt);
@@ -944,6 +947,6 @@ function frame(now) {
   if (mode !== 'menu' && (slow -= dt) <= 0) { slow = 0.1; panel(); view.minimap(mini, alarm); }
   requestAnimationFrame(frame);
 }
-fit(); begin('menu'); if (friend) daily(friend.n); requestAnimationFrame(frame);
+listen(); fit(); begin('menu'); if (friend) daily(friend.n); requestAnimationFrame(frame);
 // Lets tests and the browser console look inside.
 globalThis.ants = { get game() { return game; }, view, ui };
