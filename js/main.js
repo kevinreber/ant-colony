@@ -5,6 +5,7 @@ import { Renderer, antSprite, allySprite, antPortrait, bugPortrait, mapPicture, 
 import { GARDENS, TRAITS, REWARDS, RULES, earned, wonAt, foeTraits, fresh, offer, starsFor } from './campaign.js';
 import { challenge, setup, open, dayOf, dateOf, streak, better, asked, message, tryWord, TWISTS } from './daily.js';
 import { postcard } from './postcard.js';
+import { harmName } from './danger.js';
 import { Coach } from './coach.js';
 import { brass } from './logo.js';
 import { SCENES, LASTS, stage, feed } from './title.js';
@@ -842,7 +843,7 @@ function hear() {
   for (const e of game.events) {
     view.event(e); if (mode !== 'play') continue;
     const noise = soundOf(e); if (noise && nature && !muted && (carries(e) || view.shown(e.x, e.y)) && !(e.kind === 'wasps' && e.team)) { const [v, p] = ear(e.x, e.y); nature.play(noise, carries(e) ? Math.max(0.6, v) : v, p); }
-    if (e.kind === 'alarm' && e.team === PLAYER && (e.nest || game.foes(PLAYER).every(f => far(e, f) > 420))) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : e.built ? `Your ${(CHAMBERS[e.built] || BUILDS[e.built]).name.toLowerCase()} is under attack` : 'Your ants are under attack', true, e); play('alarm'); }
+    if (e.kind === 'alarm' && e.team === PLAYER && (e.nest || game.foes(PLAYER).every(f => far(e, f) > 420))) { alarm = { x: e.x, y: e.y, t: 4 }; toast(e.nest ? 'Your nest is under attack' : e.built ? `Your ${(CHAMBERS[e.built] || BUILDS[e.built]).name.toLowerCase()} is under attack` : e.by ? `${/^[aeiou]/i.test(harmName(e.by)) ? 'An' : 'A'} ${low(harmName(e.by))} is attacking your ants` : 'Your ants are under attack', true, e); play('alarm'); }
     else if (e.kind === 'power') { if (!e.team || view.shown(e.x, e.y)) { play('power'); view.ring(e.x, e.y, 150); view.say(e.x, e.y, POWERS[e.key].name); } }
     else if (e.kind === 'wasps' && !e.team) { alarm = { x: e.x, y: e.y, t: 5 }; toast('Wasps are coming for your workers. Spitters hit them hardest', true, e); }
     else if (e.kind === 'trouble') { alarm = { x: e.x, y: e.y, t: 6 }; toast(TROUBLES[e.what], true, e); }
