@@ -65,10 +65,11 @@ export const hand = type => type === 'worker' || type === 'bee' || type === 'fly
 const leafy = f => f.kind === 'leaf' || f.kind === 'raft';
 
 export class Game {
-  constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', size = 'small', traits = {}, foeTraits = {} } = {}) {
+  constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', size = 'small', traits = {}, foeTraits = {}, rules = [] } = {}) {
+    this.rules = rules; this.prizes = []; // prizes: the bugs the player has won, which only the player may hatch
     this.size = kinds.length > 2 ? 'four' : size; this.fit(); this.rand = rng(seed); this.time = 0; this.nextId = 1; this.winner = null;
     this.map = map; this.hot = MAPS[map].weather === 'lava'; this.crawlAt = CROSSING.first; this.wetAt = SHOWER.first; this.wet = 0; this.ants = []; this.foods = []; this.rocks = []; this.builds = []; this.shots = []; this.rains = []; this.webs = []; this.drops = []; this.puddles = []; this.posts = []; this.events = [];
-    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.treatAt = TREAT.first; this.trouble = null; this.jumps = []; this.jumpAt = LEAPER.first; this.vents = []; this.fences = []; this.turns = 0; this.troubleAt = TROUBLE.first; this.marks = [];
+    this.byId = new Map(); this.visT = 0; this.dropT = 50; this.raidT = RAID.first; this.raids = 0; this.raidFrom = null; this.driftAt = DRIFT.first; this.treatAt = TREAT.first; this.trouble = null; this.jumps = []; this.jumpAt = LEAPER.first; this.vents = []; this.fences = []; this.turns = 0; this.troubleAt = TROUBLE.first / this.often('wild'); this.marks = [];
     // The first rival lives in the far corner. With three colonies the corner above yours stays empty, and its food is there for the taking.
     this.homes = images({ x: 360 * WORLD.s, y: WORLD.four ? WORLD.h - 360 : 1240 * WORLD.s }); const seats = WORLD.four ? [0, 2, 1, 3] : [0, 1];
     this.colonies = kinds.map((kind, id) => { const at = this.homes[seats[id]], c = this.makeColony(id, at.x, at.y, gather[id] ?? 1, kind, id === PLAYER ? traits : foeTraits); c.seat = seats[id]; return c; });
@@ -77,6 +78,8 @@ export class Game {
     this.guards(); this.see();
   }
 
+  // How many times as often something happens under one of the harder rules.
+  often(rule) { return this.rules.includes(rule) ? 2 : 1; }
   // Makes the world this game's size again, after another game used a different one.
   fit() { if (WORLD.size !== this.size) resize(this.size); }
   makeColony(id, x, y, gather, kind, traits) {
@@ -206,8 +209,8 @@ export class Game {
   erupting() { return this.wet > this.time && this.hot; }
   // How dark it is, from 0 by day to 1 at night.
   night() {
-    const N = NIGHT, p = this.time - N.first; if (p < 0 || MAPS[this.map].calm) return 0;
-    const q = p % N.every; return q > N.lasts + N.dusk ? 0 : min(1, q / N.dusk, (N.lasts + N.dusk - q) / N.dusk);
+    const N = NIGHT, often = this.often('nights'), p = this.time - N.first / often; if (p < 0 || MAPS[this.map].calm) return 0;
+    const q = p % (N.every / often); return q > N.lasts + N.dusk ? 0 : min(1, q / N.dusk, (N.lasts + N.dusk - q) / N.dusk);
   }
   // Hitting downhill hurts more.
   edge(a, t) { return this.high(a) && !this.high(t) ? TERRAIN.high : 1; }
@@ -244,6 +247,7 @@ export class Game {
   hatch(team, type) {
     const c = this.colonies[team], u = UNITS[type];
     if (!this.bases(team).length) return 'Your queen needs a new nest first';
+    if (u.prize && (team !== PLAYER || !this.prizes.includes(type))) return 'Win it in the campaign first';
     if (u.needsAge > c.age) return `Grow into a ${AGES[u.needsAge].name.toLowerCase()} first`;
     if (u.needs && !c.chambers[u.needs]) return `Dig ${u.needs === 'den' ? 'a soldier den' : 'an acid pit'} first`;
     if (this.pop(team) >= this.cap(team)) return 'Nest is full. Dig a larder for more room';
@@ -570,7 +574,7 @@ export class Game {
     }
     this.marks = this.marks.filter(m => m.until > this.time);
   }
-  endTrouble() { if (this.trouble?.isMan) this.byId.delete(this.trouble.id); this.trouble = null; this.troubleAt = this.time + TROUBLE.every + (this.rand() - 0.5) * 2 * TROUBLE.spread; }
+  endTrouble() { if (this.trouble?.isMan) this.byId.delete(this.trouble.id); this.trouble = null; this.troubleAt = this.time + (TROUBLE.every + (this.rand() - 0.5) * 2 * TROUBLE.spread) / this.often('wild'); }
   // The bug spray and the mower: both follow a straight lane, from T.a0 to T.b0, that shows before they come.
   lane(kind) {
     const wide = kind === 'spray', long = WORLD.four ? 2000 : 1200 * WORLD.s, w = WORLD.four ? this.rand() * PI * 2 : 1.088 + (this.rand() - 0.5) * (wide ? 0.9 : 0.34), cx = cos(w), cy = sin(w), off = (this.rand() - 0.5) * (wide ? 460 : 240) * WORLD.s, at = d => ({ x: LAIR.x + cx * d + cy * off, y: LAIR.y + cy * d - cx * off });
@@ -1184,7 +1188,7 @@ export class Game {
     if (a.type === 'spitter') this.shots.push({ x: a.x, y: a.y, ox: a.x, oy: a.y, t, dmg: this.bite(a) * this.edge(a, t), by: a, team: a.team, burst: a.burst }), a.burst = false;
     else {
       const hit = this.bite(a) * this.edge(a, t) * (t.isNest || t.isBuild ? UNITS[a.type].siege || 1 : 1), ant = !t.isNest && !t.isBuild; this.hurt(t, hit, a);
-      if (ant && a.team < WILD && this.colonies[a.team].research.venom) { t.sick = this.time + STUDY.sick; t.sickBy = a.team; }
+      const venom = a.team < WILD ? Math.max(UNITS[a.type].sting || 0, this.colonies[a.team].research.venom ? STUDY.sick : 0) : 0; if (ant && venom) { t.sick = max(t.sick || 0, this.time + venom); t.sickBy = a.team; }
       if (ant && t.team < WILD && this.colonies[t.team].research.thorns) this.hurt(a, hit * STUDY.thorns, { type: 'thorns', team: t.team });
       this.emit('bite', { x: (a.x + t.x) / 2, y: (a.y + t.y) / 2 }, { big: !!a.lair || !!a.tail || a.r > 19 });
     }
@@ -1517,8 +1521,8 @@ export class Game {
   // ---------- saving ----------
   // Plain data only. Ants choose their targets again after loading, which takes a moment.
   save() {
-    const { map, size, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted } = this;
-    return { wild: WILD, map, size, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted, rand: this.rand.state(), spider: this.spider?.id,
+    const { map, size, rules, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted } = this;
+    return { wild: WILD, map, size, rules, crawlAt, wet, wetAt, time, nextId, visT, dropT, raidT, raids, raidFrom, foods, rains, builds, webs, posts, dark, trouble, troubleAt, marks, driftAt, treatAt, turns, jumps, jumpAt, drops, puddles, vents, fences, melted, rand: this.rand.state(), spider: this.spider?.id,
       ants: this.ants.map(a => ({ ...a, target: null })), rocks: this.rocks,
       colonies: this.colonies.map(c => ({ ...c, visible: 0, trail: 0, explored: [...c.explored].join('') })) };
   }

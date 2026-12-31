@@ -21,6 +21,15 @@ export const TEAMS = {
   green: team('Green', '#12a150', '#46cc7e', '#cdf7dc', '#075c2b', [18, 160, 80]),
   pink: team('Pink', '#f0409a', '#ff80be', '#ffe0ef', '#94195a', [240, 64, 154]),
 };
+// Looks won in the campaign, for the player's own ants. deco paints the belly. like: the team color and the kind of ant that look too close to it.
+const look1 = (skin, like, deco) => ({ ...skin, like, deco });
+export const LOOKS = {
+  honey: look1({ ...team('Honey', '#d98806', '#ffc130', '#fff3bd', '#5e3004', [235, 170, 20]), band: '#7a3a04' }, { team: 'orange', kind: 'fire' }, g => { oval(g, -6.4, 0.5, 3.3, 2.2, '#ffd95c'); oval(g, -7.6, -1.2, 1.9, 0.9, '#fffbe0'); for (const [x, y] of [[-4.6, 1.5], [-6.8, 1.9], [-8.6, 0.9]]) oval(g, x, y, 0.6, 0.6, '#c97a04'); }),
+  pearl: look1(team('Pearl', '#e6ddf2', '#b9a4e0', '#ffffff', '#6d5a94', [190, 160, 230]), { team: 'pink', kind: 'termite' }, g => { oval(g, -6.6, 0, 3.9, 2.8, '#f7b9dc'); oval(g, -6.9, -0.5, 3.2, 2.1, '#a8e6e2'); oval(g, -7.2, -0.9, 2.2, 1.3, '#fff7d9'); oval(g, -7.8, -1.4, 1, 0.6, '#fff'); }),
+  frost: look1(team('Frost', '#a9dcf7', '#6db9e8', '#ffffff', '#2f6a9c', [90, 180, 235]), { team: 'blue', kind: 'termite' }, g => { oval(g, -6.6, 0, 3.9, 2.8, '#5aa9dc'); g.strokeStyle = '#fff'; g.lineWidth = 0.75; for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(-6.6 - cos(a) * 2.9, -sin(a) * 2.7); g.lineTo(-6.6 + cos(a) * 2.9, sin(a) * 2.7); g.stroke(); } }),
+  stardust: look1({ ...team('Stardust', '#3b2a86', '#6a4fd0', '#c9b6ff', '#1d1348', [110, 80, 220]), band: '#ffd75a', dot: '#6a4fd0' }, { team: 'purple', kind: 'black' }, g => { oval(g, -6.6, 0, 4.1, 2.9, '#241765'); oval(g, -6, 0.4, 2.8, 1.5, '#5a3fc4', -0.4); for (const [x, y, r] of [[-8.7, -0.9, 0.75], [-5.2, -1.4, 0.55], [-6.7, 1.3, 0.8], [-4.2, 0.8, 0.5], [-9, 1.1, 0.45]]) oval(g, x, y, r, r, '#ffe27a'); }),
+};
+const dyed = k => TEAMS[k] || LOOKS[k];
 // The skins of the colonies on the map, set when a match starts.
 export const SKIN = [SKINS.black, SKINS.red, SKINS.fire, SKINS.termite];
 const DARK = '#160d07', RIM = 480;
@@ -48,6 +57,7 @@ function paintAnt(g, type, skin, f, age, lv) {
   if (type === 'spitter') { oval(g, -6.9, 0, al * 0.78, ab * 0.74, up > 1 ? '#d2f53a' : '#ffd23c'); g.strokeStyle = skin.body; g.lineWidth = 1.1; for (const x of [-9, -6.4, -3.9]) { g.beginPath(); g.ellipse(x, 0, 0.9, ab * 0.85, 0, -1.5, 1.5); g.stroke(); } }
   else { g.strokeStyle = skin.mid; g.lineWidth = 0.7; for (const x of [-8.6, -6.4, -4.4]) { g.beginPath(); g.ellipse(x, 0, 0.9, ab * 0.82, 0, -1.5, 1.5); g.stroke(); } }
   oval(g, -7.4, -ab * 0.42, al * 0.42, ab * 0.18, skin.shine);
+  if (skin.deco && type !== 'spitter') skin.deco(g);
   if (age && type !== 'spitter') { g.strokeStyle = skin.band; g.lineWidth = 1.3; for (const x of age > 1 ? [-8.4, -5.2] : [-6.6]) { g.beginPath(); g.ellipse(x, 0, 1, ab * 0.9, 0, -1.55, 1.55); g.stroke(); } }
   // waist, thorax, head
   oval(g, -1.5, 0, 1.2, 1.1, skin.leg); oval(g, 1.4, 0, 3.1, 2.1, skin.body); oval(g, 1.7, -0.8, 1.6, 0.6, skin.mid);
@@ -81,8 +91,9 @@ export function mapPreview(c, game, dots) {
   game.colonies.forEach((n, i) => { const k = WORLD.s; g.save(); g.translate(n.x, n.y); g.scale(k, k); g.translate(-n.x, -n.y); const S = dots[i], word = i ? 'Rival' : 'You', w = g.measureText(word).width + 70; oval(g, n.x, n.y, 86, 86, '#fff'); oval(g, n.x, n.y, 66, 66, S); const x = max(w / 2 + 20, min(WORLD.w - w / 2 - 20, n.x)), y = n.y + (n.y < WORLD.h / 2 ? 1 : -1) * 160; g.fillStyle = '#2b170c'; g.beginPath(); g.roundRect(x - w / 2, y - 62, w, 124, 40); g.fill(); g.fillStyle = '#fff0d2'; g.fillText(word, x, y + 4); g.restore(); });
   g.restore();
 }
-export const teamDot = (kind, colour) => (colour ? TEAMS[colour] : SKINS[kind]).dot;
-export function antPortrait(c, kind) { const g = c.getContext('2d'); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
+export const teamDot = (kind, colour) => (dyed(colour) || SKINS[kind]).dot;
+// look: one of LOOKS to wear instead.
+export function antPortrait(c, kind, look) { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(4.6, 4.6); paintAnt(g, 'soldier', LOOKS[look] || SKINS[kind], 0, 1, 1); g.restore(); }
 // The same soldier at any size and place in a picture, facing left if flip is set.
 export function antAt(g, kind, x, y, size, flip) { g.save(); g.translate(x, y); g.scale(flip ? -size : size, size); paintAnt(g, 'soldier', SKINS[kind], 0, 1, 1); g.restore(); }
 // pose: how far the body is raised off its feet, in the spider's own frame, and how much it is climbing, crouching or stretched out in the air.
@@ -300,7 +311,26 @@ function paintPopper(g, a, t, skin) {
   oval(g, 1, 0, 3, 2.6, '#8c2f12'); oval(g, 6, 0, 6, 4.6, '#b5441a'); oval(g, 6, -1.4, 3.6, 1.6, '#e8834a'); sash(g, 5, 2.4, 3.6, skin); oval(g, 14, 0, 5.6, 5.4, '#b5441a'); oval(g, 13.5, -1.8, 3, 1.6, '#e8834a');
   for (const s of [-1, 1]) { oval(g, 16, s * 3.2, 1.5, 1.7, '#1a0d06'); g.strokeStyle = '#5a1f0c'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(18, s * 1.8); g.lineTo(22, s * 6); g.lineTo(28, s * 7); g.stroke(); }
 }
+// The scorpion, won in the campaign: the tail arches over its back and whips forward when it strikes.
+function paintScorpion(g, a, t, skin) {
+  const q = t - a.biteT < 0.32 ? sin((t - a.biteT) / 0.32 * Math.PI) : 0, sway = sin(t * 1.8 + (a.id || 0)) * 2 * (1 - q); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#4a1d12'; g.lineWidth = 2.6;
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const sw = a.moving ? sin(a.step * 1.1 + i * 1.7 + (s > 0 ? 3 : 0)) * 3 : 0, x = 9 - i * 6; g.beginPath(); g.moveTo(x, s * 6); g.lineTo(x + 5 - i * 4 + sw * 0.5, s * 15); g.lineTo(x + 6 - i * 7 + sw, s * 22); g.stroke(); }
+  for (const s of [-1, 1]) {
+    g.strokeStyle = '#4a1d12'; g.lineWidth = 5; g.beginPath(); g.moveTo(12, s * 6); g.lineTo(20, s * 15); g.lineTo(29, s * 13); g.stroke(); g.strokeStyle = '#a8452a'; g.lineWidth = 2.6; g.stroke();
+    g.save(); g.translate(33, s * 12); g.rotate(-s * (0.15 + q * 0.3)); oval(g, 0, 0, 8, 5.4, '#4a1d12'); oval(g, 0, 0, 6.6, 4, '#c25a34'); oval(g, -1, -1.2, 3.4, 1.3, '#f0a072');
+    g.strokeStyle = '#4a1d12'; g.lineWidth = 3; g.beginPath(); g.moveTo(5, -3); g.quadraticCurveTo(13, -5, 15, -s * 0.5); g.moveTo(5, 3); g.quadraticCurveTo(13, 5, 15, 1.5); g.stroke(); g.restore();
+  }
+  for (let i = 4; i >= 0; i--) { const x = -16 + i * 5.4, h = 7 + i * 0.9; oval(g, x, 0, 6.4, h + 1.4, '#4a1d12'); oval(g, x, 0, 5, h, i % 2 ? '#a8452a' : '#b9502f'); oval(g, x + 0.5, -h * 0.4, 3, h * 0.24, '#e88a5c'); }
+  oval(g, 11, 0, 9, 9, '#4a1d12'); oval(g, 11, 0, 7.6, 7.6, '#c25a34'); oval(g, 10, -3, 4.4, 2, '#f0a072'); for (const s of [-1, 1]) oval(g, 15, s * 2.6, 1.7, 1.7, '#ffe27a'); sash(g, -3, 3, 6, skin);
+  // The tail, drawn over the body, with the sting held above the head
+  const P = []; for (let i = 0; i <= 6; i++) { const k = i / 6; P.push([-19 - sin(k * Math.PI) * 15 * (1 - q * 0.7) + k * k * (20 + q * 40), sin(k * Math.PI) * (11 * (1 - q * 0.6)) + sway * k]); }
+  P.forEach(([x, y], i) => { const r = 5.4 - i * 0.35; oval(g, x + 1.5, y + 3, r, r, 'rgba(50,20,10,.25)'); oval(g, x, y, r + 1.2, r + 1.2, '#4a1d12'); oval(g, x, y, r, r, i % 2 ? '#c25a34' : '#d9683e'); oval(g, x - 1, y - 1.4, r * 0.5, r * 0.3, '#f7b48c'); });
+  const [x, y] = P[6]; oval(g, x + 4, y, 5.6, 5, '#4a1d12'); oval(g, x + 4, y, 4.2, 3.6, '#b9e02f'); oval(g, x + 3, y - 1, 1.8, 1, '#f6ffcf'); g.strokeStyle = '#2a0f08'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x + 8, y); g.quadraticCurveTo(x + 13, y - 1, x + 15, y + 3); g.stroke();
+}
+// A bug by itself in the middle of a small canvas, for the menu.
+export function bugPortrait(c, type) { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(1.7, 1.7); ALLY[type](g, { step: 0, biteT: -9, id: 0 }, 0, SKINS.black); g.restore(); }
 const ALLY = {
+  scorpion: paintScorpion,
   popper: paintPopper,
   bomber: paintBomber,
   bee: paintBee, fly: paintFly, flutter: paintFlutter, firefly: paintFirefly, ladybug: paintLadybug,
@@ -796,10 +826,10 @@ export class Renderer {
     this.fogOn = true; this.shake = 0; this.rich = true; this.words = []; this.rings = []; this.nips = []; this.colours = null; this.film = false; // film: no health bars, for the title screen
   }
   // colours: null for the ants' natural looks, or the names of the team colours, yours first.
-  dress(colours = this.colours) { this.colours = colours; this.game?.colonies.forEach((c, i) => { SKIN[i] = colours ? TEAMS[colours[i]] : SKINS[c.kind]; }); sprites.clear(); allySprites.clear(); this.trT = 0; }
+  dress(colours = this.colours) { this.colours = colours; this.game?.colonies.forEach((c, i) => { SKIN[i] = dyed(colours?.[i]) || SKINS[c.kind]; }); sprites.clear(); allySprites.clear(); this.trT = 0; }
   // With team colours on, everyone stands on a disc of their side's colour.
   discs(on, k, t) {
-    if (!this.colours) return; const g = this.g, G = this.game;
+    if (!this.colours?.[1]) return; const g = this.g, G = this.game; // a look alone, without team colours, needs no discs
     for (const { id: team } of G.colonies) {
       g.beginPath(); for (const a of G.ants) if (a.team === team && on(a) && a.order.kind !== 'dug' && (!team || (this.shown(a.x, a.y) && !G.unseen(a, 0)))) { const x = a.ox + (a.x - a.ox) * k, y = a.oy + (a.y - a.oy) * k, R = a.r * 1.5; g.moveTo(x + R, y); g.arc(x, y, R, 0, TAU); }
       g.fillStyle = SKIN[team].dot; g.globalAlpha = 0.28; g.fill(); g.globalAlpha = 0.9; g.strokeStyle = SKIN[team].dot; g.lineWidth = 2; g.stroke(); g.globalAlpha = 1;

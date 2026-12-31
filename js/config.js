@@ -31,6 +31,8 @@ export const UNITS = {
   champion: { name: 'Mantis',       hp: 680, dmg: 40, cd: 1.3, range: 28, speed: 45, r: 24, sight: 200, aggro: 170, cost: 340, hatch: 30, needsAge: 2, ally: true, max: 1, armor: 0.8, turn: 2.2, does: 'The strongest fighter you can have. Slow to turn, so guard its back' },
   bomber:   { name: 'Acid bomber',  hp: 95,  dmg: 18, cd: 2.4, range: 6,  speed: 52, r: 14, sight: 210, aggro: 190, cost: 170, hatch: 18, needsAge: 2, needs: 'acid', ally: true, max: 3, flies: true, does: 'A flying bombardier beetle. Drops acid on crowds and buildings from out of reach, but spitters, towers and nests can hit it' },
   popper:   { name: 'Exploding ant', hp: 60, dmg: 62, cd: 1,  range: 6,  speed: 66, r: 11, sight: 190, aggro: 170, cost: 90, hatch: 9, needsAge: 1, needs: 'acid', ally: true, max: 4, siege: 2, does: 'Runs into a crowd and blows itself up, splashing everything around it. If it is killed first, it still bursts at half strength' },
+  // prize: only for players who have won it in the campaign. sting: seconds its poison lasts.
+  scorpion: { name: 'Scorpion',     hp: 310, dmg: 16, cd: 1.1, range: 24, speed: 56, r: 19, sight: 190, aggro: 160, cost: 180, hatch: 18, needsAge: 1, ally: true, prize: true, max: 2, armor: 0.8, sting: 7, does: 'Strikes over the heads of your front line. Its sting poisons, so a bitten enemy keeps losing health for 7 seconds' },
   // Leaves the nest only when it falls. The match ends with her.
   queen:    { name: 'Queen',        hp: 700, dmg: 24, cd: 1,   range: 9,  speed: 50, r: 19, sight: 220, aggro: 60, royal: true },
   spider:  { name: 'Spider',  hp: 520, dmg: 20, cd: 0.7, range: 10,  speed: 84, r: 26, sight: 0,   aggro: 150, cost: 0,  hatch: 0 },

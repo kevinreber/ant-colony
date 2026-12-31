@@ -7,7 +7,7 @@ import { Game, LAIR } from '../js/sim.js';
 import { RivalAI } from '../js/ai.js';
 import { FLANK, WILD, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
-import { offer, starsFor } from '../js/campaign.js';
+import { GARDENS, REWARDS, RULES, earned, foeTraits, offer, starsFor } from '../js/campaign.js';
 import { challenge, setup, open, dayOf, streak, better, asked, message, TWISTS } from '../js/daily.js';
 import { SCENES, LASTS, stage, feed } from '../js/title.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
@@ -643,4 +643,24 @@ test('daily results: days in a row, the best try and the link to share', () => {
   const text = message(challenge(2), { won: true, time: 754.6, stars: [true, true, false], try: 2 }); assert.match(text, /12:34 on try 2/);
   assert.deepEqual(asked(new URL(text.match(/https:\S+/)[0]).search, 2), { n: 2, t: 754 });
   assert.equal(asked('?x=1', 5), null); assert.deepEqual(asked('?daily', 5), { n: 5, t: 0 }); assert.deepEqual(asked('?daily=99&t=<b>', 5), { n: 5, t: 0 }); assert.equal(asked('?daily=6', 5).n, 6);
+});
+
+test('each garden earns one thing, and gardens won earlier count', () => {
+  assert.equal(REWARDS.length, GARDENS.length); assert.equal(new Set(REWARDS.map(r => r.key)).size, REWARDS.length);
+  const at = n => ({ stars: Array.from({ length: n }, () => [true, false, false]) }), all = n => ['look', 'rule', 'bug'].flatMap(k => earned(at(n), k)); assert.deepEqual(all(0), []); assert.equal(all(8).length, 8);
+  assert.deepEqual(earned(at(5), 'bug'), ['scorpion']); assert.deepEqual(earned(at(4), 'bug'), []);
+  for (const r of REWARDS) if (r.kind === 'rule') assert.ok(RULES[r.key]); else if (r.kind === 'bug') assert.ok(UNITS[r.key].prize);
+});
+
+test('only a player who won the scorpion can hatch it, and its sting poisons', () => {
+  const g = new Game(); for (const c of g.colonies) { c.food = 999; c.age = 2; }
+  assert.match(g.hatch(0, 'scorpion'), /campaign/); g.prizes = ['scorpion']; assert.equal(g.hatch(0, 'scorpion'), ''); assert.match(g.hatch(1, 'scorpion'), /campaign/);
+  const s = g.spawn('scorpion', 0, 800, 900), foe = g.spawn('major', 1, 830, 900); run(g, 3); assert.ok(foe.sick > g.time); assert.equal(foe.sickBy, 0); assert.ok(s.hp > 0);
+});
+
+test('harder rules: a head start for rivals, more night and more trouble, kept in a saved match', () => {
+  const g = new Game({ foeTraits: foeTraits(['head']) }); assert.equal(g.count(1), 15); assert.equal(g.count(0), 6); assert.equal(g.colonies[1].food - g.colonies[0].food, 320);
+  const dark = q => { let n = 0; for (q.time = 0; q.time < 1500; q.time++) n += q.night() > 0.5; return n / 1500; }; assert.ok(dark(new Game({ rules: ['nights'] })) > 0.5); assert.ok(dark(new Game()) < 0.35);
+  assert.ok(new Game({ rules: ['wild'] }).troubleAt < new Game().troubleAt); assert.deepEqual(Game.load(JSON.parse(JSON.stringify(new Game({ rules: ['wild'] }).save()))).rules, ['wild']);
+  const old = JSON.parse(JSON.stringify(new Game().save())); delete old.rules; assert.deepEqual(Game.load(old).rules, []);
 });

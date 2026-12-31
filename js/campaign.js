@@ -24,6 +24,22 @@ export const TRAITS = {
   royal: { name: 'Royal scent', does: 'The queen\'s powers recharge 20% faster' },
 };
 
+// What winning each garden earns for good, in the same order. A look dresses your own ants in any match, a rule makes single battles harder, and a bug joins the Bugs tab.
+export const REWARDS = [
+  { kind: 'look', key: 'honey' }, { kind: 'rule', key: 'head' }, { kind: 'look', key: 'pearl' }, { kind: 'rule', key: 'nights' },
+  { kind: 'bug', key: 'scorpion' }, { kind: 'look', key: 'frost' }, { kind: 'rule', key: 'wild' }, { kind: 'look', key: 'stardust' },
+];
+// foe: traits every rival gets. The rest are rules the world itself follows, in sim.js.
+export const RULES = {
+  head: { name: 'Head start', does: 'Every rival begins with 320 more food and 9 more workers', foe: { stores: 4, brood: 3 } },
+  nights: { name: 'Long nights', does: 'Night falls twice as often, so it is dark more than half the time' },
+  wild: { name: 'Angry skies', does: 'Trouble strikes the middle ground twice as often' },
+};
+// Worked out from the stars, so gardens won before there were rewards count too.
+export const earned = (campaign, kind) => REWARDS.filter((r, i) => r.kind === kind && campaign.stars[i]).map(r => r.key);
+export const wonAt = key => GARDENS[REWARDS.findIndex(r => r.key === key)].name;
+export const foeTraits = rules => Object.assign({}, ...rules.map(k => RULES[k].foe || {}));
+
 export const fresh = () => ({ stars: [], traits: {}, pick: false });
 
 // Three different traits to choose from after winning garden i.

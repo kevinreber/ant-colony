@@ -42,6 +42,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - A single battle can have up to three rivals. It is everyone against everyone: the rivals attack each other too. The map is then a large square with a nest in each corner (with two rivals, one corner stays empty). When a colony falls its ants scatter and its food is free to take. You win when yours is the last one left, and lose when your own queen falls.
 - Save part of your army with Shift and a number, then press the number to select it again. Fighters sent away from a fight leave it.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
+- Winning a campaign garden also earns something to keep: four new looks for your own ants, three harder rules for single battles, and the scorpion for the Bugs tab. Everything else is open to everyone from the start.
 - From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, bombardier beetles drop acid from the air, exploding ants run into a crowd and blow up (research makes the blast wider), ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
 - Aphid farms pay food to whoever holds the ground around them.
 - Research poison bites or thorny shells, but not both.
@@ -78,7 +79,7 @@ npm run build      # pack everything into dist/ant-colony.html
 |---|---|
 | `js/config.js` | Every balance number |
 | `js/maps.js` | The battlefields. Each lists half a map, and the other half is mirrored. With three or four colonies that half is turned around the center four times |
-| `js/campaign.js` | The gardens, traits and stars |
+| `js/campaign.js` | The gardens, traits, stars and what each garden earns |
 | `js/daily.js` | The daily challenge: what each day brings, days in a row, and the link to share |
 | `js/postcard.js` | The picture of a daily result |
 | `js/title.js` | The staged battles behind the title screen |
