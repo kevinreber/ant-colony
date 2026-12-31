@@ -12,6 +12,7 @@ import { challenge, setup, open, dayOf, streak, better, asked, message, TWISTS }
 import { place, marksAt } from '../js/count.js';
 import { SCENES, LASTS, stage, feed } from '../js/title.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
+import { HARMS, stung } from '../js/danger.js';
 
 // npm test splits the tests over four processes, and each takes every fourth one.
 const [part, parts] = (process.env.PART || '0/1').split('/').map(Number); let seen = 0;
@@ -649,4 +650,25 @@ test('daily results: days in a row, the best try and the link to share', () => {
 test('anonymous counts name the match, and a saved match does not repeat its marks', () => {
   assert.deepEqual([{ garden: 0, level: 'first' }, { level: 'easy' }, { daily: 4, level: 'easy' }].map(place), ['garden-1', 'battle-easy', 'daily']);
   assert.deepEqual([0, 59, 60, 299, 300, 5000].map(marksAt), [0, 0, 1, 2, 3, 5]);
+});
+
+test('the game knows what is hurting your ants, and forgets it once it stops', () => {
+  const g = new Game({ map: 'lava' }), v = g.vents[0]; g.time = 100; while (g.fumes(v) !== 2) g.time += 0.5; g.time += 1;
+  const mine = g.spawn('soldier', 0, v.x, v.y), theirs = g.spawn('soldier', 1, v.x + 20, v.y); for (const a of [mine, theirs]) a.order = { kind: 'hold', x: a.x, y: a.y }; g.step(STEP);
+  const h = g.harms.find(q => q.k === 'gas'); assert.equal(h.from, v); assert.deepEqual([...h.hit.keys()], [mine.id]); assert.ok(stung(g).has(mine.id));
+  assert.ok(!g.harms.some(q => q.k === 'poison')); mine.x = mine.ox = g.colonies[0].x; mine.y = mine.oy = g.colonies[0].y + 60; g.step(STEP); assert.ok(g.harms.some(q => q.k === 'poison'));
+  assert.equal(JSON.parse(JSON.stringify(g.save())).harms, undefined); run(g, 6); assert.equal(g.harms.filter(q => q.hit.has(mine.id)).length, 0);
+});
+
+test('a wild creature is named and marked, but a rival ant is not', () => {
+  const g = new Game(), a = g.spawn('major', 0, 700, 400), b = g.ants.find(q => q.type === 'beetle'), foe = g.spawn('soldier', 1, 700, 420);
+  g.hurt(a, 5, foe); assert.equal(g.harms.length, 0); g.hurt(a, 5, b); g.hurt(foe, 5, b); assert.equal(g.harms.length, 1); assert.equal(g.harms[0].from, b); assert.equal(g.harms[0].k, 'beetle');
+});
+
+test('everything that hurts ants on the wildest maps has a name', () => {
+  for (const map of ['lava', 'moon', 'pond']) {
+    const g = new Game({ map }), ais = [new RivalAI(g, 0), new RivalAI(g, 1)], met = new Set();
+    for (let i = 0; i < 360 / STEP && g.winner === null; i++) { for (const a of ais) a.step(STEP); g.step(STEP); g.events.length = 0; for (const h of g.harms) met.add(h.k); }
+    assert.ok(met.size > 1, map); for (const k of met) assert.ok(HARMS[k] || UNITS[k]?.name, `${map}: ${k}`);
+  }
 });

@@ -19,7 +19,7 @@ const wrap = name => {
 };
 
 // Leaves first: each file may only use the ones before it.
-const code = ['config', 'maps', 'recap', 'sim', 'ai', 'audio', 'music', 'nature', 'render', 'campaign', 'daily', 'count', 'postcard', 'coach', 'title', 'logo', 'main'].map(wrap).join('\n');
+const code = ['config', 'maps', 'recap', 'sim', 'ai', 'audio', 'music', 'nature', 'danger', 'render', 'campaign', 'daily', 'count', 'postcard', 'coach', 'title', 'logo', 'main'].map(wrap).join('\n');
 const html = read('index.html', 'utf8')
   .replace(/<!-- site only -->[^]*<!-- \/site only -->\n/, '') // links to files the single page doesn't carry
   .replace('<link rel="stylesheet" href="css/style.css">', () => `<style>\n${read('css/style.css', 'utf8')}</style>`)
