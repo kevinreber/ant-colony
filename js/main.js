@@ -1,8 +1,8 @@
 // Ties the simulation, the drawing and the player's hands together.
 import { Game, hand } from './sim.js';
 import { RivalAI } from './ai.js';
-import { Renderer, antSprite, allySprite, antPortrait, mapPicture, mapPreview, teamDot, TEAMS } from './render.js';
-import { GARDENS, TRAITS, fresh, offer, starsFor } from './campaign.js';
+import { Renderer, antSprite, allySprite, antPortrait, bugPortrait, mapPicture, mapPreview, teamDot, TEAMS, LOOKS } from './render.js';
+import { GARDENS, TRAITS, REWARDS, RULES, TAMED, mastered, earned, wonAt, foeTraits, fresh, offer, starsFor } from './campaign.js';
 import { challenge, setup, open, dayOf, dateOf, streak, better, asked, message, tryWord, TWISTS } from './daily.js';
 import { postcard } from './postcard.js';
 import { harmName } from './danger.js';
@@ -40,7 +40,8 @@ function begin(kind, what = { level: 'normal', foe: 'red' }, saved = null) {
   const demo = kind === 'menu', G = GARDENS[what.garden], C = challenge(what.daily || 1), D = !!what.daily; if (G) { match.level = G.level; match.foe = G.foe; }
   if (D) { match = { daily: C.n, today: saved ? what.today : C.n === dayOf(), level: C.level, own: C.own, foe: C.foe, par: C.par }; if (!saved) { (log[C.n] ||= { tries: 0 }).tries++; store.set('ants-daily', log); } }
   const lv = LEVELS[match.level];
-  game = demo ? stage(scene) : saved ? Game.load(saved.game) : D ? open(new Game(setup(C)), C) : new Game({ seed: (Math.random() * 1e9) | 0, gather: [1, lv.gather, lv.gather, lv.gather], kinds: [match.own || 'black', ...(match.foes || [match.foe])], map: G ? G.map : what.map || 'meadow', size: G ? 'small' : what.size || 'small', traits: G ? campaign.traits : {} });
+  game = demo ? stage(scene) : saved ? Game.load(saved.game) : D ? open(new Game(setup(C)), C) : new Game({ seed: (Math.random() * 1e9) | 0, gather: [1, lv.gather, lv.gather, lv.gather], kinds: [match.own || 'black', ...(match.foes || [match.foe])], map: G ? G.map : what.map || 'meadow', size: G ? 'small' : what.size || 'small', traits: G ? campaign.traits : {}, rules: match.rules || [], foeTraits: foeTraits(match.rules || []) });
+  game.prizes = D ? [] : earned(campaign, 'bug'); // the daily challenge is the same for everyone
   ais = demo ? [] : game.colonies.slice(1).map(c => new RivalAI(game, c.id, match.level));
   if (saved) [saved.ai].flat().forEach((a, i) => Object.assign(ais[i], a));
   app.classList.toggle('square', WORLD.four); mini.width = WORLD.four ? 260 : 300; mini.height = WORLD.four ? 260 : 200; $('foebar').innerHTML = '<i></i>'.repeat(game.colonies.length - 1);
@@ -75,6 +76,9 @@ if ([1, 2, 3].includes(store.get('ants-rivals'))) rivals = store.get('ants-rival
 const tint = { on: false, mine: 'blue', theirs: 'orange', ...store.get('ants-colours') };
 if (!TEAMS[tint.mine] || !TEAMS[tint.theirs] || tint.mine === tint.theirs) Object.assign(tint, { mine: 'blue', theirs: 'orange' });
 let campaign = { ...fresh(), ...store.get('ants-campaign') };
+// What the campaign has unlocked: the look being worn, and the harder rules switched on for single battles.
+const dress = () => (earned(campaign, 'look').includes(tint.look) ? tint.look : null), strict = new Set(store.get('ants-strict') || []);
+const rules = () => earned(campaign, 'rule').filter(k => strict.has(k)), beaten = store.get('ants-beaten') || {}; // beaten: the hardest level won under each rule
 // Daily results by number: { tries, best, day }. day: won on the day itself, which is what a streak counts.
 const log = store.get('ants-daily') || {}, low = s => s[0].toLowerCase() + s.slice(1);
 // The match is saved as you play, so a reload or an update never loses it.
@@ -96,8 +100,13 @@ const kinds = (key, now) => `<div class="foes">${Object.entries(KIND_NAMES).map(
 const sides = () => `<div class="sides"><div><h2>You</h2>${kinds('own', own)}</div><div><h2>${rivals > 1 ? 'Your rivals' : 'Your rival'}</h2>${rivals > 1 ? `<div class="slots" role="group" aria-label="Which rival">${foes.slice(0, rivals).map((k, i) => `<button data-slot="${i}" aria-pressed="${i === slot}" style="--c:${TEAMS[wear()[i + 1]].dot}">${KIND_NAMES[k]}</button>`).join('')}</div>` : ''}${kinds('foe', foes[slot])}</div></div>`;
 // Two colonies of the same kind always wear team colours, or nobody could tell them apart. So does everyone when there are more than two.
 const camps = () => (mode === 'play' ? game.colonies.map(c => c.kind) : [own, ...foes.slice(0, rivals)]);
-const twins = () => { const k = camps(); return k.length > 2 || k[0] === k[1]; };
-const wear = () => (tint.on || twins() ? [tint.mine, tint.theirs, ...['pink', 'green', 'red', 'purple', 'orange', 'blue'].filter(k => k !== tint.mine && k !== tint.theirs)].slice(0, camps().length) : null);
+// A look counts as its own colour, so it only clashes with the one kind that resembles it.
+const alike = k => k.length > 2 || (dress() ? LOOKS[dress()].like.kind === k[1] : k[0] === k[1]), twins = () => alike(camps()), teamed = () => tint.on || twins();
+// One colour for each side, or null for natural ants. Your look replaces your colour, and rivals keep off the team colour that is close to it.
+const wear = (k = camps()) => {
+  const L = dress(), near = L && LOOKS[L].like.team; if (!tint.on && !alike(k)) return L ? [L, null] : null;
+  const me = L || tint.mine, them = tint.theirs === near ? tint.mine : tint.theirs; return [me, them, ...['pink', 'green', 'red', 'purple', 'orange', 'blue'].filter(q => q !== me && q !== them && q !== near)].slice(0, k.length);
+};
 const fields = () => `<div class="fields">${Object.entries(MAP_NAMES).map(([k, name]) => `<button data-field="${k}" aria-pressed="${k === field}"><canvas width="288" height="288"></canvas>${name}</button>`).join('')}<button data-lucky><svg aria-hidden="true" viewBox="0 0 44 44"><rect x="8" y="8" width="28" height="28" rx="6" fill="#d9a441"/><g fill="#2b170c"><circle cx="15" cy="15" r="3"/><circle cx="29" cy="15" r="3"/><circle cx="22" cy="22" r="3"/><circle cx="15" cy="29" r="3"/><circle cx="29" cy="29" r="3"/></g></svg>Surprise me</button></div>`;
 const counts = () => `<div class="levels gfx counts" role="group" aria-label="How many rivals">${[['1 rival', 'One on one'], ['2 rivals', 'All against all'], ['3 rivals', 'A nest in every corner']].map(([name, note], i) => `<button data-rivals="${i + 1}" aria-pressed="${i + 1 === rivals}"><b>${name}</b>${note}</button>`).join('')}</div>`;
 const sizes = () => rivals > 1 ? '<p class="onesize">With more than one rival the map is a large square.</p>' : `<div class="levels gfx sizes" role="group" aria-label="Map size">${[['small', 'Small', 'Shorter marches, quicker fights'], ['large', 'Large', 'Twice the ground, with more on it']].map(([k, name, note]) => `<button data-size="${k}" aria-pressed="${k === size}"><b>${name}</b>${note}</button>`).join('')}</div>`;
@@ -111,13 +120,30 @@ function showMap() {
   const p = previews[size + field + rivals] ||= new Game({ map: field, size, seed: 7, kinds: ['black', 'red', 'fire', 'termite'].slice(0, rivals + 1) }), dye = wear(); p.fit(); c.height = WORLD.four ? 600 : 400; c.style.aspectRatio = WORLD.four ? 1 : '';
   mapPreview(c, p, camps().map((k, i) => teamDot(k, dye?.[i]))); game?.fit(); // the match behind the menu may be another size
 }
-const swatches = (who, label) => `<div class="swatches" role="group" aria-label="${label}"><span>${label}</span>${Object.entries(TEAMS).map(([k, t]) => `<button data-${who}="${k}" aria-label="${t.name}" aria-pressed="${tint[who] === k}" style="--c:${t.dot}"></button>`).join('')}</div>`;
-const colours = () => `<div class="colours"><h2>Ant colors</h2><div class="levels gfx"><button data-tint="0" aria-pressed="${!wear()}"${twins() ? ' disabled' : ''}><b>Natural</b>${twins() ? camps().length > 2 ? 'Only with a single rival' : 'Both sides would look the same' : 'Each kind keeps its own look'}</button><button data-tint="1" aria-pressed="${!!wear()}"><b>Team colors</b>One bold color for each side</button></div>${wear() ? swatches('mine', 'You') + swatches('theirs', camps().length > 2 ? 'Rival 1' : 'Rival') : ''}</div>`;
+const swatches = (who, label) => `<div class="swatches" role="group" aria-label="${label}"><span>${label}</span>${Object.entries(TEAMS).map(([k, t]) => `<button data-${who}="${k}" aria-label="${t.name}" aria-pressed="${who === 'mine' ? !dress() && tint.mine === k : (wear()?.[1] || tint.theirs) === k}"${who === 'theirs' && dress() && LOOKS[dress()].like.team === k ? ' disabled title="Too close to your look"' : ''} style="--c:${t.dot}"></button>`).join('')}</div>`;
+const colours = () => `<div class="colours"><h2>Ant colors</h2><div class="levels gfx"><button data-tint="0" aria-pressed="${!teamed()}"${twins() ? ' disabled' : ''}><b>Natural</b>${twins() ? camps().length > 2 ? 'Only with a single rival' : 'Both sides would look alike' : 'Each kind keeps its own look'}</button><button data-tint="1" aria-pressed="${teamed()}"><b>Team colors</b>One bold color for each side</button></div>${teamed() ? swatches('mine', 'You') + swatches('theirs', camps().length > 2 ? 'Rival 1' : 'Rival') : ''}${wardrobe()}</div>`;
+// Everything the campaign can earn. Locked ones say which campaign garden wins them.
+const LOCK = '<svg class="lock" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="3.5" y="8.5" width="13" height="9.5" rx="2" fill="currentColor"/></svg>';
+const wardrobe = () => `<h2>Looks won in the campaign</h2><div class="looks" role="group" aria-label="Your look"><button data-look="" aria-pressed="${!dress()}"><canvas width="156" height="120"></canvas><b>Plain</b></button>${REWARDS.filter(r => r.kind === 'look').map(({ key }) => { const has = earned(campaign, 'look').includes(key); return `<button data-look="${key}" aria-pressed="${dress() === key}"${has ? '' : ' disabled'}><canvas width="156" height="120"></canvas><b>${LOOKS[key].name}</b>${has ? '' : `<small>${LOCK}Garden ${REWARDS.findIndex(r => r.key === key) + 1}</small>`}</button>`; }).join('')}</div>`;
+const harder = () => `<div class="harder"><h2>Harder rules won in the campaign</h2><div class="levels gfx">${Object.entries(RULES).map(([k, r]) => { const has = earned(campaign, 'rule').includes(k); return `<button data-rule="${k}" aria-pressed="${has && strict.has(k)}"${has ? '' : ' disabled'}><b>${r.name}</b>${r.does}${has ? beaten[k] ? `<small>Beaten on ${LEVELS[beaten[k]].name}</small>` : '' : `<small>${LOCK}Win ${low(wonAt(k))}</small>`}</button>`; }).join('')}</div></div>`;
+const REWARD_KIND = { look: 'New look', rule: 'Harder rule', bug: 'New bug' }, REWARD_ICON = {
+  head: '<path d="M10 38V8" stroke="#f6ecd6" stroke-width="4" stroke-linecap="round"/><path d="M12 8h30l-7 9 7 9H12z" fill="#ff6a4a"/>', nights: '<path d="M33 6a19 19 0 1 0 11 27A16 16 0 0 1 33 6Z" fill="#cfd8ff"/><circle cx="40" cy="14" r="2.4" fill="#ffe27a"/><circle cx="33" cy="22" r="1.8" fill="#ffe27a"/>', wild: '<path d="M14 26a9 9 0 0 1 2-17 11 11 0 0 1 20 3 8 8 0 0 1-1 14Z" fill="#a9b4c6"/><path d="M27 22l-9 12h7l-3 10 11-14h-7l4-8Z" fill="#ffd23c"/>',
+};
+const rewardName = ({ kind, key }) => (kind === 'look' ? `${LOOKS[key].name} look` : kind === 'rule' ? RULES[key].name : UNITS[key].name);
+const rewardPic = ({ kind, key }) => (kind === 'rule' ? `<svg viewBox="0 0 50 48" aria-hidden="true">${REWARD_ICON[key]}</svg>` : `<canvas data-pic="${key}" width="156" height="120"></canvas>`);
+const rewardUse = ({ kind, key }) => (kind === 'look' ? 'Dress your own ants in it, in any match' : kind === 'rule' ? `${RULES[key].does}. Switch it on under Customize in a single battle` : `Hatch it from the Bugs tab once your nest is a ${AGES[UNITS[key].needsAge].name.toLowerCase()}`);
+const prizes = on => `<div class="prizes" role="list" aria-label="What each garden earns">${REWARDS.map((r, i) => `<div role="listitem"${campaign.stars[i] ? ' class="has"' : ''}${i === on ? ' aria-current="true"' : ''}>${rewardPic(r)}<b>${rewardName(r)}</b><small>${campaign.stars[i] ? 'Yours' : `${LOCK}Garden ${i + 1}`}</small></div>`).join('')}</div>`;
+const wearIt = key => (dress() === key ? '<button class="go alt" disabled>Wearing it</button>' : `<button class="go alt" data-puton="${key}">Wear it now</button>`);
+const tamed = Object.values(TAMED), howTo = key => tamed.includes(key) ? `Win all three stars for ${low(wonAt(key))}` : `Win ${low(wonAt(key))}`;
+const herd = on => `<div class="prizes tame" role="list" aria-label="Creatures to tame">${Object.entries(TAMED).map(([i, key]) => { const r = { kind: 'bug', key }, has = mastered(campaign.stars[i]); return `<div role="listitem"${has ? ' class="has"' : ''}${+i === on ? ' aria-current="true"' : ''}>${rewardPic(r)}<div><b>${rewardName(r)}</b><small>${has ? 'Yours' : `${LOCK}Three stars: ${low(GARDENS[i].name)}`}</small></div></div>`; }).join('')}</div>`;
+const newPrize = r => `<div class="won">${rewardPic(r)}<div><small>${REWARD_KIND[r.kind]}</small><b>${rewardName(r)}</b><p>${r.kind === 'bug' ? `${UNITS[r.key].does}. ` : ''}${rewardUse(r)}.</p></div>${r.kind === 'look' ? wearIt(r.key) : ''}</div>`;
+function setLook(k) { tint.look = k || null; store.set('ants-colours', tint); if (mode === 'play') view.dress(wear()); lookKey = ''; eggsKey = ''; if (mode === 'play') { bugPictures(); panel(); } showMap(); }
 const redress = () => { const box = $('card').querySelector('.sides'); if (!box) return; box.outerHTML = sides(); portraitsOn(); };
-const portraitsOn = () => { for (const b of $('card').querySelectorAll('[data-foe], [data-own]')) antPortrait(b.firstChild, b.dataset.foe || b.dataset.own); };
-const redye = () => { const box = $('card').querySelector('.colours'); if (box) box.outerHTML = colours(); if ($('outfit')) $('outfit').textContent = outfit(); };
+const portraitsOn = () => { for (const b of $('card').querySelectorAll('[data-foe], [data-own]')) antPortrait(b.firstChild, b.dataset.foe || b.dataset.own); for (const b of $('card').querySelectorAll('[data-look]')) antPortrait(b.firstChild, camps()[0], b.dataset.look); for (const c of $('card').querySelectorAll('[data-pic]')) if (UNITS[c.dataset.pic]) bugPortrait(c, c.dataset.pic); else antPortrait(c, 'black', c.dataset.pic); };
+const redye = () => { const box = $('card').querySelector('.colours'); if (box) { box.outerHTML = colours(); portraitsOn(); } if ($('outfit')) $('outfit').textContent = outfit(); };
 function setTint(d) {
   if (d.tint) tint.on = d.tint === '1';
+  if (d.mine) tint.look = null; // a plain team colour takes the place of a look
   // Taking the other side's colour trades with it, so the two are never the same.
   for (const [a, b] of [['mine', 'theirs'], ['theirs', 'mine']]) if (d[a]) { if (tint[b] === d[a]) tint[b] = tint[a]; tint[a] = d[a]; }
   store.set('ants-colours', tint); if (mode === 'play') view.dress(wear()); lookKey = ''; eggsKey = ''; bugPictures(); panel(); showMap();
@@ -138,9 +164,9 @@ function home() {
   card(`<h1>${brass(!shownLogo, still.matches)}</h1><p class="hook"><span>Start with one nest.</span> <span>Take over the garden.</span> <em>Then the moon.</em></p><div class="choices">${button(...lead, true)}</div><div class="more">${todayRow()}${old && !(all && !s) ? '<button data-go="campaign">Campaign</button>' : ''}<button data-go="battle">Single battle</button><button data-go="how">How to play</button></div><p class="plain">Free in your browser. No sign-up, no ads, nothing to download.</p><button class="back tuneon" data-tune="next"></button><p id="where" aria-hidden="true"></p>`, false, true); showTune(); caption(); shownLogo = true;
 }
 // What the Customize row says while it is closed.
-const outfit = () => `${KIND_NAMES[own]} against ${listed(foes.slice(0, rivals).map(k => KIND_NAMES[k].toLowerCase()))}, ${wear() ? 'team' : 'natural'} colors`;
+const outfit = () => `${KIND_NAMES[own]} against ${listed(foes.slice(0, rivals).map(k => KIND_NAMES[k].toLowerCase()))}, ${teamed() ? 'team' : 'natural'} colors${dress() ? `, ${LOOKS[dress()].name.toLowerCase()} look` : ''}${rules().length ? `, ${many(rules().length, 'harder rule')}` : ''}`;
 let dressing = false;
-const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Map</h2>${fields()}<div id="sizebox">${sizes()}</div>${counts()}</div><div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div><details class="custom"${dressing ? ' open' : ''}><summary><b>Customize</b><span id="outfit">${outfit()}</span></summary><div class="dress">${sides()}${colours()}</div></details><h2>Choose a difficulty to start</h2>${levels()}`, true);
+const battle = () => card(`<button class="back" data-go="home">Back</button><h1>Single battle</h1><div class="setup"><div><h2>Map</h2>${fields()}<div id="sizebox">${sizes()}</div>${counts()}</div><div class="mapinfo"><canvas id="mapview" width="600" height="400" role="img" aria-label="The whole map from above"></canvas><div id="mapabout" aria-live="polite"></div></div></div><details class="custom"${dressing ? ' open' : ''}><summary><b>Customize</b><span id="outfit">${outfit()}</span></summary><div class="dress"><div>${sides()}${harder()}</div>${colours()}</div></details><h2>Choose a difficulty to start</h2>${levels()}`, true);
 const how = () => card(`<button class="back" data-go="${mode === 'play' ? 'menu' : 'home'}">Back</button><h1>How to play</h1>${HOW(isTouch())}`);
 // ---------- the daily challenge ----------
 let day = 0, friend = asked(location.search, dayOf()); // day: the challenge on show. friend: what the link that opened the page asks for
@@ -161,7 +187,7 @@ function daily(n = dayOf()) {
   <div class="row">${s ? `<button class="go" data-go="dayon">Continue, ${clock(s.game.time)} played</button><button class="go alt" data-go="dayplay">Start over</button>` : `<button class="go" data-go="dayplay">${best ? 'Play again' : 'Play'}</button>`}${best ? '<button class="go alt" data-go="daycard">Share your result</button>' : ''}${old ? '<button class="go alt" data-go="today">Today\'s challenge</button>' : ''}</div>
   <p class="plain">${campaign.stars.length || best ? old ? 'Past challenges do not count toward your days in a row.' : `Everyone plays this same battle today. The next one comes in ${toNext()}.` : 'New to the game? <button class="link" data-start="0">Learn in the first garden</button>'}</p>`, true);
   if (old) $('card').querySelector('.day dt').textContent = 'The rule';
-  const p = open(new Game(setup(C)), C); mapPreview($('dayview'), p, [teamDot(C.own, tint.on ? tint.mine : null), teamDot(C.foe, tint.on ? tint.theirs : null)]); game?.fit();
+  const p = open(new Game(setup(C)), C); mapPreview($('dayview'), p, [C.own, C.foe].map((k, i) => teamDot(k, wear([C.own, C.foe])?.[i]))); game?.fit();
 }
 // The picture to send, with its buttons. r: the result it shows.
 let sending = null;
@@ -197,6 +223,8 @@ function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
   spotOn = i; const g = GARDENS[i], won = campaign.stars.length, mins = `Win within ${g.par} minutes`, got = campaign.stars[i] || [];
   card(`<button class="back" data-go="home">Back</button><h1>Campaign</h1><div class="garden"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#7a9c3e"/><path d="M0 84Q25 62 48 84T100 78V100H0Z" fill="#6a8b33"/><path d="M0 14Q30 34 60 12T100 20V0H0Z" fill="#8aae48"/><path d="M${GARDENS.map(q => q.at.join(' ')).join('L')}" fill="none" stroke="#e8c98a" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:16px"/></svg>${GARDENS.map((q, n) => `<button data-garden="${n}" style="--x:${q.at[0]}%;--y:${q.at[1]}%" aria-label="${q.name}" aria-pressed="${n === i}"${n > won ? ' disabled' : ''}${n === won && n !== i ? ' class="next"' : ''}><canvas width="184" height="184"></canvas>${campaign.stars[n] ? `<span class="stars">${campaign.stars[n].map(STAR).join('')}</span>` : ''}</button>`).join('')}</div>
   <div class="brief"><h2>${i + 1}. ${g.name}</h2><p>${g.about}</p><div class="stars">${['Win the match', mins, 'Keep your nest above half health'].map((t, n) => `<span style="white-space:nowrap;margin-right:14px">${STAR(got[n])} ${t}</span>`).join('')}</div><button class="go" data-start="${i}">${got.length ? 'Play again' : 'Play'}</button></div>
+  <h2>What each garden earns</h2>${prizes(i)}<p class="prize"><b>${rewardName(REWARDS[i])}</b> ${rewardUse(REWARDS[i])}.</p>
+  <h2>Three stars tame a creature</h2>${herd(i)}${TAMED[i] ? `<p class="prize"><b>${UNITS[TAMED[i]].name}</b> ${UNITS[TAMED[i]].does}. ${rewardUse({ kind: 'bug', key: TAMED[i] })}.</p>` : ''}
   ${Object.keys(campaign.traits).length ? `<div class="kept">Your colony keeps: ${Object.entries(campaign.traits).map(([k, n]) => `<span>${TRAITS[k].name}${n > 1 ? ` x${n}` : ''}</span>`).join('')}</div>` : ''}`, true);
   $('card').querySelectorAll('[data-garden] canvas').forEach((c, n) => mapPicture(c, GARDENS[n].map));
 }
@@ -223,13 +251,14 @@ function finish() {
   const tally = `<div class="tally">${[[clock(game.time), 'match length'], [Math.round(s.gathered), 'food gathered'], [s.kills, 'enemies killed'], [s.lost, 'ants lost']].map(([a, b]) => `<div><b>${a}</b>${b}</div>`).join('')}</div>`;
   const hint = c.chambers.den ? c.age ? 'Keep some fighters home when an attack is due, and answer it with rally scent.' : 'Try growing into a mound sooner. Every ant gets tougher.' : 'Dig a soldier den early, before their first attack.';
   if (match.daily) { finishDay(won, tally, hint, story); return; }
-  if (!G) { card(`<h1>${won ? 'The hill is yours' : 'Your queen has fallen'}</h1><p>${won ? crowd() ? `Yours is the last of ${['three', 'four'][game.colonies.length - 3]} colonies, on ${LEVELS[match.level].name}.` : `You destroyed the ${names[1]} colony on ${LEVELS[match.level].name}.` : hint}</p>${tally}${story()}<button class="go" data-go="restart">Rematch</button>${won && UP[match.level] ? `<button class="go alt" data-up="${UP[match.level]}">Try it on ${LEVELS[UP[match.level]].name}</button>` : ''}<button class="go alt" data-go="battle">Change the setup</button><button class="go alt" data-go="menu-home">Start screen</button>`); return; }
+  if (!G && won) { for (const k of match.rules || []) if (!(RANK.indexOf(beaten[k]) >= RANK.indexOf(match.level))) beaten[k] = match.level; store.set('ants-beaten', beaten); }
+  if (!G) { const under = match.rules?.length ? `, under the ${listed(match.rules.map(k => RULES[k].name))} rule${match.rules.length > 1 ? 's' : ''}` : ''; card(`<h1>${won ? 'The hill is yours' : 'Your queen has fallen'}</h1><p>${won ? crowd() ? `Yours is the last of ${['three', 'four'][game.colonies.length - 3]} colonies, on ${LEVELS[match.level].name}${under}.` : `You destroyed the ${names[1]} colony on ${LEVELS[match.level].name}${under}.` : hint}</p>${tally}${story()}<button class="go" data-go="restart">Rematch</button>${won && UP[match.level] ? `<button class="go alt" data-up="${UP[match.level]}">Try it on ${LEVELS[UP[match.level]].name}</button>` : ''}<button class="go alt" data-go="battle">Change the setup</button><button class="go alt" data-go="menu-home">Start screen</button>`); return; }
   if (!won) { card(`<h1>Your queen has fallen</h1><p>${hint}</p>${tally}${story()}<button class="go" data-start="${i}">Try again</button><button class="go alt" data-go="campaign">Campaign map</button>`); return; }
-  const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], last = i === GARDENS.length - 1;
+  const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], was = mastered(campaign.stars[i]), last = i === GARDENS.length - 1;
   campaign.stars[i] = got.map((g, n) => g || !!campaign.stars[i]?.[n]); if (first && !last) campaign.pick = true; store.set('ants-campaign', campaign);
-  card(`<h1>${last ? 'Every garden is yours' : `${G.name} is yours`}</h1><div class="stars big">${got.map(STAR).join('')}</div><ul class="goals">${['You won the match', `Within ${G.par} minutes`, 'Nest kept above half health'].map((t, n) => `<li>${STAR(got[n])}${t}</li>`).join('')}</ul>${campaign.pick ? `<h2>Choose a trait to keep</h2>${picks()}` : `<button class="go" data-go="campaign">Campaign map</button><button class="go alt" data-start="${i}">Rematch</button>`}${tally}${story()}`);
+  card(`<h1>${last ? 'Every garden is yours' : `${G.name} is yours`}</h1><div class="stars big">${got.map(STAR).join('')}</div><ul class="goals">${['You won the match', `Within ${G.par} minutes`, 'Nest kept above half health'].map((t, n) => `<li>${STAR(got[n])}${t}</li>`).join('')}</ul>${first ? newPrize(REWARDS[i]) : ''}${TAMED[i] && !was ? mastered(campaign.stars[i]) ? newPrize({ kind: 'bug', key: TAMED[i] }) : `<p class="prize">Get all three stars here to tame the <b>${UNITS[TAMED[i]].name.toLowerCase()}</b>. They need not come from one match.</p>` : ''}${campaign.pick ? `<h2>Choose a trait to keep</h2>${picks()}` : `<button class="go" data-go="campaign">Campaign map</button><button class="go alt" data-start="${i}">Rematch</button>`}${tally}${story()}`);
 }
-const UP = { easy: 'normal', normal: 'hard' };
+const RANK = ['easy', 'normal', 'hard'], UP = { easy: 'normal', normal: 'hard' };
 const GO = {
   home, battle, today: () => daily(), dayback: () => daily(day), daycard: () => dayCard(), dayplay: () => begin('play', { daily: day }), dayon: () => { const s = keptDay(day); if (s) begin('play', s.match, s); }, how: () => how(), campaign: () => garden(), next: () => (campaign.pick ? garden() : begin('play', { garden: nextGarden() })), resume: () => setPause(false), quit: () => { keep(); begin('menu'); }, 'menu-home': () => begin('menu'), restart: () => begin('play', match),
   menu: () => menu(), mute: () => { flipSound(); menu(); }, continue: () => { const s = kept(); if (s) { begin('play', s.match, s); if (s.coach >= 0) coach.start(s.coach); } },
@@ -244,11 +273,14 @@ $('card').addEventListener('click', e => {
   else if (d.tune) setTune(d.tune);
   else if (d.rich) { autoRich = false; view.setRich(d.rich === '1'); try { localStorage.setItem('ants-graphics', view.rich ? 'high' : 'fast'); } catch { /* fine */ } showGfx(); }
   else if (d.tint || d.mine || d.theirs) setTint(d);
+  else if (d.look !== undefined) { setLook(d.look); redress(); redye(); $('card').querySelector(`[data-look="${d.look}"]`).focus({ preventScroll: true }); }
+  else if (d.puton) { setLook(d.puton); b.outerHTML = wearIt(d.puton); play('hatch'); }
+  else if (d.rule) { if (!strict.delete(d.rule)) strict.add(d.rule); store.set('ants-strict', [...strict]); b.setAttribute('aria-pressed', String(strict.has(d.rule))); $('outfit').textContent = outfit(); }
   else if (d.foe || d.own) { if (d.foe) foes[slot] = d.foe; else own = d.own; redress(); redye(); showMap(); $('card').querySelector(d.foe ? `[data-foe=${d.foe}]` : `[data-own=${d.own}]`).focus({ preventScroll: true }); }
   else if (d.slot) { slot = +d.slot; redress(); $('card').querySelector(`[data-slot="${slot}"]`).focus({ preventScroll: true }); }
   else if (d.rivals) { rivals = +d.rivals; slot = 0; store.set('ants-rivals', rivals); for (const o of document.querySelectorAll('[data-rivals]')) o.setAttribute('aria-pressed', String(o === b)); $('sizebox').innerHTML = sizes(); redress(); redye(); showMap(); }
   else if (d.up) begin('play', { ...match, level: d.up });
-  else if (d.play) begin('play', { level: d.play, own, foes: foes.slice(0, rivals), map: field, size });
+  else if (d.play) begin('play', { level: d.play, own, foes: foes.slice(0, rivals), map: field, size, rules: rules() });
   else if (d.size) { size = d.size; store.set('ants-size', size); for (const o of document.querySelectorAll('[data-size]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
   else if (d.lucky !== undefined) { const L = Object.keys(MAP_NAMES).filter(k => k !== field && k !== 'step'); document.querySelector(`[data-field=${L[Math.floor(Math.random() * L.length)]}]`).click(); }
   else if (d.field) { field = d.field; for (const o of document.querySelectorAll('[data-field]')) o.setAttribute('aria-pressed', String(o === b)); showMap(); }
@@ -283,7 +315,7 @@ function surround(ac) {
   const map = game.map, hot = game.hot, ice = map === 'ice', moon = map === 'moon', T = game.trouble, dark = game.night(), wet = game.raining(), now = ac.currentTime, flow = loudest(terrain(map).streams.flat().filter((_, i) => i % 3 === 0));
   nature.loop('stream', hot ? 0 : flow[0] * (wet ? 1.5 : 1), flow[1]); nature.loop('lava', hot ? Math.min(1.3, 0.25 + flow[0] * (game.erupting() ? 1.2 : 0.75)) : 0, flow[1]);
   nature.loop('rain', wet && !ice ? 1 : 0); nature.loop('wind', ice ? (wet ? 1 : 0.4) : 0); nature.loop('crickets', hot || ice || moon || wet ? 0 : dark * 0.8);
-  const near = game.ants.filter(a => ['wasp', 'bomber', 'dragon'].includes(a.type) && view.shown(a.x, a.y)).map(a => [a.x, a.y]), big = loudest(near);
+  const near = game.ants.filter(a => ['wasp', 'bomber', 'dragon', 'drake'].includes(a.type) && view.shown(a.x, a.y)).map(a => [a.x, a.y]), big = loudest(near);
   // Your own flies and bees are only heard in passing, now and then, so their hum never wears on you.
   const small = now % 26 < 2.5 ? loudest(game.ants.filter(a => (a.type === 'bee' || a.type === 'fly') && view.shown(a.x, a.y)).map(a => [a.x, a.y])) : [0, 0], fly = big[0] ? big : [small[0] * 0.3, small[1]]; nature.loop('wings', fly[0], fly[1]);
   for (const k of ['mower', 'spray', 'ufo']) { const v = T?.kind === k && !T.off && game.time > T.next - (k === 'mower' ? 2 : 0) ? ear(T.x, T.y) : [0, 0]; nature.loop(k === 'ufo' ? 'saucer' : k, v[0], v[1]); }
@@ -478,16 +510,16 @@ const PALS = Object.keys(UNITS).filter(k => UNITS[k].ally), WORM = '<svg viewBox
 function allies(c) {
   for (const b of $('allies').children) {
     const k = b.dataset.ally, worm = k === 'hole', u = worm ? BUILDS.hole : UNITS[k], need = worm ? u.age : u.needsAge, most = worm ? u.max / 2 : u.max, cost = worm ? u.cost : game.cost(PLAYER, k);
-    const have = worm ? game.builds.filter(q => !q.team && q.kind === 'hole').length / 2 : game.count(PLAYER, k), eggs = worm ? 0 : c.queue.filter(q => q.type === k).length, old = need > c.age, full = have + eggs >= most, dry = u.needs && !c.chambers[u.needs], can = !old && !dry && !full && c.food >= cost;
+    const have = worm ? game.builds.filter(q => !q.team && q.kind === 'hole').length / 2 : game.count(PLAYER, k), eggs = worm ? 0 : c.queue.filter(q => q.type === k).length, old = need > c.age, full = have + eggs >= most, dry = u.needs && !c.chambers[u.needs], shut = u.prize && !game.prizes.includes(k), can = !shut && !old && !dry && !full && c.food >= cost;
     b.classList.toggle('dug', have > 0); b.classList.toggle('can', can); b.classList.toggle('aim', worm && ui.aim === 'hole'); [...b.querySelectorAll('i')].forEach((p, i) => p.classList.toggle('on', i < have));
-    put(b.lastChild, old ? `Needs ${AGES[need].name.toLowerCase()}` : dry ? 'Needs acid pit' : eggs ? 'On its way' : full ? 'Full' : `${cost} food`);
-    tip(b, u.name, '', u.does, old ? `Grow into a ${AGES[need].name.toLowerCase()} first` : dry ? 'Dig an acid pit first' : full ? `You have all ${most > 1 ? most : 'you can keep'}` : can ? 'Ready' : `Needs ${Math.ceil(cost - c.food)} more food`, can);
+    put(b.lastChild, shut ? match.daily ? 'Not in dailies' : `Win garden ${REWARDS.findIndex(r => r.key === k) + 1}` : old ? `Needs ${AGES[need].name.toLowerCase()}` : dry ? 'Needs acid pit' : eggs ? 'On its way' : full ? 'Full' : `${cost} food`);
+    tip(b, u.name, '', u.does, shut ? match.daily ? 'Not in the daily challenge, which is the same for everyone' : `${howTo(k)} in the campaign to unlock it` : old ? `Grow into a ${AGES[need].name.toLowerCase()} first` : dry ? 'Dig an acid pit first' : full ? `You have all ${most > 1 ? most : 'you can keep'}` : can ? 'Ready' : `Needs ${Math.ceil(cost - c.food)} more food`, can);
   }
   tip($('tabs').children[2], 'Bugs', '', 'Bigger bugs to hatch for your colony and army', c.age ? 'Ready to hatch' : 'Grow into a mound first', !!c.age);
 }
 $('allies').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || mode !== 'play') return; const k = b.dataset.ally, c = game.colonies[PLAYER];
-  if (k !== 'hole') { const no = game.hatch(PLAYER, k); play(no ? 'no' : 'order'); toast(no || `${UNITS[k].name} on its way. ${UNITS[k].does}`); panel(); return; }
+  if (k !== 'hole') { const shut = UNITS[k].prize && !game.prizes.includes(k), no = shut ? match.daily ? 'The daily challenge is the same for everyone, so this one stays home' : `${howTo(k)} in the campaign to unlock it` : game.hatch(PLAYER, k); play(no ? 'no' : 'order'); toast(no || `${UNITS[k].name} on its way. ${UNITS[k].does}`); panel(); return; }
   const d = BUILDS.hole, no = d.age > c.age ? `Grow into a ${AGES[d.age].name.toLowerCase()} first` : game.builds.filter(q => !q.team && q.kind === 'hole').length >= d.max ? 'You can have 2 tunnels at once' : c.food < d.cost ? `Need ${d.cost} food` : '';
   if (no) { play('no'); toast(no); } else { aimAt(ui.aim === 'hole' ? false : 'hole'); if (ui.aim) toast(`${verb()} where the tunnel should come out. Drag the map to look further away`); } panel();
 });
@@ -503,12 +535,14 @@ function studies(c) {
   $('tabs').children[0].classList.toggle('busy', !!c.dig); $('tabs').children[1].classList.toggle('busy', !!c.study);
   tip($('tabs').children[0], 'Chambers', '', 'Rooms you dig in the nest', c.dig ? 'Digging now' : 'Your diggers are free', true); tip($('tabs').children[1], 'Research', '', 'Lasting improvements for every ant, alive now or hatched later', c.study ? 'Researching now' : 'Nothing being researched', true);
 }
-function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235, popper: 260 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
+function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235, popper: 260, scorpion: 220, croaker: 200, drake: 190, blinker: 230 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
 function buildNest() {
   $('research').innerHTML = Object.entries(RESEARCH).map(([k, d]) => `<button data-learn="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${STUDY_ICON[k]}</svg><b>${d.name}</b><span class="pips">${d.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join(''); showTab(phone ? 'hatch' : 'chambers'); showSheet('');
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><em></em><small></small></button>`).join('');
   for (const b of $('hatchery').children) { const g = b.firstChild.getContext('2d'); g.translate(93, 63); }
-  $('allies').innerHTML = [...PALS, 'hole'].map(k => `<button data-ally="${k}">${k === 'hole' ? WORM : '<canvas width="150" height="110"></canvas>'}<b>${k === 'hole' ? 'Earthworm' : UNITS[k].name}</b><span class="pips">${'<i></i>'.repeat(k === 'hole' ? 2 : UNITS[k].max)}</span><small></small></button>`).join('');
+  // Tamed creatures only take up room once you have them.
+  const pals = PALS.filter(k => !tamed.includes(k) || game.prizes.includes(k)); $('allies').classList.toggle('many', pals.length > 11);
+  $('allies').innerHTML = [...pals, 'hole'].map(k => `<button data-ally="${k}">${k === 'hole' ? WORM : '<canvas width="150" height="110"></canvas>'}<b>${k === 'hole' ? 'Earthworm' : UNITS[k].name}</b><span class="pips">${'<i></i>'.repeat(k === 'hole' ? 2 : UNITS[k].max)}</span><small></small></button>`).join('');
   bugPictures();
   lookKey = ''; eggsKey = '';
   $('powers').innerHTML = Object.entries(CAST).map(([k, p]) => `<button data-power="${p}" aria-label="${POWERS[p].name}"><svg viewBox="0 0 30 30" aria-hidden="true">${POWER_ICON[p]}</svg><b>${{ frenzy: 'Rally', alarm: 'Alarm', brood: 'Hatch', rain: 'Rain' }[p]}</b><i></i><span></span></button>`).join('');
@@ -590,10 +624,10 @@ function headcount(army, hands) {
   }
   put($('workers'), String(hands)); put($('army'), String(army)); put($('pop'), `${game.pop(PLAYER)}/${game.cap(PLAYER)}`); $('popstat').classList.toggle('low', game.pop(PLAYER) >= game.cap(PLAYER));
   tip($('workstat'), 'Workers', '', hands ? `${listed([job.food && `${job.food} on food`, job.leaves && `${job.leaves} on leaves`, job.building && `${job.building} building`, job.other && `${job.other} following your orders`].filter(Boolean))}.${help ? ` ${many(help, 'bee or fly helps', 'bees and flies help')} too` : ''}` : 'None left. Hatch some, or no food will come in');
-  tip($('armystat'), 'Army', '', army ? listed(Object.keys(by).filter(k => !hand(k)).sort((a, b) => by[b] - by[a]).map(k => many(by[k], UNITS[k].name.toLowerCase(), k === 'firefly' ? 'fireflies' : k === 'flutter' ? 'butterflies' : k === 'champion' ? 'mantises' : undefined))) : 'No fighters yet');
+  tip($('armystat'), 'Army', '', army ? listed(Object.keys(by).filter(k => !hand(k)).sort((a, b) => by[b] - by[a]).map(k => many(by[k], UNITS[k].name.toLowerCase(), k === 'firefly' ? 'fireflies' : k === 'flutter' ? 'butterflies' : k === 'champion' ? 'mantises' : k === 'drake' ? 'dragonflies' : undefined))) : 'No fighters yet');
   tip($('popstat'), 'Room in the nest', '', `${many(hands, 'worker')}, ${army} in the army${help ? `, ${many(help, 'bee or fly', 'bees and flies')}` : ''}${eggs ? ` and ${many(eggs, 'egg')}` : ''}. Larders and new nests make more room`);
 }
-const plural = t => ({ firefly: 'fireflies', flutter: 'butterflies', champion: 'mantises', fly: 'flies' })[t] || `${UNITS[t].name.toLowerCase()}s`;
+const plural = t => ({ firefly: 'fireflies', flutter: 'butterflies', champion: 'mantises', fly: 'flies', drake: 'dragonflies' })[t] || `${UNITS[t].name.toLowerCase()}s`;
 // What is selected, one button for each kind, and a button that saves it all under a number.
 let pickKey = '', bandKey = '';
 const spare = () => [1, 2, 3, 4, 5, 6, 7, 8, 9].find(k => !band(k).length) || 9;
