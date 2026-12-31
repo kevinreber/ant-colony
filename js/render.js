@@ -332,6 +332,9 @@ function paintScorpion(g, a, t, skin) {
 export function bugPortrait(c, type) { const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.save(); g.translate(c.width / 2, c.height / 2); g.scale(1.7, 1.7); ALLY[type](g, { step: 0, biteT: -9, id: 0 }, 0, SKINS.black); g.restore(); }
 const ALLY = {
   scorpion: paintScorpion,
+  croaker: (g, a, t, skin) => { g.save(); g.scale(0.82, 0.82); paintFrog(g, a, t); sash(g, -9, 4, 10, skin); g.restore(); },
+  drake: (g, a, t, skin) => { paintDragon(g, a, t, a.fire && t < a.fire.at ? 1 - (a.fire.at - t) / FIRE.wind : 0); sash(g, -1, 3, 5.5, skin); },
+  blinker: (g, a, t, skin) => { g.save(); g.scale(0.86, 0.86); paintXeno(g, a, t); sash(g, -1, 3, 8, skin); g.restore(); },
   popper: paintPopper,
   bomber: paintBomber,
   bee: paintBee, fly: paintFly, flutter: paintFlutter, firefly: paintFirefly, ladybug: paintLadybug,
@@ -1048,7 +1051,7 @@ export class Renderer {
       g.save(); g.translate(x, y - up); g.rotate(a.a); if (G.hidden(a)) g.globalAlpha = 0.38; if (a.type === 'wasp') { g.scale(1.15, 1.15); paintWasp(g, a, t); } else if (a.type === 'dragon') { g.scale(1.2, 1.2); paintDragon(g, a, t, a.fire && t < a.fire.at ? 1 - (a.fire.at - t) / FIRE.wind : 0); } else ALLY[a.type](g, a, t, SKIN[a.team]); g.restore();
     }
     for (const d of G.drops) if (this.shown(d.x, d.y)) { const q = clamp((t - d.from) / (d.at - d.from), 0, 1), x = d.fx + (d.x - d.fx) * q, y = d.fy + (d.y - d.fy) * q, h = 26 * (1 - q * q); oval(g, x, y + 3, 4 + q * 5, 2 + q * 3, 'rgba(40,30,10,.35)'); g.save(); g.translate(x, y - h); oval(g, 0, 0, 6.5, 8.5, '#5f8f0c'); oval(g, 0, 0.5, 5, 6.8, '#a5e01f'); oval(g, -1.6, -2, 1.8, 2.6, '#f3ffc0'); g.restore(); }
-    for (const a of G.ants) if (a.type === 'frog' && on(a) && this.shown(a.x, a.y)) this.tongue(a, t);
+    for (const a of G.ants) if ((a.type === 'frog' || (a.type === 'croaker' && a.tongue)) && on(a) && this.shown(a.x, a.y)) this.tongue(a, t);
     // Fairy dust on whoever it slows
     for (const a of G.ants) if (a.dusty > t && on(a) && this.shown(a.x, a.y) && !(a.team && G.unseen(a, 0))) for (let i = 0; i < 3; i++) { const q = t * 2.6 + a.id + i * 2.1; g.globalAlpha = 0.55 + 0.45 * sin(t * 9 + i * 2); oval(g, a.x + cos(q) * a.r * 1.3, a.y - 5 + sin(q) * a.r * 0.8, 2, 2, glitter(G.map)[i % 2]); } g.globalAlpha = 1;
     // Whoever is frozen stiff stands in a block of ice.
@@ -1207,7 +1210,7 @@ export class Renderer {
     const g = this.g, T = a.tongue, warn = T && !T.out ? 1 - clamp((T.at - t) / FROG.wind, 0, 1) : 0; if (a.hop) return;
     g.setLineDash([8, 11]); g.lineWidth = 2 + warn * 2; g.strokeStyle = warn ? `rgba(255,60,30,${0.5 + 0.4 * warn})` : 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(a.x, a.y, FROG.reach, 0, TAU); g.stroke(); g.setLineDash([]);
     if (!T?.out) return; const q = clamp((t - T.out) / FROG.lick, 0, 1), k = q < 0.25 ? q / 0.25 : 1 - (q - 0.25) / 0.75, mx = a.x + cos(a.a) * 29, my = a.y + sin(a.a) * 29, x = mx + (T.x - mx) * k, y = my + (T.y - my) * k;
-    g.lineCap = 'round'; for (const [w, c] of [[9, '#8a1f38'], [6, '#ff7d96']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(mx, my); g.lineTo(x, y); g.stroke(); } oval(g, x, y, 9, 8, '#8a1f38'); oval(g, x, y, 7, 6, '#ff9aae'); if (T.got && q > 0.2) this.ant('worker', PLAYER, x, y, a.a + t * 9, 0);
+    g.lineCap = 'round'; for (const [w, c] of [[9, '#8a1f38'], [6, '#ff7d96']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(mx, my); g.lineTo(x, y); g.stroke(); } oval(g, x, y, 9, 8, '#8a1f38'); oval(g, x, y, 7, 6, '#ff9aae'); if (T.got && q > 0.2) this.ant('worker', T.team < WILD ? T.team : PLAYER, x, y, a.a + t * 9, 0);
   }
   // A pond fish: rings on the water, then a leap over the bank and back.
   fish(j, q, t) {

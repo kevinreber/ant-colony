@@ -7,7 +7,7 @@ import { Game, LAIR } from '../js/sim.js';
 import { RivalAI } from '../js/ai.js';
 import { FLANK, WILD, WORLD } from '../js/config.js';
 import { MAPS, MAP_NAMES, MAP_ABOUT, terrain } from '../js/maps.js';
-import { GARDENS, REWARDS, RULES, earned, foeTraits, offer, starsFor } from '../js/campaign.js';
+import { GARDENS, REWARDS, RULES, TAMED, earned, foeTraits, offer, starsFor } from '../js/campaign.js';
 import { challenge, setup, open, dayOf, streak, better, asked, message, TWISTS } from '../js/daily.js';
 import { SCENES, LASTS, stage, feed } from '../js/title.js';
 import { STEP, NEST, UNITS } from '../js/config.js';
@@ -649,6 +649,7 @@ test('daily results: days in a row, the best try and the link to share', () => {
 test('each garden earns one thing, and gardens won earlier count', () => {
   assert.equal(REWARDS.length, GARDENS.length); assert.equal(new Set(REWARDS.map(r => r.key)).size, REWARDS.length);
   const at = n => ({ stars: Array.from({ length: n }, () => [true, false, false]) }), all = n => ['look', 'rule', 'bug'].flatMap(k => earned(at(n), k)); assert.deepEqual(all(0), []); assert.equal(all(8).length, 8);
+  const full = { stars: Array.from({ length: 8 }, () => [true, true, true]) }; assert.deepEqual(earned(full, 'bug'), ['scorpion', 'croaker', 'drake', 'blinker']); for (const k of Object.values(TAMED)) assert.ok(UNITS[k].prize);
   assert.deepEqual(earned(at(5), 'bug'), ['scorpion']); assert.deepEqual(earned(at(4), 'bug'), []);
   for (const r of REWARDS) if (r.kind === 'rule') assert.ok(RULES[r.key]); else if (r.kind === 'bug') assert.ok(UNITS[r.key].prize);
 });
@@ -685,4 +686,20 @@ test('everything that hurts ants on the wildest maps has a name', () => {
     for (let i = 0; i < 360 / STEP && g.winner === null; i++) { for (const a of ais) a.step(STEP); g.step(STEP); g.events.length = 0; for (const h of g.harms) met.add(h.k); }
     assert.ok(met.size > 1, map); for (const k of met) assert.ok(HARMS[k] || UNITS[k]?.name, `${map}: ${k}`);
   }
+});
+
+test('a tamed dragonfly burns a crowd but not its own side, and foot soldiers cannot reach it', () => {
+  const g = new Game(), d = g.spawn('drake', 0, 700, 900), pal = g.spawn('soldier', 0, 760, 900), foes = [0, 1, 2, 3].map(i => g.spawn('soldier', 1, 790, 880 + i * 14)); pal.order = { kind: 'hold', x: 760, y: 900 }; pal.maxHp = pal.hp = 9000;
+  const was = foes.map(f => f.hp); for (let i = 0; i < 4 / STEP; i++) { g.step(STEP); g.events.length = 0; }
+  assert.ok(foes.filter((f, i) => f.hp < was[i]).length >= 3); assert.equal(d.hp, d.maxHp); const s = g.spawn('spitter', 1, d.x + 90, d.y); run(g, 5); assert.ok(d.hp < d.maxHp || s.hp <= 0);
+});
+
+test('a tamed frog swallows an enemy, then rests, and an alien bug blinks to the spitters', () => {
+  const g = new Game(), f = g.spawn('croaker', 0, 700, 900), a = g.spawn('soldier', 1, 780, 900), b = g.spawn('soldier', 1, 790, 910); for (const q of [a, b]) q.order = { kind: 'hold', x: q.x, y: q.y }; run(g, 2.2); assert.equal([a, b].filter(q => q.hp <= 0).length, 1); assert.ok(f.ready > g.time);
+  const h = new Game(), x = h.spawn('blinker', 0, 700, 900); h.spawn('soldier', 1, 780, 900); const s = h.spawn('spitter', 1, 880, 900); run(h, 1.2); assert.ok(Math.hypot(x.x - s.x, x.y - s.y) < 60);
+});
+
+test('tamed creatures survive a saved match in the middle of what they are doing', () => {
+  const g = new Game(); g.spawn('drake', 0, 700, 900); g.spawn('croaker', 0, 700, 940); g.spawn('blinker', 0, 700, 860); for (let i = 0; i < 6; i++) g.spawn('soldier', 1, 800, 860 + i * 14); g.colonies[1].hp = 300; g.spawn('drake', 0, g.colonies[1].x - 90, g.colonies[1].y); g.spawn('croaker', 0, g.colonies[1].x - 90, g.colonies[1].y + 30);
+  let h = g; for (let i = 0; i < 12; i++) { run(h, 0.9); h = Game.load(JSON.parse(JSON.stringify(h.save()))); } assert.ok(h.colonies[1].hp < 300 || h.colonies[1].out);
 });

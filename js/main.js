@@ -2,7 +2,7 @@
 import { Game, hand } from './sim.js';
 import { RivalAI } from './ai.js';
 import { Renderer, antSprite, allySprite, antPortrait, bugPortrait, mapPicture, mapPreview, teamDot, TEAMS, LOOKS } from './render.js';
-import { GARDENS, TRAITS, REWARDS, RULES, earned, wonAt, foeTraits, fresh, offer, starsFor } from './campaign.js';
+import { GARDENS, TRAITS, REWARDS, RULES, TAMED, mastered, earned, wonAt, foeTraits, fresh, offer, starsFor } from './campaign.js';
 import { challenge, setup, open, dayOf, dateOf, streak, better, asked, message, tryWord, TWISTS } from './daily.js';
 import { postcard } from './postcard.js';
 import { harmName } from './danger.js';
@@ -134,7 +134,9 @@ const rewardPic = ({ kind, key }) => (kind === 'rule' ? `<svg viewBox="0 0 50 48
 const rewardUse = ({ kind, key }) => (kind === 'look' ? 'Dress your own ants in it, in any match' : kind === 'rule' ? `${RULES[key].does}. Switch it on under Customize in a single battle` : `Hatch it from the Bugs tab once your nest is a ${AGES[UNITS[key].needsAge].name.toLowerCase()}`);
 const prizes = on => `<div class="prizes" role="list" aria-label="What each garden earns">${REWARDS.map((r, i) => `<div role="listitem"${campaign.stars[i] ? ' class="has"' : ''}${i === on ? ' aria-current="true"' : ''}>${rewardPic(r)}<b>${rewardName(r)}</b><small>${campaign.stars[i] ? 'Yours' : `${LOCK}Garden ${i + 1}`}</small></div>`).join('')}</div>`;
 const wearIt = key => (dress() === key ? '<button class="go alt" disabled>Wearing it</button>' : `<button class="go alt" data-puton="${key}">Wear it now</button>`);
-const newPrize = r => `<div class="won">${rewardPic(r)}<div><small>${REWARD_KIND[r.kind]}</small><b>${rewardName(r)}</b><p>${rewardUse(r)}.</p></div>${r.kind === 'look' ? wearIt(r.key) : ''}</div>`;
+const tamed = Object.values(TAMED), howTo = key => tamed.includes(key) ? `Win all three stars for ${low(wonAt(key))}` : `Win ${low(wonAt(key))}`;
+const herd = on => `<div class="prizes tame" role="list" aria-label="Creatures to tame">${Object.entries(TAMED).map(([i, key]) => { const r = { kind: 'bug', key }, has = mastered(campaign.stars[i]); return `<div role="listitem"${has ? ' class="has"' : ''}${+i === on ? ' aria-current="true"' : ''}>${rewardPic(r)}<div><b>${rewardName(r)}</b><small>${has ? 'Yours' : `${LOCK}Three stars: ${low(GARDENS[i].name)}`}</small></div></div>`; }).join('')}</div>`;
+const newPrize = r => `<div class="won">${rewardPic(r)}<div><small>${REWARD_KIND[r.kind]}</small><b>${rewardName(r)}</b><p>${r.kind === 'bug' ? `${UNITS[r.key].does}. ` : ''}${rewardUse(r)}.</p></div>${r.kind === 'look' ? wearIt(r.key) : ''}</div>`;
 function setLook(k) { tint.look = k || null; store.set('ants-colours', tint); if (mode === 'play') view.dress(wear()); lookKey = ''; eggsKey = ''; if (mode === 'play') { bugPictures(); panel(); } showMap(); }
 const redress = () => { const box = $('card').querySelector('.sides'); if (!box) return; box.outerHTML = sides(); portraitsOn(); };
 const portraitsOn = () => { for (const b of $('card').querySelectorAll('[data-foe], [data-own]')) antPortrait(b.firstChild, b.dataset.foe || b.dataset.own); for (const b of $('card').querySelectorAll('[data-look]')) antPortrait(b.firstChild, camps()[0], b.dataset.look); for (const c of $('card').querySelectorAll('[data-pic]')) if (UNITS[c.dataset.pic]) bugPortrait(c, c.dataset.pic); else antPortrait(c, 'black', c.dataset.pic); };
@@ -222,6 +224,7 @@ function garden(i = campaign.pick ? campaign.stars.length - 1 : nextGarden()) {
   card(`<button class="back" data-go="home">Back</button><h1>Campaign</h1><div class="garden"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="100" fill="#7a9c3e"/><path d="M0 84Q25 62 48 84T100 78V100H0Z" fill="#6a8b33"/><path d="M0 14Q30 34 60 12T100 20V0H0Z" fill="#8aae48"/><path d="M${GARDENS.map(q => q.at.join(' ')).join('L')}" fill="none" stroke="#e8c98a" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width:16px"/></svg>${GARDENS.map((q, n) => `<button data-garden="${n}" style="--x:${q.at[0]}%;--y:${q.at[1]}%" aria-label="${q.name}" aria-pressed="${n === i}"${n > won ? ' disabled' : ''}${n === won && n !== i ? ' class="next"' : ''}><canvas width="184" height="184"></canvas>${campaign.stars[n] ? `<span class="stars">${campaign.stars[n].map(STAR).join('')}</span>` : ''}</button>`).join('')}</div>
   <div class="brief"><h2>${i + 1}. ${g.name}</h2><p>${g.about}</p><div class="stars">${['Win the match', mins, 'Keep your nest above half health'].map((t, n) => `<span style="white-space:nowrap;margin-right:14px">${STAR(got[n])} ${t}</span>`).join('')}</div><button class="go" data-start="${i}">${got.length ? 'Play again' : 'Play'}</button></div>
   <h2>What each garden earns</h2>${prizes(i)}<p class="prize"><b>${rewardName(REWARDS[i])}</b> ${rewardUse(REWARDS[i])}.</p>
+  <h2>Three stars tame a creature</h2>${herd(i)}${TAMED[i] ? `<p class="prize"><b>${UNITS[TAMED[i]].name}</b> ${UNITS[TAMED[i]].does}. ${rewardUse({ kind: 'bug', key: TAMED[i] })}.</p>` : ''}
   ${Object.keys(campaign.traits).length ? `<div class="kept">Your colony keeps: ${Object.entries(campaign.traits).map(([k, n]) => `<span>${TRAITS[k].name}${n > 1 ? ` x${n}` : ''}</span>`).join('')}</div>` : ''}`, true);
   $('card').querySelectorAll('[data-garden] canvas').forEach((c, n) => mapPicture(c, GARDENS[n].map));
 }
@@ -251,9 +254,9 @@ function finish() {
   if (!G && won) { for (const k of match.rules || []) if (!(RANK.indexOf(beaten[k]) >= RANK.indexOf(match.level))) beaten[k] = match.level; store.set('ants-beaten', beaten); }
   if (!G) { const under = match.rules?.length ? `, under the ${listed(match.rules.map(k => RULES[k].name))} rule${match.rules.length > 1 ? 's' : ''}` : ''; card(`<h1>${won ? 'The hill is yours' : 'Your queen has fallen'}</h1><p>${won ? crowd() ? `Yours is the last of ${['three', 'four'][game.colonies.length - 3]} colonies, on ${LEVELS[match.level].name}${under}.` : `You destroyed the ${names[1]} colony on ${LEVELS[match.level].name}${under}.` : hint}</p>${tally}${story()}<button class="go" data-go="restart">Rematch</button>${won && UP[match.level] ? `<button class="go alt" data-up="${UP[match.level]}">Try it on ${LEVELS[UP[match.level]].name}</button>` : ''}<button class="go alt" data-go="battle">Change the setup</button><button class="go alt" data-go="menu-home">Start screen</button>`); return; }
   if (!won) { card(`<h1>Your queen has fallen</h1><p>${hint}</p>${tally}${story()}<button class="go" data-start="${i}">Try again</button><button class="go alt" data-go="campaign">Campaign map</button>`); return; }
-  const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], last = i === GARDENS.length - 1;
+  const got = starsFor(G, game.time / 60, c.low), first = !campaign.stars[i], was = mastered(campaign.stars[i]), last = i === GARDENS.length - 1;
   campaign.stars[i] = got.map((g, n) => g || !!campaign.stars[i]?.[n]); if (first && !last) campaign.pick = true; store.set('ants-campaign', campaign);
-  card(`<h1>${last ? 'Every garden is yours' : `${G.name} is yours`}</h1><div class="stars big">${got.map(STAR).join('')}</div><ul class="goals">${['You won the match', `Within ${G.par} minutes`, 'Nest kept above half health'].map((t, n) => `<li>${STAR(got[n])}${t}</li>`).join('')}</ul>${first ? newPrize(REWARDS[i]) : ''}${campaign.pick ? `<h2>Choose a trait to keep</h2>${picks()}` : `<button class="go" data-go="campaign">Campaign map</button><button class="go alt" data-start="${i}">Rematch</button>`}${tally}${story()}`);
+  card(`<h1>${last ? 'Every garden is yours' : `${G.name} is yours`}</h1><div class="stars big">${got.map(STAR).join('')}</div><ul class="goals">${['You won the match', `Within ${G.par} minutes`, 'Nest kept above half health'].map((t, n) => `<li>${STAR(got[n])}${t}</li>`).join('')}</ul>${first ? newPrize(REWARDS[i]) : ''}${TAMED[i] && !was ? mastered(campaign.stars[i]) ? newPrize({ kind: 'bug', key: TAMED[i] }) : `<p class="prize">Get all three stars here to tame the <b>${UNITS[TAMED[i]].name.toLowerCase()}</b>. They need not come from one match.</p>` : ''}${campaign.pick ? `<h2>Choose a trait to keep</h2>${picks()}` : `<button class="go" data-go="campaign">Campaign map</button><button class="go alt" data-start="${i}">Rematch</button>`}${tally}${story()}`);
 }
 const RANK = ['easy', 'normal', 'hard'], UP = { easy: 'normal', normal: 'hard' };
 const GO = {
@@ -312,7 +315,7 @@ function surround(ac) {
   const map = game.map, hot = game.hot, ice = map === 'ice', moon = map === 'moon', T = game.trouble, dark = game.night(), wet = game.raining(), now = ac.currentTime, flow = loudest(terrain(map).streams.flat().filter((_, i) => i % 3 === 0));
   nature.loop('stream', hot ? 0 : flow[0] * (wet ? 1.5 : 1), flow[1]); nature.loop('lava', hot ? Math.min(1.3, 0.25 + flow[0] * (game.erupting() ? 1.2 : 0.75)) : 0, flow[1]);
   nature.loop('rain', wet && !ice ? 1 : 0); nature.loop('wind', ice ? (wet ? 1 : 0.4) : 0); nature.loop('crickets', hot || ice || moon || wet ? 0 : dark * 0.8);
-  const near = game.ants.filter(a => ['wasp', 'bomber', 'dragon'].includes(a.type) && view.shown(a.x, a.y)).map(a => [a.x, a.y]), big = loudest(near);
+  const near = game.ants.filter(a => ['wasp', 'bomber', 'dragon', 'drake'].includes(a.type) && view.shown(a.x, a.y)).map(a => [a.x, a.y]), big = loudest(near);
   // Your own flies and bees are only heard in passing, now and then, so their hum never wears on you.
   const small = now % 26 < 2.5 ? loudest(game.ants.filter(a => (a.type === 'bee' || a.type === 'fly') && view.shown(a.x, a.y)).map(a => [a.x, a.y])) : [0, 0], fly = big[0] ? big : [small[0] * 0.3, small[1]]; nature.loop('wings', fly[0], fly[1]);
   for (const k of ['mower', 'spray', 'ufo']) { const v = T?.kind === k && !T.off && game.time > T.next - (k === 'mower' ? 2 : 0) ? ear(T.x, T.y) : [0, 0]; nature.loop(k === 'ufo' ? 'saucer' : k, v[0], v[1]); }
@@ -510,13 +513,13 @@ function allies(c) {
     const have = worm ? game.builds.filter(q => !q.team && q.kind === 'hole').length / 2 : game.count(PLAYER, k), eggs = worm ? 0 : c.queue.filter(q => q.type === k).length, old = need > c.age, full = have + eggs >= most, dry = u.needs && !c.chambers[u.needs], shut = u.prize && !game.prizes.includes(k), can = !shut && !old && !dry && !full && c.food >= cost;
     b.classList.toggle('dug', have > 0); b.classList.toggle('can', can); b.classList.toggle('aim', worm && ui.aim === 'hole'); [...b.querySelectorAll('i')].forEach((p, i) => p.classList.toggle('on', i < have));
     put(b.lastChild, shut ? match.daily ? 'Not in dailies' : `Win garden ${REWARDS.findIndex(r => r.key === k) + 1}` : old ? `Needs ${AGES[need].name.toLowerCase()}` : dry ? 'Needs acid pit' : eggs ? 'On its way' : full ? 'Full' : `${cost} food`);
-    tip(b, u.name, '', u.does, shut ? match.daily ? 'Not in the daily challenge, which is the same for everyone' : `Win ${low(wonAt(k))} in the campaign to unlock it` : old ? `Grow into a ${AGES[need].name.toLowerCase()} first` : dry ? 'Dig an acid pit first' : full ? `You have all ${most > 1 ? most : 'you can keep'}` : can ? 'Ready' : `Needs ${Math.ceil(cost - c.food)} more food`, can);
+    tip(b, u.name, '', u.does, shut ? match.daily ? 'Not in the daily challenge, which is the same for everyone' : `${howTo(k)} in the campaign to unlock it` : old ? `Grow into a ${AGES[need].name.toLowerCase()} first` : dry ? 'Dig an acid pit first' : full ? `You have all ${most > 1 ? most : 'you can keep'}` : can ? 'Ready' : `Needs ${Math.ceil(cost - c.food)} more food`, can);
   }
   tip($('tabs').children[2], 'Bugs', '', 'Bigger bugs to hatch for your colony and army', c.age ? 'Ready to hatch' : 'Grow into a mound first', !!c.age);
 }
 $('allies').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || mode !== 'play') return; const k = b.dataset.ally, c = game.colonies[PLAYER];
-  if (k !== 'hole') { const shut = UNITS[k].prize && !game.prizes.includes(k), no = shut ? match.daily ? 'The daily challenge is the same for everyone, so this one stays home' : `Win ${low(wonAt(k))} in the campaign to unlock it` : game.hatch(PLAYER, k); play(no ? 'no' : 'order'); toast(no || `${UNITS[k].name} on its way. ${UNITS[k].does}`); panel(); return; }
+  if (k !== 'hole') { const shut = UNITS[k].prize && !game.prizes.includes(k), no = shut ? match.daily ? 'The daily challenge is the same for everyone, so this one stays home' : `${howTo(k)} in the campaign to unlock it` : game.hatch(PLAYER, k); play(no ? 'no' : 'order'); toast(no || `${UNITS[k].name} on its way. ${UNITS[k].does}`); panel(); return; }
   const d = BUILDS.hole, no = d.age > c.age ? `Grow into a ${AGES[d.age].name.toLowerCase()} first` : game.builds.filter(q => !q.team && q.kind === 'hole').length >= d.max ? 'You can have 2 tunnels at once' : c.food < d.cost ? `Need ${d.cost} food` : '';
   if (no) { play('no'); toast(no); } else { aimAt(ui.aim === 'hole' ? false : 'hole'); if (ui.aim) toast(`${verb()} where the tunnel should come out. Drag the map to look further away`); } panel();
 });
@@ -532,12 +535,14 @@ function studies(c) {
   $('tabs').children[0].classList.toggle('busy', !!c.dig); $('tabs').children[1].classList.toggle('busy', !!c.study);
   tip($('tabs').children[0], 'Chambers', '', 'Rooms you dig in the nest', c.dig ? 'Digging now' : 'Your diggers are free', true); tip($('tabs').children[1], 'Research', '', 'Lasting improvements for every ant, alive now or hatched later', c.study ? 'Researching now' : 'Nothing being researched', true);
 }
-function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235, popper: 260, scorpion: 220 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
+function bugPictures() { for (const b of $('allies').children) if (b.dataset.ally !== 'hole') { const k = b.dataset.ally, s = { champion: 150, weaver: 205, rhino: 200, bomber: 235, popper: 260, scorpion: 220, croaker: 200, drake: 190, blinker: 230 }[k] || 330, g = b.firstChild.getContext('2d'); g.clearRect(0, 0, 150, 110); g.drawImage(allySprite(k, PLAYER), 75 - s / 2, 55 - s / 2, s, s); } }
 function buildNest() {
   $('research').innerHTML = Object.entries(RESEARCH).map(([k, d]) => `<button data-learn="${k}"><svg viewBox="0 0 40 36" aria-hidden="true">${STUDY_ICON[k]}</svg><b>${d.name}</b><span class="pips">${d.cost.map(() => '<i></i>').join('')}</span><small></small></button>`).join(''); showTab(phone ? 'hatch' : 'chambers'); showSheet('');
   $('hatchery').innerHTML = Object.entries(HOT).map(([k, t]) => `<button data-hatch="${t}"><canvas width="186" height="126"></canvas><b>${UNITS[t].name}</b><em></em><small></small></button>`).join('');
   for (const b of $('hatchery').children) { const g = b.firstChild.getContext('2d'); g.translate(93, 63); }
-  $('allies').innerHTML = [...PALS, 'hole'].map(k => `<button data-ally="${k}">${k === 'hole' ? WORM : '<canvas width="150" height="110"></canvas>'}<b>${k === 'hole' ? 'Earthworm' : UNITS[k].name}</b><span class="pips">${'<i></i>'.repeat(k === 'hole' ? 2 : UNITS[k].max)}</span><small></small></button>`).join('');
+  // Tamed creatures only take up room once you have them.
+  const pals = PALS.filter(k => !tamed.includes(k) || game.prizes.includes(k)); $('allies').classList.toggle('many', pals.length > 11);
+  $('allies').innerHTML = [...pals, 'hole'].map(k => `<button data-ally="${k}">${k === 'hole' ? WORM : '<canvas width="150" height="110"></canvas>'}<b>${k === 'hole' ? 'Earthworm' : UNITS[k].name}</b><span class="pips">${'<i></i>'.repeat(k === 'hole' ? 2 : UNITS[k].max)}</span><small></small></button>`).join('');
   bugPictures();
   lookKey = ''; eggsKey = '';
   $('powers').innerHTML = Object.entries(CAST).map(([k, p]) => `<button data-power="${p}" aria-label="${POWERS[p].name}"><svg viewBox="0 0 30 30" aria-hidden="true">${POWER_ICON[p]}</svg><b>${{ frenzy: 'Rally', alarm: 'Alarm', brood: 'Hatch', rain: 'Rain' }[p]}</b><i></i><span></span></button>`).join('');
@@ -619,10 +624,10 @@ function headcount(army, hands) {
   }
   put($('workers'), String(hands)); put($('army'), String(army)); put($('pop'), `${game.pop(PLAYER)}/${game.cap(PLAYER)}`); $('popstat').classList.toggle('low', game.pop(PLAYER) >= game.cap(PLAYER));
   tip($('workstat'), 'Workers', '', hands ? `${listed([job.food && `${job.food} on food`, job.leaves && `${job.leaves} on leaves`, job.building && `${job.building} building`, job.other && `${job.other} following your orders`].filter(Boolean))}.${help ? ` ${many(help, 'bee or fly helps', 'bees and flies help')} too` : ''}` : 'None left. Hatch some, or no food will come in');
-  tip($('armystat'), 'Army', '', army ? listed(Object.keys(by).filter(k => !hand(k)).sort((a, b) => by[b] - by[a]).map(k => many(by[k], UNITS[k].name.toLowerCase(), k === 'firefly' ? 'fireflies' : k === 'flutter' ? 'butterflies' : k === 'champion' ? 'mantises' : undefined))) : 'No fighters yet');
+  tip($('armystat'), 'Army', '', army ? listed(Object.keys(by).filter(k => !hand(k)).sort((a, b) => by[b] - by[a]).map(k => many(by[k], UNITS[k].name.toLowerCase(), k === 'firefly' ? 'fireflies' : k === 'flutter' ? 'butterflies' : k === 'champion' ? 'mantises' : k === 'drake' ? 'dragonflies' : undefined))) : 'No fighters yet');
   tip($('popstat'), 'Room in the nest', '', `${many(hands, 'worker')}, ${army} in the army${help ? `, ${many(help, 'bee or fly', 'bees and flies')}` : ''}${eggs ? ` and ${many(eggs, 'egg')}` : ''}. Larders and new nests make more room`);
 }
-const plural = t => ({ firefly: 'fireflies', flutter: 'butterflies', champion: 'mantises', fly: 'flies' })[t] || `${UNITS[t].name.toLowerCase()}s`;
+const plural = t => ({ firefly: 'fireflies', flutter: 'butterflies', champion: 'mantises', fly: 'flies', drake: 'dragonflies' })[t] || `${UNITS[t].name.toLowerCase()}s`;
 // What is selected, one button for each kind, and a button that saves it all under a number.
 let pickKey = '', bandKey = '';
 const spare = () => [1, 2, 3, 4, 5, 6, 7, 8, 9].find(k => !band(k).length) || 9;

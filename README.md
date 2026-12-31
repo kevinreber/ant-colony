@@ -43,6 +43,7 @@ npm run build      # pack everything into dist/ant-colony.html
 - Save part of your army with Shift and a number, then press the number to select it again. Fighters sent away from a fight leave it.
 - Each campaign win lets you keep one trait, such as stronger jaws. Each garden has three stars to earn.
 - Winning a campaign garden also earns something to keep: four new looks for your own ants, three harder rules for single battles, and the scorpion for the Bugs tab. Everything else is open to everyone from the start.
+- All three stars in a garden tame its creature for the Bugs tab: a frog at the pond, a fire-breathing dragonfly on the volcano and a blinking alien bug on the moon. The stars need not come from one match.
 - From the mound age, you can hatch other bugs: cheap, quick flies and strong bumblebees carry food by air, fireflies light the dark, butterflies drop sleeping powder, bombardier beetles drop acid from the air, exploding ants run into a crowd and blow up (research makes the blast wider), ladybugs heal, rhino beetles break walls and nests, web spiders slow enemies, and one mantis fights for a great hill. An earthworm digs a tunnel from your nest to a spot you choose.
 - Aphid farms pay food to whoever holds the ground around them.
 - Research poison bites or thorny shells, but not both.

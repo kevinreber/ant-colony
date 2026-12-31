@@ -1,6 +1,6 @@
 // The whole game world, with no drawing and no browser APIs, so it can run in tests.
 import { EVERY } from './recap.js';
-import { BOOM, SIZES, SQUARE, RUIN, EMBER, FROST, GNOME, FAIRY, FLANK, SETTLE, FISH, FROG, ACID, SPRAY, MOWER, MOON, FENCE, BEAM, BLINK, UFO, METEOR, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
+import { BOOM, SIZES, SQUARE, RUIN, EMBER, FROST, GNOME, FAIRY, FLANK, SETTLE, FISH, FROG, ACID, SPRAY, MOWER, MOON, FENCE, BEAM, BLINK, UFO, METEOR, WORLD, FOG_CELL, TRAIL_CELL, PLAYER, WILD, UNITS, CHAMBERS, AGES, AGE_HP, AGE_NEST_HP, NEST, GUARD, RAID, FOODS, POWERS, FRENZY, KINDS, BUILDS, BUILD, HOUSES, HOUSE, RESEARCH, STUDY, MOVES, TERRAIN, SHOWER, LAVA, ICE, DUG, EXILE, PIT, CROSSING, TUNNEL, POST, LEAF, PART, STEP, NOTICE, LEAP, DRIFT, TAME, TREAT, SNAP, BIRD, TROUBLE, GAS, FIRE, LEAPER, GLASS, STEPS, SNOW, BURST, NIGHT, NURSE } from './config.js';
 import { MAPS, terrain, plan, images, spin } from './maps.js';
 
 const { hypot, max, min, floor, ceil, PI, atan2, cos, sin, sqrt } = Math;
@@ -63,6 +63,9 @@ const clamp = (v, a, b) => max(a, min(b, v));
 export const hand = type => type === 'worker' || type === 'bee' || type === 'fly';
 // Leaves, growing or afloat.
 const leafy = f => f.kind === 'leaf' || f.kind === 'raft';
+
+// Who can hit things in the air, and who the alien bug hunts.
+const reachesUp = a => a.type === 'spitter' || a.type === 'drake' || a.type === 'croaker', soft = b => !!b && b.team < WILD && (hand(b.type) || b.type === 'spitter');
 
 export class Game {
   constructor({ seed = 1, gather = [1, 1], kinds = ['black', 'red'], map = 'meadow', size = 'small', traits = {}, foeTraits = {}, rules = [] } = {}) {
@@ -802,7 +805,7 @@ export class Game {
   // A firefly shows its colony whoever hides near it.
   lit(p, team) { return (p.order?.kind === 'dug' && this.ants.some(a => a.team === team && a.hp > 0 && UNITS[a.type].aggro && dist(a, p) < DUG.spot)) || team < WILD && this.ants.some(a => a.type === 'firefly' && a.team === team && a.hp > 0 && dist(a, p) < 220); }
   // True when a can't get at t, because t flies too high for it. Spitters always can, and so can other fliers.
-  beyond(a, t) { return t.air > this.time ? a.type !== 'spitter' : t.type === 'bomber' && a.type !== 'spitter' && !UNITS[a.type]?.flies && !(a.air > this.time); }
+  beyond(a, t) { return t.air > this.time ? !reachesUp(a) : !!UNITS[t.type]?.high && !reachesUp(a) && !UNITS[a.type]?.flies && !(a.air > this.time); }
   // Acid that is on its way down, and the puddles it leaves.
   runAcid(dt) {
     for (const d of this.drops) if (this.time >= d.at) {
@@ -1015,7 +1018,7 @@ export class Game {
     if (this.time - c.hurtT > 6) c.hp = min(c.maxHp, c.hp + NEST.regen * dt);
     if (c.chambers.gate && (c.spit = (c.spit || 0) - dt) <= 0) { const S = NEST.spit, t = this.nearest(c, c.id, S.range); c.spit = t ? S.cd / c.chambers.gate : 0.2; if (t) this.shots.push({ x: c.x, y: c.y - 20, ox: c.x, oy: c.y - 20, t, dmg: S.dmg, by: { type: 'spitter', team: c.id }, team: c.id }); }
     if ((c.cd -= dt) <= 0) {
-      const foe = this.nearest(c, c.id, NEST.reach, true) || this.ants.find(b => b.type === 'bomber' && b.team !== c.id && b.hp > 0 && dist(b, c) < NEST.reach);
+      const foe = this.nearest(c, c.id, NEST.reach, true) || this.ants.find(b => UNITS[b.type].high && b.team !== c.id && b.hp > 0 && dist(b, c) < NEST.reach);
       if (foe) { c.cd = NEST.cd * (c.fx.alarm > this.time ? 0.5 : 1); this.hurt(foe, NEST.dmg + NEST.gateDmg * c.chambers.gate, c); this.emit('bite', foe, {}); }
     }
     for (let i = 0; i < c.trail.length; i++) if (c.trail[i] > 0) c.trail[i] = max(0, c.trail[i] - 0.035 * dt * (this.raining() ? SHOWER.wash : 1));
@@ -1052,7 +1055,7 @@ export class Game {
   nearest(p, team, reach, land = false) {
     let best = null, bd = reach;
     for (const b of this.ants) {
-      if (b.team === team || b.hp <= 0 || (this.hidden(b) && !this.lit(b, team)) || (land && (b.air > this.time || b.type === 'bomber' || (land === 'below' && this.inAir(b)))) || (b.type === 'antlion' && this.buried(b)) || (b.type === 'gnome' && !b.awake)) continue;
+      if (b.team === team || b.hp <= 0 || (this.hidden(b) && !this.lit(b, team)) || (land && (b.air > this.time || UNITS[b.type].high || (land === 'below' && this.inAir(b)))) || (b.type === 'antlion' && this.buried(b)) || (b.type === 'gnome' && !b.awake)) continue;
       const d = dist(p, b) - b.r; if (d < bd) { bd = d; best = b; }
     }
     return best;
@@ -1078,6 +1081,9 @@ export class Game {
     if (a.sick > this.time && a.team === PLAYER && !this.harms.some(h => (h.k === 'gas' || h.k === 'spray') && h.hit.get(a.id) === this.time)) this.harm(a, 'poison');
     if (a.sick > this.time && (a.hp -= STUDY.venom * dt) <= 0) { a.hp = 0.01; this.hurt(a, 9, { type: 'spitter', team: a.sickBy }); return; }
     if (a.fuse) { a.moving = false; if (this.time >= a.fuse) this.blow(a); return; }
+    if (a.gone0 && this.blink(a)) { a.moving = false; return; }
+    if (a.fire) return this.breathe(a, dt);
+    if (a.tongue) return this.lash(a, dt);
     const o = a.order, home = this.colonies[a.team];
     if (o.kind === 'settle') return this.settle(a, dt);
     if (o.kind === 'dug') {
@@ -1114,7 +1120,7 @@ export class Game {
     }
     if (a.type === 'ladybug') this.nurse(a, dt);
     // Soldiers and spitters pick their own fights while marching or guarding.
-    const u = UNITS[a.type], land = a.type === 'bomber' ? 'below' : a.type !== 'spitter'; if (u.royal && o.kind === 'move') { if (this.go(a, o.x, o.y, dt) < 10) a.order = { kind: 'guard', x: a.x, y: a.y }; return; }
+    const u = UNITS[a.type], land = a.type === 'bomber' ? 'below' : !reachesUp(a); if (u.royal && o.kind === 'move') { if (this.go(a, o.x, o.y, dt) < 10) a.order = { kind: 'guard', x: a.x, y: a.y }; return; }
     if ((o.kind === 'hold' || (u.royal && o.kind === 'guard')) && u.aggro) { // a queen never chases
       if (a.seekT <= 0) { a.seekT = 0.2; const t = this.nearest(a, a.team, this.reach(a) + a.r, land); a.target = t || this.nearTower(a, this.reach(a) + a.r, true); }
       if (a.target && a.target.hp > 0 && dist(a, a.target) - a.r - a.target.r <= this.reach(a)) return this.engage(a, a.target, dt);
@@ -1130,8 +1136,9 @@ export class Game {
       const eye = o.wary > this.time && this.time - a.hurtT > 2 ? PART.wary : u.aggro;
       let t = this.nearest(a, a.team, eye, land) || this.nearTower(a, eye + 50); if (o.calm && t?.lair && this.time - a.hurtT > 2) t = null; // and leave sleeping beetles alone
       if (a.type === 'popper' && t && !this.worthy(a, t)) t = null;
+      if (a.type === 'blinker' && !soft(a.target)) { const s = this.behind(a, eye); if (s) { a.target = s; return this.engage(a, s, dt); } }
       // Spitters go for bombers first, since hardly anyone else can.
-      const high = a.type === 'spitter' && this.ants.find(b => b.type === 'bomber' && b.team !== a.team && b.hp > 0 && dist(a, b) < u.aggro && !this.unseen(b, a.team)); if (high) { a.target = high; return this.engage(a, high, dt); }
+      const high = a.type === 'spitter' && this.ants.find(b => UNITS[b.type].high && b.team !== a.team && b.hp > 0 && dist(a, b) < u.aggro && !this.unseen(b, a.team)); if (high) { a.target = high; return this.engage(a, high, dt); }
       if (!t) for (const foe of this.foes(a.team)) if (!foe.out && dist(a, foe) < eye + 60) t = foe;
       t ||= this.nearTower(a, eye, true);
       if (t && (!a.target || a.target.isNest || a.target.isBuild || dist(a, t) < dist(a, a.target) - 12)) a.target = t;
@@ -1161,6 +1168,32 @@ export class Game {
     const s = a.pounce > this.time ? DUG.bite : 1; a.pounce = 0;
     return s * k * j * (a.type === 'soldier' || a.type === 'major' ? u.dmg * (1 + 0.25 * max(0, this.colonies[a.team].chambers.den - 1)) : u.dmg);
   }
+  // What a tamed creature is busy with: a colony's nest or queen, or anything with an id.
+  aimed(m) { return m.nest != null ? this.seat(m.nest) : this.byId.get(m.id); }
+  // The closest worker or spitter of a rival, for the alien bug to turn up beside.
+  behind(a, reach) { let best = null, bd = reach; for (const b of this.ants) if (soft(b) && b.team !== a.team && b.hp > 0 && !this.inAir(b) && !this.unseen(b, a.team)) { const d = dist(a, b); if (d < bd) { bd = d; best = b; } } return best; }
+  // A tamed dragonfly: one breath burns every enemy in front of it, buildings and nests too. It never burns its own side.
+  breathe(a, dt) {
+    const F = a.fire, t = this.aimed(F.to); a.moving = false;
+    if (this.time < F.at) { if (t?.hp > 0) a.a = turn(a.a, atan2(t.y - a.y, t.x - a.x), dt * 5); return; }
+    if (this.time >= F.at + FIRE.lasts) { a.fire = null; a.ready = this.time + TAME.breath; return; }
+    F.a ??= a.a; a.a = F.a + TAME.sweep * sin((this.time - F.at) / FIRE.lasts * PI * 2); // it swings its head from side to side, to catch the whole crowd
+    a.biteT = this.time; const dmg = this.bite(a) * dt, burn = b => { const d = dist(a, b), w = atan2(b.y - a.y, b.x - a.x) - a.a; if (d < FIRE.reach + b.r && (d < 26 + b.r || cos(w) > cos(FIRE.wide))) this.hurt(b, dmg, a); };
+    for (const b of [...this.ants]) if (b.team !== a.team && b.hp > 0 && !this.dug(b) && !(b.type === 'antlion' && this.buried(b))) burn(b);
+    for (const b of [...this.builds]) if (b.team !== a.team && b.hp > 0) burn(b);
+    for (const k of this.beasts()) if (k.hp > 0) burn(k); if (this.trouble?.isMan) burn(this.trouble);
+    for (const c of this.foes(a.team)) if (!c.out) burn(c);
+  }
+  // A tamed frog: one lick, then a rest.
+  lash(a, dt) {
+    const T = a.tongue, b = this.aimed(T); a.moving = false;
+    if (!T.out) {
+      if (b) a.a = turn(a.a, atan2(b.y - a.y, b.x - a.x), dt * 12); if (this.time < T.at) return;
+      const got = b?.hp > 0 && !b.out && dist(a, b) - b.r < FROG.reach + 26 && !this.dug(b), solid = b?.isNest || b?.isBuild;
+      T.out = this.time; T.x = b ? b.x : a.x + cos(a.a) * 90; T.y = b ? b.y : a.y + sin(a.a) * 90; T.got = !!got && !solid; T.team = b?.team; a.biteT = this.time; a.ready = this.time + (got ? TAME.meal : TAME.miss);
+      this.emit('lick', a, {}); if (got) this.hurt(b, this.bite(a) * (solid ? UNITS.croaker.siege : 1), a);
+    } else if (this.time > T.out + FROG.lick) a.tongue = null;
+  }
   // Is this worth an exploding ant's life? A crowd, a building or something big is.
   worthy(a, t) { return t.isNest || t.isBuild || t.isTrap || t.isMan || t.maxHp > BOOM.big || this.ants.filter(b => b.team === t.team && b.hp > 0 && dist(b, t) < this.blast(a.team) * 0.7).length >= BOOM.crowd; }
   // How far a side's exploding ants reach.
@@ -1179,6 +1212,15 @@ export class Game {
   engage(a, t, dt) {
     if (a.type === 'popper') { if (dist(a, t) - a.r - t.r > BOOM.near) this.go(a, t.x, t.y, dt); else this.prime(a); return; }
     if (a.type === 'bomber') return this.bombard(a, t, dt);
+    if (a.type === 'drake') {
+      const far = dist(a, t) - t.r; if (far < FIRE.hover && !(a.ready > this.time)) { a.fire = { at: this.time + FIRE.wind, to: t.isNest ? { nest: t.id } : { id: t.id } }; a.hid = 0; this.emit('inhale', a, {}); return; }
+      const w = atan2(a.y - t.y, a.x - t.x) + (a.ready > this.time ? 0.5 : 0), R = FIRE.hover * 0.85 + t.r; this.go(a, t.x + cos(w) * R, t.y + sin(w) * R, dt); a.a = turn(a.a, atan2(t.y - a.y, t.x - a.x), dt * 14); return;
+    }
+    if (a.type === 'croaker') {
+      if (dist(a, t) - t.r > UNITS.croaker.range) { this.go(a, t.x, t.y, dt); return; } a.a = turn(a.a, atan2(t.y - a.y, t.x - a.x), dt * 8);
+      if (!(a.ready > this.time)) { a.tongue = { ...(t.isNest ? { nest: t.id } : { id: t.id }), at: this.time + FROG.wind, out: 0 }; a.hid = 0; this.emit('croak', a, {}); } return;
+    }
+    if (a.type === 'blinker') { a.target = t; if (this.blink(a)) { a.hid = 0; return; } }
     const d = dist(a, t) - a.r - t.r; if (d < 40 && this.beyond(a, t)) { a.a = turn(a.a, atan2(t.y - a.y, t.x - a.x), dt * 12); return; }
     if (this.pounce(a, t)) return;
     if ((a.type === 'weaver' || (this.hot && a.type === 'spider')) && d < 130 && !(a.ready > this.time) && !t.isNest && !t.isBuild) this.web(a, t);

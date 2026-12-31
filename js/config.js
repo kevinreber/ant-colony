@@ -29,10 +29,14 @@ export const UNITS = {
   rhino:    { name: 'Rhino beetle', hp: 460, dmg: 17, cd: 1.2, range: 8,  speed: 47, r: 20, sight: 180, aggro: 150, cost: 170, hatch: 18, needsAge: 1, ally: true, max: 3, armor: 0.6, siege: 2, does: 'An armored wall on legs. Hits walls, towers and nests twice as hard' },
   weaver:   { name: 'Web spider',   hp: 230, dmg: 13, cd: 0.8, range: 8,  speed: 64, r: 18, sight: 200, aggro: 165, cost: 150, hatch: 16, needsAge: 1, ally: true, max: 2, does: 'Throws webs that slow every enemy caught in them, on its own or when you press Web' },
   champion: { name: 'Mantis',       hp: 680, dmg: 40, cd: 1.3, range: 28, speed: 45, r: 24, sight: 200, aggro: 170, cost: 340, hatch: 30, needsAge: 2, ally: true, max: 1, armor: 0.8, turn: 2.2, does: 'The strongest fighter you can have. Slow to turn, so guard its back' },
-  bomber:   { name: 'Acid bomber',  hp: 95,  dmg: 18, cd: 2.4, range: 6,  speed: 52, r: 14, sight: 210, aggro: 190, cost: 170, hatch: 18, needsAge: 2, needs: 'acid', ally: true, max: 3, flies: true, does: 'A flying bombardier beetle. Drops acid on crowds and buildings from out of reach, but spitters, towers and nests can hit it' },
+  bomber:   { name: 'Acid bomber',  hp: 95,  dmg: 18, cd: 2.4, range: 6,  speed: 52, r: 14, sight: 210, aggro: 190, cost: 170, hatch: 18, needsAge: 2, needs: 'acid', ally: true, max: 3, flies: true, high: true, does: 'A flying bombardier beetle. Drops acid on crowds and buildings from out of reach, but spitters, towers and nests can hit it' },
   popper:   { name: 'Exploding ant', hp: 60, dmg: 62, cd: 1,  range: 6,  speed: 66, r: 11, sight: 190, aggro: 170, cost: 90, hatch: 9, needsAge: 1, needs: 'acid', ally: true, max: 4, siege: 2, does: 'Runs into a crowd and blows itself up, splashing everything around it. If it is killed first, it still bursts at half strength' },
   // prize: only for players who have won it in the campaign. sting: seconds its poison lasts.
   scorpion: { name: 'Scorpion',     hp: 310, dmg: 16, cd: 1.1, range: 24, speed: 56, r: 19, sight: 190, aggro: 160, cost: 180, hatch: 18, needsAge: 1, ally: true, prize: true, max: 2, armor: 0.8, sting: 7, does: 'Strikes over the heads of your front line. Its sting poisons, so a bitten enemy keeps losing health for 7 seconds' },
+  // Tamed with all three stars in a garden. high: only spitters, towers, nests and other fliers can hit it.
+  croaker:  { name: 'Frog',         hp: 420, dmg: 90, cd: 1,  range: 116, speed: 44, r: 20, sight: 200, aggro: 165, cost: 170, hatch: 18, needsAge: 1, ally: true, prize: true, max: 1, armor: 0.9, siege: 0.35, does: 'Snaps up one enemy at a time with its tongue, even out of the air, then rests while it swallows. Slow, so let it guard your nest' },
+  drake:    { name: 'Dragonfly',    hp: 230, dmg: 36, cd: 1,  range: 100, speed: 78, r: 17, sight: 230, aggro: 200, cost: 240, hatch: 22, needsAge: 2, ally: true, prize: true, max: 1, flies: true, high: true, does: 'Flies over walls and breathes fire at whole crowds. Spitters, towers and nests can shoot it down' },
+  blinker:  { name: 'Alien bug',    hp: 230, dmg: 17, cd: 0.85, range: 8, speed: 66, r: 17, sight: 210, aggro: 215, cost: 190, hatch: 18, needsAge: 2, ally: true, prize: true, max: 1, does: 'Vanishes and turns up behind the front line, among the workers and spitters' },
   // Leaves the nest only when it falls. The match ends with her.
   queen:    { name: 'Queen',        hp: 700, dmg: 24, cd: 1,   range: 9,  speed: 50, r: 19, sight: 220, aggro: 60, royal: true },
   spider:  { name: 'Spider',  hp: 520, dmg: 20, cd: 0.7, range: 10,  speed: 84, r: 26, sight: 0,   aggro: 150, cost: 0,  hatch: 0 },
@@ -229,7 +233,9 @@ export const FROST = { hold: 1.2, chill: 3.5 };
 export const MOON = { speed: 1.12 };
 export const FENCE = { half: 75, pole: 13, every: 11, warn: 1.6, on: 3.4, near: 13, dmg: 26, daze: 0.7, fling: 30, again: 1.3 };
 export const BEAM = { wind: 1.15, set: 0.3, lasts: 0.7, rest: 3.8, reach: 270, wide: 11, dps: 62, hover: 150 };
-export const BLINK = { wind: 0.45, min: 70, max: 235, rest: { xeno: 6, alien: 8 } };
+export const BLINK = { wind: 0.45, min: 70, max: 235, rest: { xeno: 6, alien: 8, blinker: 6 } };
+// How long the tamed ones rest: the dragonfly between breaths, and the frog after a meal or a miss. sweep: how far the dragonfly swings its fire to each side.
+export const TAME = { breath: 3.5, sweep: 0.45, meal: 4, miss: 1.5 };
 export const UFO = { lasts: 24, r: 44, speed: 47, lift: 1.3, gap: 1.6, most: 5, crowd: 90 };
 export const METEOR = { count: 10, gap: 1.8, r: 56, lead: 2.5, dmg: 75, shows: 5 };
 export const BURST = { count: 9, gap: 2, r: 50, lead: 2.6, dmg: 40, dps: 12, shows: 6 };
