@@ -72,6 +72,19 @@ npm run build      # pack everything into dist/ant-colony.html
 - The daily challenge gives everyone the same map, colonies and special rule each day, on the small map. It gets harder toward Saturday. The result comes with a picture and a link that dares a friend to beat your time. Results stay in the player's own browser.
 - The rival follows the same rules as you. On Easy it gathers 30% less food, and on Hard 25% more.
 
+## See where players stop
+
+The live site counts matches with [Vercel Web Analytics](https://vercel.com/docs/analytics), without cookies or names. Vercel adds the country, browser and kind of device. Each count shows up in the project's Analytics tab as a page:
+
+| Page | Counted when |
+|---|---|
+| `/` | The game is opened |
+| `/garden-3/started` | A match in the third garden begins, including a restart |
+| `/garden-3/1-min`, `3-min`, `5-min`, `10-min`, `20-min` | The match clock gets that far |
+| `/garden-3/won`, `/garden-3/lost` | The match ends |
+
+Single battles appear as `/battle-easy/...` and so on, and the daily challenge as `/daily/...`. Whoever started but neither won nor lost has stopped, or may still come back to a saved match. Local copies and previews are never counted. To leave your own matches out, open the live site once with `?count=off` in each browser you use, and `?count=on` to undo it.
+
 ## Where things are
 
 | File | What it does |
@@ -81,6 +94,7 @@ npm run build      # pack everything into dist/ant-colony.html
 | `js/campaign.js` | The gardens, traits and stars |
 | `js/daily.js` | The daily challenge: what each day brings, days in a row, and the link to share |
 | `js/postcard.js` | The picture of a daily result |
+| `js/count.js` | Anonymous counts of matches started and finished |
 | `js/title.js` | The staged battles behind the title screen |
 | `js/logo.js` | The brass logo, and the ants that carry it in |
 | `js/coach.js` | The lessons in the first garden |
